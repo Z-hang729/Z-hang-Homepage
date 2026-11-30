@@ -44,7 +44,7 @@ const entries = <Entry,>(selection: Selection<Entry>) => selection.published.len
     {entries(logs).map(log => (
       <a class="update-row" href={url(log.path)}>
         <time datetime={log.date}>{formatDate(log.date)}</time>
-        <div><h3>{log.title}</h3><p>{logs.examples.length > 0 && <span class="demo-inline">DEMO</span>}<span data-i18n-skip>{log.project}</span></p></div>
+        <div><h3 data-i18n-skip>{log.title}</h3><p>{logs.examples.length > 0 && <span class="demo-inline">DEMO</span>}<span data-i18n-skip>{log.project}</span></p></div>
       </a>
     ))}
   </HomeDiscovery>

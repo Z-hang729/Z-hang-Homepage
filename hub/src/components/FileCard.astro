@@ -11,11 +11,11 @@ const page=url(stableFilePath(file.id)),description=plainDescription(file.descri
   <span class="file-badge" aria-hidden="true">{symbols[group]||'FILE'}</span>
   <div class="file-card-content">
     <div class="file-card-kicker"><span>{FILE_GROUP_LABELS[group]||'File'}</span><span>{FILE_CATEGORY_LABELS[file.category]||'General'}</span></div>
-    <h3><a href={page}>{file.displayName}</a></h3>
-    <p class="file-card-path" title={file.relativePath}>{file.relativePath}</p>
+    <h3><a href={page} data-i18n-skip>{file.displayName}</a></h3>
+    <p class="file-card-path" title={file.relativePath} data-i18n-skip>{file.relativePath}</p>
     {description&&<p class="file-card-description">{description}</p>}
     <p class="file-card-meta"><span>{file.extension?.toUpperCase()||'FILE'} · {formatFileSize(file.size)}</span><span>Updated <time datetime={file.updatedAt}>{formatDate(file.updatedAt)}</time></span></p>
-    {related.length>0&&<div class="file-card-related">{related.slice(0,2).map(item=><a href={url(item.href)}>{item.title}</a>)}{related.length>2&&<span>+{related.length-2} related</span>}</div>}
+    {related.length>0&&<div class="file-card-related">{related.slice(0,2).map(item=><a href={url(item.href)} data-i18n-skip>{item.title}</a>)}{related.length>2&&<span>+{related.length-2} related</span>}</div>}
     {file.tags?.length>0&&<div class="file-card-tags" aria-label="File tags">{file.tags.slice(0,4).map((tag:string)=><span>{tag}</span>)}{file.tags.length>4&&<span>+{file.tags.length-4}</span>}</div>}
     <div class="file-actions" data-pagefind-ignore><a href={page} aria-label={`Preview ${file.displayName}`}>Preview ↗</a><a href={url(originalDownloadURL(file))} download={file.originalName} aria-label={`Download original ${file.originalName}`}>Download ↓</a><button type="button" data-file-copy={page} aria-label={`Copy stable link to ${file.displayName}`}>Copy link</button></div>
   </div>

@@ -23,7 +23,7 @@ const bootstrap = compile(client
 // the DOM operations used by this module and leaves translation decisions to it.
 async function fixture({ stored = null, defaultLanguage = 'en', unavailableStorage = false } = {}) {
   const events = [];
-  const attributes = new Map([['aria-label', 'Search the website'], ['title', 'Search'], ['placeholder', 'Filter by title…']]);
+  const attributes = new Map([['aria-label', 'Search the website'], ['title', 'Search'], ['placeholder', 'Filter by title…'], ['alt', 'Solar wind']]);
   const searchable = {
     getAttribute: (name) => attributes.get(name) ?? null,
     setAttribute: (name, value) => attributes.set(name, value),
@@ -50,22 +50,25 @@ async function fixture({ stored = null, defaultLanguage = 'en', unavailableStora
     addEventListener: (name, listener) => listeners.set(name, listener),
   };
   const html = { dataset: { defaultLanguage }, lang: 'en' };
-  const body = { querySelectorAll: () => [searchable] };
+  const body = { nodeType: 1, querySelectorAll: () => [searchable] };
+  const title = { dataset: { i18nTitle: 'Research', i18nSiteName: 'Z-hang' }, textContent: 'Research · Z-hang' };
   let observerCallback;
   let saved = stored;
   let loads = 0;
+  let walks = 0;
   const context = {
     document: {
       documentElement: html,
       body,
       createTreeWalker: () => {
+        walks++;
         let index = 0;
         return { nextNode: () => nodes[index++] || null };
       },
-      querySelector: () => toggle,
+      querySelector: (selector) => selector.startsWith('title') ? title : toggle,
       dispatchEvent: (event) => events.push(event),
     },
-    Node: { TEXT_NODE: 3 },
+    Node: { TEXT_NODE: 3, ELEMENT_NODE: 1 },
     NodeFilter: { SHOW_TEXT: 4 },
     CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
     MutationObserver: class { constructor(callback) { observerCallback = callback; } observe() {} },
@@ -82,23 +85,24 @@ async function fixture({ stored = null, defaultLanguage = 'en', unavailableStora
   };
   await vm.runInContext(bootstrap, browser, { filename: 'i18n-client.js' });
   return {
-    nav, properName, noteName, protectedTitle, code, whitespace, toggleLabel, attributes, toggleAttrs, html, events,
+    nav, properName, noteName, protectedTitle, code, whitespace, toggleLabel, attributes, toggleAttrs, html, events, title,
     click: () => listeners.get('click')(),
     loads: () => loads,
+    walks: () => walks,
     saved: () => saved,
     addText: (value) => {
       const node = text(value);
       nodes.push(node);
-      observerCallback([{ addedNodes: [node] }]);
+      observerCallback([{ type: 'childList', addedNodes: [node] }]);
       return node;
     },
     mutateText: (node, value) => {
       node.nodeValue = value;
-      observerCallback([{ type: 'characterData', addedNodes: [] }]);
+      observerCallback([{ type: 'characterData', target: node }]);
     },
     mutateAttribute: (name, value) => {
       attributes.set(name, value);
-      observerCallback([{ type: 'attributes', addedNodes: [] }]);
+      observerCallback([{ type: 'attributes', attributeName: name, target: searchable }]);
     },
     addOption: (value) => {
       const attrs = new Map();
@@ -124,6 +128,8 @@ test('Language toggle translates and restores UI while preserving proper names, 
   assert.equal(page.attributes.get('aria-label'), '搜索网站');
   assert.equal(page.attributes.get('title'), '搜索');
   assert.equal(page.attributes.get('placeholder'), '按标题筛选…');
+  assert.equal(page.attributes.get('alt'), '太阳风');
+  assert.equal(page.title.textContent, '研究 · Z-hang');
   assert.equal(page.properName.nodeValue, 'Peking University');
   assert.equal(page.noteName.nodeValue, 'Alfvén Waves: A Reading Note');
   assert.equal(page.code.nodeValue, 'Home');
@@ -140,19 +146,30 @@ test('Language toggle translates and restores UI while preserving proper names, 
   assert.equal(page.nav.nodeValue, '  Home  ');
   assert.equal(page.attributes.get('aria-label'), 'Search the website');
   assert.equal(page.attributes.get('placeholder'), 'Filter by title…');
+  assert.equal(page.attributes.get('alt'), 'Solar wind');
+  assert.equal(page.title.textContent, 'Research · Z-hang');
   assert.equal(page.toggleLabel.nodeValue, '中');
   assert.equal(page.toggleAttrs.get('aria-pressed'), 'false');
+
+  page.title.dataset.i18nTitle = 'Research plan';
+  page.title.dataset.i18nTitlePrefix = 'Research · ';
+  await page.click();
+  assert.equal(page.title.textContent, 'Research · 研究计划 · Z-hang');
 });
 
 test('Changed dynamic text and accessible labels retain their latest English source', async () => {
   const page = await fixture({ stored: 'zh-CN' });
+  const initialWalks = page.walks();
   page.mutateText(page.nav, 'All projects');
   assert.equal(page.nav.nodeValue, '全部项目');
   page.mutateAttribute('aria-label', 'Switch to light theme');
   assert.equal(page.attributes.get('aria-label'), '切换浅色主题');
+  page.mutateAttribute('aria-label', 'Download original Research.pdf');
+  assert.equal(page.attributes.get('aria-label'), '下载原件：Research.pdf');
+  assert.equal(page.walks(), initialWalks);
   await page.click();
   assert.equal(page.nav.nodeValue, 'All projects');
-  assert.equal(page.attributes.get('aria-label'), 'Switch to light theme');
+  assert.equal(page.attributes.get('aria-label'), 'Download original Research.pdf');
 });
 
 test('a second click during the first translation load keeps the latest language choice', async () => {
@@ -189,6 +206,9 @@ test('Counts and dates switch display language and restore their exact source te
     ['Oct 06, 2026', '2026 年 10 月 6 日'],
     ['2026 Spring', '2026 年春季'],
     ['5 min read', '5 分钟阅读'],
+    ['0 explicit runs', '0 次已记录的运行'],
+    ['2 files · 2.56 MB', '2 个文件 · 2.56 MB'],
+    ['2024 — Present', '2024 年至今'],
   ];
   const nodes = samples.map(([english, chinese]) => {
     const node = page.addText(english);

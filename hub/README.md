@@ -238,6 +238,7 @@ npm run admin
 | `npm run build` | 内容检查 → SSG → Pagefind → 本地链接与锚点检查 |
 | `npm run preview` | 静态预览，包括搜索 |
 | `npm run test:browser` | 使用 Chrome、Edge 或 Chromium 检查桌面、移动端及键盘操作 |
+| `node scripts/bilingual-browser-qa.mjs` | 检查语言切换、浏览器标题、文件操作和实际渲染字形。先启动预览，可用 `QA_URL` 和 `SITE_BASE_PATH` 指定地址。 |
 | `node scripts/performance-qa.mjs --baseline BASELINE_DIST --candidate dist --runs 3 --verify-language yes` | 用同一台浏览器对比两份静态构建的冷加载和资源请求 |
 
 链接检查覆盖生成 HTML 内的本地页面、PDF、图片、CSS / JS、`srcset` 和章节锚点，并检测仓库子路径丢失。不自动请求外部站点，不保证外部链接一直有效。浏览器检查的安装和执行方式以脚本输出为准。

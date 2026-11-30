@@ -1,3 +1,5 @@
+@import "./kai-font.css";
+
 :root {
   --bg: #f8f7f3;
   --surface: #fffefa;
@@ -1597,9 +1599,10 @@ html[data-theme="dark"] .astro-code span {
   }
 }
 html[data-language="zh-CN"] {
-  --font-sans: "KaiTi", "STKaiti", "DFKai-SB", "Microsoft JhengHei", serif;
-  --font-serif: "KaiTi", "STKaiti", "DFKai-SB", serif;
-  --font-mono: "KaiTi", "STKaiti", "DFKai-SB", serif;
+  --font-chinese: "KaiTi", "STKaiti", "DFKai-SB", "Site Kai", "Microsoft JhengHei", serif;
+  --font-sans: var(--font-chinese);
+  --font-serif: var(--font-chinese);
+  --font-mono: var(--font-chinese);
 }
 html[data-language="zh-CN"] :is(pre, code, kbd) {
   --font-mono: "SFMono-Regular", Consolas, monospace;

@@ -46,7 +46,7 @@ const coverCandidates = covers.length > 1
     {research ? <dl class="card-meta card-research-dates">
       <div><dt>Started</dt><dd><time datetime={researchStart}>{formatDate(d.date)}</time></dd></div>
       <div><dt>Updated</dt><dd><time datetime={new Date(d.updated).toISOString()}>{formatDate(d.updated)}</time></dd></div>
-    </dl> : <div class="card-meta"><span>{d.course || (d.authors?.length ? d.authors.join(', ') : 'Z-hang')}</span><time datetime={new Date(d.updated).toISOString()}>{formatDate(d.updated)}</time></div>}
+    </dl> : <div class="card-meta"><span data-i18n-skip>{d.course || (d.authors?.length ? d.authors.join(', ') : 'Z-hang')}</span><time datetime={new Date(d.updated).toISOString()}>{formatDate(d.updated)}</time></div>}
   </div>
 </article>
 <style>

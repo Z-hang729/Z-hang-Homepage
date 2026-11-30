@@ -32,8 +32,8 @@ for (const item of rendered) if (!firstLogOfDay.has(item.data.date)) firstLogOfD
   <div><dt>Research logs</dt><dd>{progress.totalLogs}{progress.exampleLogs>0&&<small> · {progress.exampleLogs} examples</small>}</dd></div>
  </dl>
  {(progress.recentExperiments.length>0||progress.latestResult)&&<div class="research-highlights">
-  {progress.recentExperiments.length>0&&<p><strong>Recent experiments: </strong>{progress.recentExperiments.map((log,index)=><>{index>0?' · ':''}<a href={url(logPath(log))}>{log.data.title}</a></>)}</p>}
-  {progress.latestResult&&<p><strong>Latest result: </strong><a href={url(logPath(progress.latestResult))}>{progress.latestResult.data.title}</a></p>}
+  {progress.recentExperiments.length>0&&<p><strong>Recent experiments: </strong>{progress.recentExperiments.map((log,index)=><>{index>0?' · ':''}<a href={url(logPath(log))} data-i18n-skip>{log.data.title}</a></>)}</p>}
+  {progress.latestResult&&<p><strong>Latest result: </strong><a href={url(logPath(progress.latestResult))} data-i18n-skip>{progress.latestResult.data.title}</a></p>}
  </div>}
  {logs.length>0?<>
   <form class="research-log-controls" data-research-filters data-pagefind-ignore hidden>
@@ -58,7 +58,7 @@ for (const item of rendered) if (!firstLogOfDay.has(item.data.date)) firstLogOfD
      {data.summary&&<p class="research-log-summary">{data.summary}</p>}
      <div class="prose research-log-body"><Content/></div>
      {data.tags.length>0&&<p class="research-log-tags">{data.tags.map(tag=><span>{tag}</span>)}</p>}
-     {(relatedFiles.length>0||attachments.length>0)&&<ul class="research-log-files">{relatedFiles.map(file=><li><a href={url(stableFilePath(file.id))}>{file.displayName}</a></li>)}{attachments.map(file=><li><a href={url(file.url)}>{file.title}</a></li>)}</ul>}
+     {(relatedFiles.length>0||attachments.length>0)&&<ul class="research-log-files">{relatedFiles.map(file=><li><a href={url(stableFilePath(file.id))} data-i18n-skip>{file.displayName}</a></li>)}{attachments.map(file=><li><a href={url(file.url)}>{file.title}</a></li>)}</ul>}
      <div class="research-log-links">
       <a class="research-log-full" href={url(logPath(log))}>Read full log →</a>
       <a href={`#${logAnchor(log)}`}>Timeline link</a>

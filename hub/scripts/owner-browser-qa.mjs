@@ -195,7 +195,7 @@ try {
 
   const qaCourse = `[...document.querySelectorAll('.owner-entry-row')].find(node=>node.querySelector('h3')?.textContent==='QA notes')`;
   await click('Notes', qaCourse); await until(`${activeDialog}?.getAttribute('aria-label')==='Reading notes: QA notes'`);
-  await click('Add note', activeDialog); await until(`${activeDialog}?.getAttribute('aria-label')==='Add reading note to QA notes'`);
+  await click('Add chapter', activeDialog); await until(`${activeDialog}?.getAttribute('aria-label')==='Add reading note to QA notes'`);
   await fill('Title','QA child reading'); await fill('Short description','A disposable course reading page.'); await fill('Internal reading filename (for example Lectures/01.md)','Lectures/01.md');
   await evaluate(`(() => {const input=${activeDialog}.querySelector('.owner-markdown-source');input.value='## Reading question\\n\\nA browser-created course document.';input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
   await width(390); await assertModalFits('Reading editor'); await screenshot('phase2-owner-note-editor-mobile'); await width(1440);
@@ -275,9 +275,10 @@ try {
   results.checks.push('Cover upload previews original bytes; the form stages its asset and reference together; direct image removal and Undo keep source unchanged');
 
   await go('/about/');await until(`Boolean(document.querySelector('[data-owner-image="avatar"] + .owner-image-trigger'))`,'Avatar has a direct owner image control');
+  const avatarImage = `document.querySelector('img[data-owner-image="avatar"], [data-owner-image="avatar"] img')`;
   await evaluate(`document.querySelector('[data-owner-image="avatar"] + .owner-image-trigger').click()`);await until(`${activeDialog}?.getAttribute('aria-label')==='Edit Avatar'`);
   await selectFiles('dialog[open] input[aria-label="Choose avatar"]',[path.join(fixtures,'qa-cover.png')]);await until(`${activeDialog}.querySelector('.owner-image-preview img')?.naturalWidth>0`);
-  await click('Save image to draft',activeDialog);await until(`document.querySelector('[data-owner-change-count]')?.textContent==='2 changes' && document.querySelector('[data-owner-image="avatar"] img')?.src.startsWith('blob:')`,'Avatar and profile update remain a visible draft');
+  await click('Save image to draft',activeDialog);await until(`document.querySelector('[data-owner-change-count]')?.textContent==='2 changes' && ${avatarImage}?.src.startsWith('blob:')`,'Avatar and profile update remain a visible draft');
   assert.equal(hash(path.join(isolated,'src/data/profile.yaml')),baseline.get('src/data/profile.yaml'));
   await click('Undo',`document.querySelector('.owner-toolbar')`);await until(`document.querySelector('[data-owner-change-count]')?.textContent==='0 changes'`);
   assert.equal(hash(path.join(isolated,'src/data/profile.yaml')),baseline.get('src/data/profile.yaml'));
