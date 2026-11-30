@@ -22,6 +22,7 @@ const reference = z.object({ title: z.string().min(1), url: safeURL.optional(),
 });
 const common = {
   title: z.string().min(1), description: z.string().min(1), date, updated: date,
+  searchAliases: z.array(z.string().trim().min(1)).default([]),
   tags: z.array(z.string().min(1)).default([]), featured: z.boolean().default(false), demo: z.boolean().default(false),
   order: z.number().int().nonnegative().default(0),
   cover: safeURL.optional(), authors: z.array(z.string()).default([]),

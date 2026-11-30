@@ -1,5 +1,14 @@
 /** Display translations only: source records, names, IDs, code and citations stay intact. */
 export const EXTRA_UI_TRANSLATIONS: Record<string, string> = {
+  // Homepage publication status and examples.
+  'No featured research has been published yet.': '暂无公开的精选研究。',
+  'No research updates have been published yet.': '暂无公开的研究动态。',
+  'No course notes have been published yet.': '暂无公开的课程笔记。',
+  'No featured projects have been published yet.': '尚无已公开的精选项目。',
+  'Browse research demos': '查看研究示例',
+  'Browse demo research logs': '查看科研日志示例',
+  'Browse demo course notes': '查看课程笔记示例',
+  'Browse project demos': '查看项目示例',
   // Shared controls, filters and metadata.
   Grid: '网格', Timeline: '时间线', List: '列表', Folders: '文件夹', View: '视图', Sort: '排序',
   Title: '标题', Category: '分类', Tag: '标签', Year: '年份', Type: '类型', Date: '日期', Status: '状态',

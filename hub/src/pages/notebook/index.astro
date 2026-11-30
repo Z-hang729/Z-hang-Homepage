@@ -34,7 +34,7 @@ const semesters = [...new Set(notes.map((note) => note.data.semester).filter(Boo
           <div class="notebook-entry-meta"><span>{note.data.category}</span><time datetime={new Date(note.data.updated).toISOString()}>{formatDate(note.data.updated)}</time></div>
           <h3>{note.data.title}</h3>
           <p>{note.data.description}</p>
-          <div class="notebook-entry-footer"><span>{note.data.course} · {note.data.semester}</span>{note.data.progress > 0 && <span>Archive progress {note.data.progress}%</span>}<span aria-hidden="true">↗</span></div>
+          <div class="notebook-entry-footer"><span>{note.data.course} · {note.data.semester}</span>{note.data.progress > 0 && <span><span>Course progress</span> {note.data.progress}%</span>}<span aria-hidden="true">↗</span></div>
         </a>)}
       </div>
     </section> : <section class="empty-state" aria-labelledby="notebook-empty-heading"><p class="eyebrow">READING ROOM</p><h2 id="notebook-empty-heading">No published notes yet.</h2><p>When a note is ready to share, it will appear here without changing the original source file.</p></section>}

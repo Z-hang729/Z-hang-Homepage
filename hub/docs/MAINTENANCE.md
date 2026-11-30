@@ -1,5 +1,7 @@
 # 长期维护指南
 
+按照 [持续维护清单](MAINTENANCE-MILESTONES.md) 核对长期需求、当前改动和下一批次。每次发布的实际结果追加到 [验证记录](VERIFICATION.md)。
+
 ## 半年以后从哪里开始
 
 进入 `academic-site/hub/`，读取 README 与 `package.json`，确认使用 Node.js 24。运行 `npm ci`、`npm run dev`，先查看网站和已有内容，再修改。源码在 `src/`，公开附件在 `public/`；`dist/` 为自动生成文件，修改它不会持续保留。
@@ -24,6 +26,8 @@
 
 用 README 的 import 命令或本地 Admin 导入。源目录保持不变，目标已经存在时停止导入。请选择新的 slug 或先手动整理，不要通过删除已有目录解决冲突。生成的 `metadata.yaml` 记录原文件名、层级、文件类型、字节数与略过原因。
 
+在 CLI 命令末尾加 `--dry-run` 可先查看目标、文件分类、略过原因和选中的 README 与封面。此模式跳过交互问答并使用提供的参数与默认值。移除该选项后，导入器会重新扫描目录并检查冲突。只在适合公开的目录执行正式导入。
+
 修改展示信息只编辑 `index.md` frontmatter。阅读子页面位于项目的 `files/`，公开副本位于 `public/uploads/`。后续修改阅读内容应编辑网站副本，原始研究文件仍在原目录管理。import 不是双向同步工具；重新导入也不会覆盖既有网站资料。
 
 导入的 Markdown / MDX 视为资料：原文件名和内容保留在下载副本中，阅读页统一生成 `.md`，MDX 的 import、export、表达式和组件不执行。原始 HTML 显示为文本；代码块、公式、Markdown 图片和链接继续正常显示。若同一目录有同名的 `.md` 与 `.mdx`，导入会停止以避免阅读 URL 冲突，请先给其中一份资料改名。需要使用可执行 MDX 组件时，应由你在网站源码中审查并手工添加。
@@ -40,7 +44,7 @@ FITS / FTS / FIT、IDL SAVE、视频、压缩包等原件通过 Owner 文件队�
 
 上传真实头像和 CV PDF 到 `public/uploads/`，编辑 `profile.yaml` 的 `avatar` 与 `cvPdf`；确认文件存在后再设置路径。`email`、`github`、其他 links 都是公开信息，空字符串代表不公开。未知 ORCID、Scholar、论文、奖项、导师信息保持空，不填占位链接。
 
-网页 CV 从 profile 数据生成，PDF 是独立文件，不会自动由网页 CV 编译。更新履历时审查二者是否一致，再更新 `lastUpdated`。
+网页 CV 与默认下载 PDF 都使用同一份履历数据。构建会生成默认 PDF。若在 `cvPdf` 中指定了独立 PDF，请在更新履历时同时检查该文件。
 
 ## 修改主页和全站样式
 

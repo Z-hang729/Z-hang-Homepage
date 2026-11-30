@@ -206,7 +206,13 @@ npm run import:project -- "D:/Code/MyProject" --title "My project"
 npm run import:research -- "D:/Research/TiO" --title "TiO study" --description "Working notes" --tags "Solar Physics,IDL" --status Planning --slug tio-study --yes
 ```
 
-`--yes` 使用已提供值与默认值，不出现问答；请审查 `TODO` 学期和自动提取的简介。完整参数：`npm run import:research -- --help`。
+`--yes` 使用已提供值与默认值，不出现问答。请审查 `TODO` 学期和自动提取的简介。完整参数见 `npm run import:research -- --help`。
+
+先用 `--dry-run` 查看目标目录、识别出的 README 和封面、将要复制的文件以及略过原因。预览会检查目标冲突，退出后源目录与网站目录均保留原样。确认内容适合公开后，移除 `--dry-run` 执行同一条命令。
+
+```powershell
+npm run import:research -- "D:/Research/TiO" --title "TiO study" --slug tio-study --dry-run
+```
 
 每个文件最多 **10 MiB**，每次导入最多 **100 MiB / 1000 个文件**。FITS / FTS / FIT、IDL SAVE、大型科学数据、视频、压缩包、数据库、秘密文件与符号链接不复制；略过原因写入清单。网站只保存缩略图、描述、数据版本、来源与真实下载链接。大文件存放 GitHub Releases、Zenodo、OSF、Figshare 或机构存储；不自动上传这些服务。
 

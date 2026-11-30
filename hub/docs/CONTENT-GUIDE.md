@@ -8,6 +8,8 @@
 
 正文使用 Markdown；需要数学时使用 `$...$` 或 `$$...$$`，代码块注明语言。已有 MDX 正文中的组件不会被 Owner 编辑器自动重写；若转换不安全，编辑器会保留原文件并要求使用开发工作流。
 
+在研究、课程笔记或项目的 `index.md` / `index.mdx` 中，可选填 YAML 字段 `searchAliases`，每项填写一个公开的别名，例如 `[电磁学, 电动力学, Electrodynamics]`。生产构建会将这些词加入对应主页的站内索引，访客可以用任一别名找到该条目。页面标题、标签、稳定网址和时间线均不受影响。已知别名与全文共用 Pagefind 索引。中文长句能否按词匹配仍取决于索引的分词方式。
+
 ## 文件、图集与引用
 
 先将原始文件放进 File Library，再在 Research、Figure、Reference 或 Package 中引用稳定的 File Library ID。不要在学术 JSON 中复制二进制内容，也不要通过手改 URL 绕过 File Library。Figure 必须有真实日期、caption、alt text、来源和许可信息；Reference 使用实际 DOI/BibTeX 元数据，`publicationStatus: published` 表示已由 Owner 审阅。
