@@ -100,6 +100,10 @@ export function setupAdminFolder({ api, maxRequestBytes, onImported }) {
   let choosing = false;
   let work = '';
 
+  window.addEventListener('beforeunload', event => {
+    if (preview || work) event.preventDefault();
+  });
+
   function statusMessage(message, ...details) {
     status.replaceChildren(el('span', {}, message), ...details);
     status.dataset.error = 'false';

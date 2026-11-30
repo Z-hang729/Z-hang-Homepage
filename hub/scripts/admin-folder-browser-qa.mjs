@@ -96,8 +96,10 @@ try {
   }
   const config = path.join(site, 'astro.config.mjs');
   const allowed = [site, path.join(root, 'node_modules')];
+  // Keep filesystem watching active, but don't discard the form between cases
+  // when an earlier import triggers an asynchronous browser reload.
   await writeFile(config, (await readFile(config, 'utf8')).replace('vite: { plugins:',
-    `vite: { server: { fs: { allow: ${JSON.stringify(allowed)} } }, plugins:`));
+    `vite: { server: { hmr: false, fs: { allow: ${JSON.stringify(allowed)} } }, plugins:`));
 
   const publicLog = '---\r\ntitle: Alignment checkpoint\r\ndate: 2026-10-17\r\n---\r\n\r\nReviewed a synthetic local alignment.\r\n';
   const researchFolder = await directory('Solar Folder QA', {
@@ -193,6 +195,7 @@ try {
     await call('DOM.setFileInputFiles', { nodeId, files: [folder] });
   };
   const setWidth = width => call('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: width < 600 });
+  const canLeave = "window.dispatchEvent(new Event('beforeunload', { cancelable: true }))";
   async function admin() {
     await go('/admin/');
     await waitForPage("document.querySelector('#admin-files button') && document.querySelector('#admin-folder-form')", 'Initialize the local editor and folder pane');
@@ -211,6 +214,7 @@ try {
       if (problem) throw new Error(problem);
       return false;
     }, `Write ${kind}/${slug}`);
+    await waitForPage(`document.querySelector('#admin-folder-status a')?.getAttribute('href') === ${JSON.stringify(`${base}/${kind}/${slug}/`)} && ${canLeave}`, `Show the ${kind}/${slug} receipt and release the navigation guard`);
   }
 
   await call('Page.enable');
@@ -240,8 +244,10 @@ try {
   checks.push('Editor dirty state translates without losing text, an unchanged CRLF save preserves bytes, and local admin fits a mobile viewport');
 
   await admin();
+  assert.equal(await evaluate(canLeave), true);
   await selectDirectory(researchFolder);
   await plan(research);
+  assert.equal(await evaluate(canLeave), false, 'A reviewed folder plan should guard against an accidental reload.');
   assert.equal(existsSync(destination('research', research)), false);
   assert.equal(existsSync(destination('logs', research)), false);
   assert.equal(existsSync(path.join(site, 'public/uploads/research', research)), false);
@@ -262,7 +268,7 @@ try {
   assert.equal(researchRequests[0].payload.sourceLabel, 'Solar Folder QA');
   assert.ok(researchRequests[0].payload.files.some(file => file.path === 'data/frames.fits' && file.omit === true && !Object.hasOwn(file, 'data')));
   assert.deepEqual(researchRequests[0].payload, researchRequests[1].payload);
-  checks.push('Directory input previews without writing, applies the reviewed research batch, preserves log bytes and excludes private logs and raw FITS');
+  checks.push('Directory input previews without writing, protects the review until saved, preserves log bytes, and excludes private logs and raw FITS');
 
   const adminAPI = `${dev.origin}${base}/api/local-admin`;
   const session = await (await fetch(`${adminAPI}/session/`)).json();
@@ -329,6 +335,7 @@ try {
   await click('#admin-save');
   await until(() => saves.length === 2, 'Save the text-only template');
   assert.equal(saves[1], 200);
+  await waitForPage(canLeave, 'Release the text editor guard after saving');
   const savedTemplate = await readFile(manualNote, 'utf8');
   assert.match(savedTemplate, /Manual note fixture/);
   await prepareTextTemplate();
@@ -338,6 +345,8 @@ try {
   assert.equal(saves[2], 409);
   assert.equal(await readFile(manualNote, 'utf8'), savedTemplate);
   assert.deepEqual(badResponses.splice(beforeConflict), [{ url: `${adminAPI}/save/`, status: 409 }]);
+  await fill('#admin-content', '');
+  await waitForPage(canLeave, 'Discard the rejected synthetic duplicate template');
   checks.push('Text-only templates save independently, and a second create leaves the original file intact');
 
   if (process.argv.includes('--static')) {
