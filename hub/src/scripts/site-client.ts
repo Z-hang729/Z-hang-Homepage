@@ -201,67 +201,92 @@ document.querySelectorAll("[data-share]").forEach((button) =>
     }
   }),
 );
-document.querySelectorAll("[data-view]").forEach((button) =>
-  button.addEventListener("click", () => {
-    const view = button.getAttribute("data-view")!;
-    document.querySelector("[data-cards]")?.setAttribute("data-layout", view);
-    document
-      .querySelectorAll("[data-view]")
-      .forEach((b) => b.setAttribute("aria-pressed", String(b === button)));
-  }),
-);
-const filters = document.querySelectorAll<HTMLSelectElement | HTMLInputElement>(
-  "[data-filter]",
-);
 const archive = document.querySelector<HTMLElement>("[data-owner-archive]");
-const archiveQueryKey = (filter: HTMLInputElement | HTMLSelectElement) =>
-  filter.dataset.filter === "title" ? "q" : filter.dataset.filter || "";
-if (archive) {
+const archiveResults = archive?.querySelector<HTMLElement>("[data-cards]");
+if (archive && archiveResults) configureArchive(archive, archiveResults);
+
+function configureArchive(archive: HTMLElement, results: HTMLElement) {
+  const filters = [...archive.querySelectorAll<HTMLSelectElement | HTMLInputElement>("[data-filter]")];
+  const gridOrder = [...results.querySelectorAll<HTMLElement>(":scope > [data-card]")];
+  const buttons = [...archive.querySelectorAll<HTMLButtonElement>("button[data-view]")];
+  const counter = archive.querySelector("[data-result-count]");
+  const empty = archive.querySelector<HTMLElement>("[data-empty]");
+  const research = archive.dataset.ownerArchive === "research";
+  const sortHint = archive.querySelector<HTMLElement>("[data-research-timeline-order]");
+  const queryKey = (filter: HTMLInputElement | HTMLSelectElement) =>
+    filter.dataset.filter === "title" ? "q" : filter.dataset.filter || "";
   const params = new URL(location.href).searchParams;
-  filters.forEach((filter) => {
-    const value = params.get(archiveQueryKey(filter));
+  for (const filter of filters) {
+    const value = params.get(queryKey(filter));
     if (value !== null) filter.value = value;
-  });
-}
-function syncArchiveQuery() {
-  if (!archive) return;
-  const next = new URL(location.href);
-  filters.forEach((filter) => {
-    const key = archiveQueryKey(filter);
-    if (!key) return;
-    if (filter.value) next.searchParams.set(key, filter.value);
-    else next.searchParams.delete(key);
-  });
-  history.replaceState(null, "", `${next.pathname}${next.search}${next.hash}`);
-}
-function filterCards() {
-  let count = 0;
-  document.querySelectorAll<HTMLElement>("[data-card]").forEach((card) => {
-    const show = Array.from(filters).every((filter) => {
-      const key = filter.dataset.filter!;
-      const value = filter.value.toLowerCase();
-      if (!value) return true;
-      const text = (card.dataset[key] || "").toLowerCase();
-      return key === "title"
-        ? text.includes(value)
-        : key === "tags"
-          ? text.split("|").includes(value)
-          : text === value;
+  }
+
+  function syncQuery(updateFilters: boolean) {
+    const next = new URL(location.href);
+    if (updateFilters) {
+      for (const filter of filters) {
+        const key = queryKey(filter);
+        if (!key) continue;
+        if (filter.value) next.searchParams.set(key, filter.value);
+        else next.searchParams.delete(key);
+      }
+    }
+    if (research) {
+      if (results.dataset.layout === "timeline") next.searchParams.set("view", "timeline");
+      else next.searchParams.delete("view");
+    }
+    history.replaceState(history.state, "", `${next.pathname}${next.search}${next.hash}`);
+  }
+
+  function setLayout(view: "grid" | "timeline") {
+    if (results.dataset.layout === view) return;
+    if (research) {
+      const order = view === "timeline" ? [...gridOrder].sort((left, right) => {
+        const a = left.dataset.researchStart || "";
+        const b = right.dataset.researchStart || "";
+        // ISO dates sort without locale conversion. Equal dates keep editorial order.
+        return a < b ? 1 : a > b ? -1 : 0;
+      }) : gridOrder;
+      results.append(...order);
+      if (sortHint) sortHint.hidden = view !== "timeline";
+    }
+    results.dataset.layout = view;
+    for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.view === view));
+  }
+
+  function filterCards() {
+    let count = 0;
+    for (const card of gridOrder) {
+      const show = filters.every(filter => {
+        const key = filter.dataset.filter!;
+        const value = filter.value.toLowerCase();
+        if (!value) return true;
+        const text = (card.dataset[key] || "").toLowerCase();
+        if (key === "title") return text.includes(value);
+        if (key === "tags") return text.split("|").includes(value);
+        return text === value;
+      });
+      card.hidden = !show;
+      if (show) count++;
+    }
+    if (counter) counter.textContent = `${count} ${count === 1 ? "entry" : "entries"}`;
+    if (empty) empty.hidden = count > 0;
+  }
+
+  for (const button of buttons) {
+    button.addEventListener("click", () => {
+      setLayout(button.dataset.view === "timeline" ? "timeline" : "grid");
+      if (research) syncQuery(false);
     });
-    card.hidden = !show;
-    if (show) count++;
-  });
-  const counter = document.querySelector("[data-result-count]");
-  if (counter)
-    counter.textContent = `${count} ${count === 1 ? "entry" : "entries"}`;
-  const empty = document.querySelector<HTMLElement>("[data-empty]");
-  if (empty) empty.hidden = count > 0;
+  }
+  const syncFilters = () => { filterCards(); syncQuery(true); };
+  for (const filter of filters) {
+    filter.addEventListener("input", syncFilters);
+    filter.addEventListener("change", syncFilters);
+  }
+  if (research && params.get("view") === "timeline") setLayout("timeline");
+  filterCards();
 }
-filters.forEach((f) => {
-  f.addEventListener("input", () => { filterCards(); syncArchiveQuery(); });
-  f.addEventListener("change", () => { filterCards(); syncArchiveQuery(); });
-});
-if (archive) filterCards();
 const diagrams = document.querySelectorAll<HTMLElement>("pre.mermaid");
 if (diagrams.length) {
   import("mermaid")

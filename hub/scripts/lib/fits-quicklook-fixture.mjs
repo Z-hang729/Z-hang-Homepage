@@ -81,6 +81,11 @@ export async function stageFitsQuicklookFixture({root, sourceDir, researchSlug})
   const parts = document.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/);
   assert.ok(parts, 'CLI created a research metadata block');
   const data = parse(parts[1]);
+  data.updated = '2026-11-29';
+  data.collaborators = ['Fixture collaborator'];
+  data.github = 'https://example.invalid/synthetic/repository';
+  data.relatedNotes = ['note:synthetic-plasma-course'];
+  data.researchQuestion = 'Can a derived preview retain its link to the original frame?';
   data.datasets = [{id: 'synthetic-fixture-fits', name: 'Synthetic FITS observation', instrument: 'Synthetic',
     observationTime: date, files: [id]}];
   const codeId = 'fixture-quicklook-code';
@@ -96,6 +101,18 @@ export async function stageFitsQuicklookFixture({root, sourceDir, researchSlug})
   }];
   data.relatedFigures = [figureId];
   await writeFile(project, serializeContentDocument({metadata: data, body: parts[2], preserveBody: true}));
+  const logs = path.join(root, 'src', 'content', 'logs', researchSlug);
+  await mkdir(logs, {recursive: true});
+  for (const [slug, title, kind, status, summary] of [
+    ['image-alignment', 'Synthetic image alignment', 'experiment', 'Completed', 'Calibration of the synthetic frame.'],
+    ['observation-notes', 'Synthetic observation notes', 'note', 'Planning', 'Native dimensions and observation context.'],
+  ]) {
+    const day = '2026-11-30';
+    await writeFile(path.join(logs, slug + '.md'), serializeContentDocument({
+      metadata: {title, project: researchSlug, date: day, updated: day, kind, status, summary, tags: ['Synthetic optics']},
+      body: 'A generated research log used only by this acceptance fixture.',
+    }), {flag: 'wx'});
+  }
   const figures = path.join(root, 'src', 'data', 'figures');
   await mkdir(figures, {recursive: true});
   await writeFile(path.join(figures, 'fixture-fits-quicklook.json'), JSON.stringify({

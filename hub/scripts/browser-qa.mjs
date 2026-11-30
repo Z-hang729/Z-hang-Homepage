@@ -111,9 +111,11 @@ try {
     assert.equal(await evaluate("document.querySelectorAll('main, [role=main]').length"), 1, "Single main landmark at " + route);
   };
   const pressKey = async (key, windowsVirtualKeyCode) => {
-    for (const type of ["rawKeyDown", "keyUp"]) {
-      await call("Input.dispatchKeyEvent", {type, key, code: key, windowsVirtualKeyCode});
-    }
+    const keyEvent = {key, code: key, windowsVirtualKeyCode, nativeVirtualKeyCode: windowsVirtualKeyCode};
+    await call("Input.dispatchKeyEvent", key === "Enter"
+      ? {type: "keyDown", ...keyEvent, text: "\r", unmodifiedText: "\r"}
+      : {type: "rawKeyDown", ...keyEvent});
+    await call("Input.dispatchKeyEvent", {type: "keyUp", ...keyEvent});
   };
   const screenshot = async (name, full = true) => {
     const result = await call("Page.captureScreenshot", {
@@ -192,11 +194,36 @@ try {
   }
   await evaluate("localStorage.setItem('zh-language','en')");
   await go("/research/");
-  await evaluate("document.querySelector('[data-view=timeline]').click()");
-  assert.equal(
-    await evaluate("document.querySelector('[data-cards]').dataset.layout"),
-    "timeline",
-  );
+  const researchCards = "Array.from(document.querySelectorAll('#archive-results > [data-card]'))";
+  const cardSlugs = `${researchCards}.map(card => card.dataset.ownerSlug)`;
+  const editorial = await evaluate(`${researchCards}.map(card => ({
+    slug: card.dataset.ownerSlug, start: card.dataset.researchStart, status: card.dataset.status
+  }))`);
+  assert.ok(editorial.every(card => /^\d{4}-\d{2}-\d{2}$/.test(card.start)), "Research cards expose their recorded start dates");
+  const chronology = [...editorial].sort((a, b) => b.start.localeCompare(a.start));
+  await evaluate("document.querySelector('[data-view=timeline]').focus()");
+  await pressKey("Enter", 13);
+  await until("document.querySelector('[data-cards]').dataset.layout === 'timeline'");
+  assert.equal(await evaluate("document.activeElement?.getAttribute('aria-pressed')"), "true");
+  assert.equal(await evaluate("document.querySelector('[data-research-timeline-order]').hidden"), false);
+  assert.equal(await evaluate("new URL(location.href).searchParams.get('view')"), "timeline");
+  assert.deepEqual(await evaluate(cardSlugs), chronology.map(card => card.slug), "Chronological order matches DOM reading order");
+  if (chronology.length) {
+    const status = chronology[0].status;
+    await go(`/research/?view=timeline&status=${encodeURIComponent(status)}&source=qa`);
+    assert.deepEqual(
+      await evaluate(`${researchCards}.filter(card => !card.hidden).map(card => card.dataset.ownerSlug)`),
+      chronology.filter(card => card.status === status).map(card => card.slug),
+      "Shared timeline restores filters without changing chronological order",
+    );
+  }
+  await evaluate("document.querySelector('[data-view=grid]').click()");
+  assert.deepEqual(await evaluate(cardSlugs), editorial.map(card => card.slug), "Grid restores the exact original order");
+  assert.equal(await evaluate("new URL(location.href).searchParams.get('view')"), null);
+  if (chronology.length) {
+    assert.equal(await evaluate("new URL(location.href).searchParams.get('status')"), chronology[0].status);
+    assert.equal(await evaluate("new URL(location.href).searchParams.get('source')"), "qa");
+  }
   await evaluate(
     "(()=>{const f=document.querySelector('[data-filter=title]');f.value='nonexistent-xyz';f.dispatchEvent(new Event('input',{bubbles:true}));})()",
   );

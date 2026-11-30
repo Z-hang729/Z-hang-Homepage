@@ -39,7 +39,9 @@ Research page sections continue to use ordinary Markdown headings and the existi
 
 ## Reading and timeline
 
-The timeline sorts by the log date, newest first, with a stable ID tie-break for same-day logs. Visitors can combine Tag and Status filters, expand/collapse visible logs, open a full reading page, and navigate to the newer/older log. Full pages show related Library files, notes/projects and automatically derived knowledge connections.
+The timeline sorts by log date, newest first, with a stable ID tie-break for same-day logs. Search by title or summary and combine the search with type, tag and status. The URL retains these selections so a shared link opens the same results. Visitors can expand or collapse visible logs and open the full reading page.
+
+Use **Timeline link** to share one entry within its project. A linked entry opens even when the saved filters would normally exclude it. Existing date links still open the first entry on that date. Full pages show related Library files, notes, projects and knowledge connections, and link back to the published entry on the timeline.
 
 Progress summaries use the current project's status, actual updated dates and non-demo records. Recent experiments and latest result appear only when a real log explicitly has that type. Existing demo logs stay marked as examples and do not become reported research results.
 
@@ -47,7 +49,7 @@ Progress summaries use the current project's status, actual updated dates and no
 
 - **File missing from choices:** complete the upload, add its metadata to the draft, close the uploader or choose **Refresh file choices**. New originals keep using the existing storage provider.
 - **Unavailable reference:** the editor retains the ID so an unrelated edit cannot silently erase it. Restore the target or explicitly uncheck the reference. Shared validation reports missing targets before publish/build.
-- **No matching logs:** clear Tag/Status filters. A project without logs shows an honest empty state.
+- **No matching logs:** choose **Clear filters** to remove the search and filters together. A project without logs has an empty state.
 - **MDX body is read-only:** trusted existing MDX remains compatible. Owner authoring uses safe Markdown; executable MDX changes use the developer workflow.
 - **Title changed:** use the same reading URL; it is based on the filename, not title.
 - **Published changes are delayed:** the draft must first be published, then the existing GitHub Pages build must finish. Use the existing publishing status before refreshing the public page.

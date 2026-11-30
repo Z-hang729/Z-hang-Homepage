@@ -78,6 +78,12 @@ function assertAttribute(html, attribute, expected) {
   assert.ok(values.includes(expected), `Expected ${attribute}="${expected}"`);
 }
 
+function pageMetadata(html, type) {
+  const nodes = Array.from(html.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g),
+    match => JSON.parse(match[1]));
+  return nodes.find(node => node['@type'] === type);
+}
+
 async function importAndVerify({ kind, slug, title, source, files, flags, omitted = [], cover, paper }) {
   for (const [filename, bytes] of Object.entries(files)) {
     const absolute = path.join(source, filename);
@@ -178,6 +184,17 @@ try {
   assert.match(researchHome, /Paper ↗/);
   assert.match(researchHome, /class="pdf-viewer"/);
   assertAttribute(researchHome, 'href', base + chapterURL('research', researchSlug, observationChapter));
+  assertAttribute(researchHome, 'href', `${base}/research/${researchSlug}/plan/`);
+  assertAttribute(researchHome, 'href', '#research-log');
+  const archive = await readPage('/research/');
+  const recordCard = Array.from(archive.matchAll(/<article\b[\s\S]*?<\/article>/g), match => match[0])
+    .find(card => card.includes(`data-owner-slug="${researchSlug}"`));
+  assert.ok(recordCard, 'Research archive contains the imported project');
+  assertAttribute(recordCard, 'data-research-start', '2026-10-03');
+  assert.match(recordCard, /Fixture collaborator/);
+  assertAttribute(recordCard, 'href', 'https://example.invalid/synthetic/repository');
+  assertAttribute(recordCard, 'href', `${base}/notes/${noteSlug}/`);
+  assertAttribute(recordCard, 'href', base + assetURL('research', researchSlug, 'paper.pdf'));
   const observation = await readPage(chapterURL('research', researchSlug, observationChapter));
   assertAttribute(observation, 'src', base + assetURL('research', researchSlug, 'Figures/模拟 01.png'));
   assertAttribute(observation, 'href', base + assetURL('research', researchSlug, 'Code/inspect.py'));
@@ -201,6 +218,29 @@ try {
     .some(link => link.includes(`href="${base + chapterURL('notes', noteSlug, lectureChapter)}"`)), 'The active chapter remains selected on its stable route');
   assertAttribute(lecture, 'src', base + assetURL('notes', noteSlug, 'Figures/等离子体 图.png'));
   assertAttribute(lecture, 'href', base + chapterURL('notes', noteSlug, homeworkChapter) + '#reading-check');
+  const chapterCanonical = new URL(base + chapterURL('notes', noteSlug, lectureChapter), origin).href;
+  assertAttribute(lecture, 'href', chapterCanonical);
+  assert.equal(pageMetadata(lecture, 'LearningResource')?.url, chapterCanonical);
+  const logRoute = `/research/${researchSlug}/logs/image-alignment/`;
+  const logCanonical = new URL(base + logRoute, origin).href;
+  assert.equal(pageMetadata(await readPage(logRoute), 'Article')?.url, logCanonical);
+  const sitemap = await readFile(path.join(dist, 'sitemap.xml'), 'utf8');
+  const projectCanonical = new URL(`${base}/research/${researchSlug}/`, origin).href;
+  assert.ok(sitemap.includes(`<loc>${projectCanonical}</loc><lastmod>2026-11-30</lastmod>`));
+  assert.ok(sitemap.includes(`<loc>${logCanonical}</loc><lastmod>2026-11-30</lastmod>`));
+  const {data: chapterFields} = parseFrontmatter(await readFile(path.join(site, 'src/content/notes', noteSlug, 'files', lectureChapter), 'utf8'));
+  assert.ok(sitemap.includes(`<loc>${chapterCanonical}</loc><lastmod>${chapterFields.updated}</lastmod>`));
+  const rss = await readFile(path.join(dist, 'rss.xml'), 'utf8');
+  assert.ok(rss.includes(`<guid isPermaLink="true">${logCanonical}</guid>`));
+  const feedDate = rss.match(/<lastBuildDate>(.*?)<\/lastBuildDate>/)?.[1];
+  assert.ok(feedDate);
+  assert.equal(feedDate, rss.match(/<pubDate>(.*?)<\/pubDate>/)?.[1]);
+  const shareImage = new URL(base + '/images/social-card.png', origin).href;
+  assert.ok(lecture.includes(`name="twitter:image" content="${shareImage}"`));
+  assert.ok(lecture.includes(`property="og:image" content="${shareImage}"`));
+  const card = await readFile(path.join(dist, 'images/social-card.png'));
+  assert.deepEqual([...card.subarray(0,8)], [137,80,78,71,13,10,26,10]);
+  assert.deepEqual([card.readUInt32BE(16), card.readUInt32BE(20)], [1200,630]);
   const homework = await readPage(chapterURL('notes', noteSlug, homeworkChapter));
   assertAttribute(homework, 'href', base + chapterURL('notes', noteSlug, lectureChapter) + '#dispersion-example');
   const escapedHomework = homework.replace(/&#0*60;|&#x0*3c;|&lt;/gi, '&lt;')

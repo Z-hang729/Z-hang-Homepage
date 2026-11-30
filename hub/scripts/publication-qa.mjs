@@ -94,6 +94,10 @@ try {
     assert.match(page, /<meta name="robots" content="noindex, nofollow"/, route);
     assert.match(page, /data-pagefind-ignore="all"/, route);
     assert.doesNotMatch(page, /data-pagefind-body/, route);
+    if (route.includes('/logs/')) {
+      const records = [...page.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(match => JSON.parse(match[1]));
+      assert.ok(records.every(record => record['@type'] !== 'Article'), 'Unlisted logs must omit Article metadata');
+    }
   }
 
   const allHTML = await readdir(path.join(fixture, 'dist'), {recursive: true});
@@ -111,6 +115,11 @@ try {
   for (const route of [publicNote(visible), publicResearch(visible), logURL('observation')]) {
     assert.match(await readFile(routeIndex(route), 'utf8'), /data-pagefind-body/);
   }
+  const observation = await readFile(routeIndex(logURL('observation')), 'utf8');
+  const metadata = [...observation.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
+    .map(match => JSON.parse(match[1])).find(record => record['@type'] === 'Article');
+  assert.equal(metadata?.headline, 'visibilityqa-public-observation');
+  assert.equal(new URL(metadata.url).pathname, base + logURL('observation'));
   assert.match(await toRead('calendar.ics'), /visibilityqa-public-observation/);
   assert.match(await toRead('rss.xml'), /visibilityqa-public-observation/);
   const fragments = path.join(fixture, 'dist/pagefind/fragment');

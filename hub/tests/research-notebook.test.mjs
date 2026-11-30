@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createLogChanges,updateLogChanges,deleteLogChanges,serializeContentDocument,parseContentFile,readOwnerModel,applyDraftToSnapshot} from '../src/lib/owner/model.mjs';
 import {validateChangeSet} from '../src/lib/owner/policy.mjs';
 import {normalizeFileMetadata} from '../src/lib/files.mjs';
-import {logIdentity,logAnchor,logPath,logRepositoryPath,researchLogData,sortResearchLogs,filterResearchLogs,logNeighbors,researchProgress} from '../src/lib/research.mjs';
+import {logIdentity,logAnchor,logPath,logRepositoryPath,researchLogData,sortResearchLogs,filterResearchLogs,logNeighbors,researchProgress,researchLogHashId} from '../src/lib/research.mjs';
 import {knowledgeNodesFromFiles,buildKnowledgeGraph,connectionsFor} from '../src/lib/knowledge.mjs';
 
 const fileID='11111111-1111-4111-8111-111111111111';
@@ -28,6 +28,23 @@ test('same-day logs have separate anchors; title edits do not change identity or
  const a=log('study/same-day-a','2026-10-01'),b=log('study/same-day-b','2026-10-01');assert.notEqual(logAnchor(a),logAnchor(b));
  assert.equal(logAnchor(a),logAnchor({...a,data:{...a.data,title:'Renamed log'}}));assert.equal(logPath(a),logPath({...a,data:{...a.data,title:'Renamed log'}}));
  assert.notEqual(logAnchor('study/a-b'),logAnchor('study/a/b'));
+});
+test('timeline combines normalized title and summary search with log type, status and tags', () => {
+  const observations = [
+    log('study/older', '2026-10-01', {title: '磁场扫描', summary: 'ＦＩＴＳ Registration', tags: ['FITS'], status: 'Completed', kind: 'experiment'}),
+    log('study/newer', '2026-10-02', {title: '磁场结果', summary: 'FITS Registration', tags: ['FITS'], status: 'Completed', kind: 'result'}),
+    log('study/other', '2026-10-03', {title: '磁场扫描', summary: 'Calibration', tags: ['FITS'], status: 'Completed', kind: 'experiment'}),
+  ];
+  assert.deepEqual(filterResearchLogs(observations, {query: '  磁场  fits ', tag: 'FITS', status: 'Completed'}).map(logIdentity), ['study/newer', 'study/older']);
+  assert.deepEqual(filterResearchLogs(observations, {query: '磁场 FITS', kind: 'experiment', tag: 'FITS', status: 'Completed'}).map(logIdentity), ['study/older']);
+  assert.deepEqual(filterResearchLogs(observations, {query: 'calibration', status: 'Paused'}), []);
+});
+test('timeline accepts valid permalink and legacy hashes and tolerates malformed percent encodings', () => {
+  const anchor = logAnchor('study/磁场');
+  assert.equal(researchLogHashId('#' + anchor), anchor);
+  assert.equal(researchLogHashId('#log-2026-10-01'), 'log-2026-10-01');
+  assert.equal(researchLogHashId('#' + encodeURIComponent('实验')), '实验');
+  for (const hash of ['', '#', '#broken%ZZ', '#%EF%BF', 'not-a-fragment']) assert.equal(researchLogHashId(hash), null);
 });
 test('summary derives only real records and never promotes examples to experiments/results',()=>{
  const logs=[log('study/example','2026-10-08',{kind:'result',demo:true}),log('study/experiment','2026-10-03',{kind:'experiment',updated:'2026-10-06'}),log('study/result','2026-10-04',{kind:'result'})];
