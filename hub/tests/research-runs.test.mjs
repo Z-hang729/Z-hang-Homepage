@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import YAML from 'yaml';
 import { buildExperimentRuns, experimentRuns, normalizeRun, runProvenance, summarizeRuns } from '../src/lib/research-runs.mjs';
+import { researchWorkspace } from '../src/lib/research-workspace.mjs';
+import { serializeContentDocument } from '../src/lib/owner/model.mjs';
 
 test('only explicit experiment runs are catalogued and stable IDs are preserved', () => {
   assert.deepEqual(experimentRuns({ id: 'experiment:alignment', title: 'Alignment' }), []);
@@ -19,6 +22,22 @@ test('research run collection keeps research and experiment provenance', () => {
   assert.equal(runs.length, 1);
   assert.equal(runs[0].experimentId, 'experiment:alignment');
   assert.equal(runs[0].researchId, 'research:study');
+});
+
+test('workspace-to-catalog projection keeps authored runs and date-only observation text', () => {
+  const data = {
+    datasets: [{name: 'Synthetic image', observationTime: '2026-11-30'}],
+    experiments: [{id: 'preview', runs: [{id: 'first', title: 'Preview generated', inputFiles: ['original'], status: 'Completed'}]}],
+  };
+  const draft = serializeContentDocument({metadata: data});
+  const parsed = YAML.parse(draft.split('---')[1], {version: '1.1'});
+  assert.equal(parsed.datasets[0].observationTime, '2026-11-30');
+  const workspace = researchWorkspace({id: 'study', data: parsed});
+  const runs = experimentRuns(workspace.experiments[0], {researchId: workspace.id});
+  assert.equal(runs.length, 1);
+  assert.equal(runs[0].title, 'Preview generated');
+  assert.equal(runs[0].researchId, 'research:study');
+  assert.deepEqual(runs[0].inputFiles, ['file:original']);
 });
 
 test('run provenance joins files, figures and code without inventing missing records', () => {

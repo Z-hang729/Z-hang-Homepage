@@ -84,6 +84,18 @@ test('imported reading routes require their real Markdown source file', async t 
   assert.deepEqual((await validateContent(root)).errors, []);
 });
 
+test('encoded imported reading URLs resolve to their corresponding source paths', async t => {
+  const { root, put } = await fixture(t);
+  const route = '/research/imported/files/Lecture%20Notes/%E6%B3%A2%E5%8A%A8/';
+  const entry = url => frontmatter(`documents:\n  - title: Waves\n    path: Lecture Notes/波动.md\n    url: ${url}\n`) + `[Waves](${route})`;
+  await put('src/content/research/imported/files/Lecture Notes/波动.md', frontmatter() + 'A readable imported note.');
+  await put('src/content/research/imported/index.md', entry(route));
+  assert.deepEqual((await validateContent(root)).errors, []);
+  await put('src/content/research/imported/index.md', entry('/research/imported/files/wrong/'));
+  const invalid = await validateContent(root);
+  assert.ok(invalid.errors.some(error => error.includes('document URL must match its reading path')));
+});
+
 test('invalid FITS signatures and large repository assets are rejected', async t => {
   const { root, put } = await fixture(t);
   await put('public/uploads/raw.fits', 'science data');

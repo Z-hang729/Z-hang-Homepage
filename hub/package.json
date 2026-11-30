@@ -18,10 +18,13 @@
     "preview": "astro preview --host 127.0.0.1",
     "test": "node --test tests/*.test.mjs",
     "test:publication": "node scripts/publication-qa.mjs",
+    "test:archive-import": "node scripts/archive-import-qa.mjs",
     "migrate-files": "node scripts/migrate-files.mjs",
     "import:research": "node scripts/import-folder.mjs research",
     "import:notes": "node scripts/import-folder.mjs notes",
     "import:project": "node scripts/import-folder.mjs projects",
+    "fits:quicklook": "node scripts/fits-quicklook.mjs",
+    "fits:attach": "node scripts/attach-fits-quicklook.mjs",
     "publish": "node scripts/publish.mjs",
     "test:browser": "node scripts/browser-qa.mjs",
     "test:phase4-owner": "node scripts/phase4-assets-owner-qa.mjs && node scripts/phase4-bibliography-owner-qa.mjs && node scripts/phase4-cv-owner-qa.mjs"

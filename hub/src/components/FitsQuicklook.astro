@@ -1,0 +1,32 @@
+---
+import { url } from '../lib/site';
+import type { validateFitsQuicklook } from '../lib/fits-quicklook.mjs';
+interface Props {
+  preview: ReturnType<typeof validateFitsQuicklook> & { url: string };
+  fileName: string;
+  compact?: boolean;
+}
+const { preview, fileName, compact = false } = Astro.props;
+---
+<figure class:list={['fits-quicklook', { compact }]} data-fits-quicklook>
+  <img
+    src={url(preview.url)}
+    alt={`Downsampled FITS preview: ${fileName}`}
+    width={preview.width}
+    height={preview.height}
+    loading="lazy"
+    decoding="async"
+  />
+  <figcaption>
+    <strong>FITS quicklook</strong>
+    {!compact && <span>Downsampled and contrast-stretched for browsing. Use the FITS original for quantitative measurements.</span>}
+  </figcaption>
+</figure>
+<style>
+  .fits-quicklook{display:grid;justify-items:start;gap:.55rem;margin:1rem 0 1.5rem;min-width:0}
+  .fits-quicklook img{display:block;max-width:min(100%,40rem);height:auto;max-height:55vh;object-fit:contain;background:var(--surface);border:1px solid var(--line);border-radius:8px}
+  .fits-quicklook figcaption{display:grid;gap:.15rem;color:var(--muted);font-size:.82rem}
+  .fits-quicklook strong{color:var(--text)}
+  .fits-quicklook.compact{margin:.6rem 0}
+  .fits-quicklook.compact img{max-width:min(100%,15rem);max-height:11rem}
+</style>

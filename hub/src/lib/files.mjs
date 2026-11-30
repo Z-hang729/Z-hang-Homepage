@@ -1,3 +1,5 @@
+import {validateFitsQuicklook} from './fits-quicklook.mjs';
+
 // Provider constraints and routing are shared by the browser, build and backend.
 // These are technical capacities, not a limit on the size of an upload queue.
 export const STORAGE_LIMITS = Object.freeze({
@@ -102,6 +104,7 @@ export function normalizeFileMetadata(raw,now=new Date().toISOString()) {
     result[legacyRelationKeys[kind]]=result[FILE_RELATION_KEYS[kind]][0]||null;
   }
   for(const key of ['folderId','folderName','folderDownloadUrl','isFolderBundle','versions','sourceUrl','authors','year',...academicTextKeys,'cadence','dimensions','featured','isDerivative','parentFileId'])if(raw[key]!==undefined)result[key]=raw[key];
+  if(raw.fitsQuicklook!==undefined)result.fitsQuicklook=validateFitsQuicklook(raw.fitsQuicklook);
   return validateFileMetadata(result);
 }
 export function validateFileMetadata(file) {
@@ -140,6 +143,10 @@ export function validateFileMetadata(file) {
   if(typeof file.mimeType!=='string'||!/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(file.mimeType))throw new Error('Invalid MIME type.');
   for(const key of ['uploadedAt','updatedAt'])if(typeof file[key]!=='string'||!Number.isFinite(Date.parse(file[key])))throw new Error(`Invalid ${key}.`);
   if(file.previewType!==previewTypeFor(file.originalName,file.mimeType))throw new Error('Preview type does not match file type.');
+  if(file.fitsQuicklook!==undefined){
+    if(file.previewType!=='fits')throw new Error('A FITS quicklook can only be linked to a FITS original.');
+    validateFitsQuicklook(file.fitsQuicklook);
+  }
   return file;
 }
 export function routeStorage(file,config={}) {

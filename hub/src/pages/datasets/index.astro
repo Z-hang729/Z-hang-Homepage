@@ -1,6 +1,8 @@
 ---
 import { contentRouteState, getPublicEntries } from '../../lib/content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import FitsQuicklook from '../../components/FitsQuicklook.astro';
+import {fitsQuicklookFor} from '../../lib/fits-quicklook.mjs';
 import { url } from '../../lib/site';
 import { getFiles } from '../../lib/file-records';
 import { buildDatasetCatalog, datasetCatalogSummary, datasetFacets } from '../../lib/dataset-catalog.mjs';
@@ -12,9 +14,15 @@ const catalog = buildDatasetCatalog(entries as any, {
 const summary = datasetCatalogSummary(catalog);
 const facets = datasetFacets(catalog);
 const filePath = (id: string) => url(`/files/${String(id).replace(/^file:/, '')}/`);
+const catalogPreview = (dataset: (typeof catalog)[number]) => {
+  for (const {file} of dataset.fileRefs) {
+    const preview = fitsQuicklookFor(file);
+    if (preview) return {preview, fileName: file.displayName || file.originalName};
+  }
+};
 ---
 <BaseLayout title="Dataset catalog" description="Research datasets and their stable File Library lineage.">
-  <main class="container catalog-page dataset-catalog" data-dataset-catalog>
+  <div class="container catalog-page dataset-catalog" data-dataset-catalog>
     <header class="page-intro catalog-header">
       <p class="eyebrow">RESEARCH DATASETS</p>
       <h1>Dataset catalog.</h1>
@@ -30,16 +38,20 @@ const filePath = (id: string) => url(`/files/${String(id).replace(/^file:/, '')}
         <label><span>Research</span><select data-catalog-filter="research"><option value="">All research</option>{facets.research.map(value => <option value={value}>{value}</option>)}</select></label>
       </div>
       <div class="catalog-list" data-catalog-list>
-        {catalog.map(dataset => <article class="catalog-card" data-catalog-card data-name={[dataset.name, dataset.type, dataset.instrument, dataset.wavelength, ...dataset.tags, ...dataset.relatedResearch].join(' ').toLocaleLowerCase()} data-type={dataset.type} data-instrument={dataset.instrument} data-research={dataset.relatedResearch.join(' ')}>
+        {catalog.map(dataset => {
+          const preview = catalogPreview(dataset);
+          return <article class="catalog-card" data-catalog-card data-name={[dataset.name, dataset.type, dataset.instrument, dataset.wavelength, ...dataset.tags, ...dataset.relatedResearch].join(' ').toLocaleLowerCase()} data-type={dataset.type} data-instrument={dataset.instrument} data-research={dataset.relatedResearch.join(' ')}>
           <div class="catalog-card-heading"><div><p class="eyebrow">{dataset.type}</p><h2>{dataset.name}</h2></div><span class={`catalog-status status-${dataset.status.toLocaleLowerCase().replaceAll(' ', '-')}`}>{dataset.status}</span></div>
           {dataset.description && <p>{dataset.description}</p>}
+          {preview && <FitsQuicklook {...preview} compact/>}
           <dl class="catalog-meta">{dataset.instrument && <><dt>Instrument</dt><dd>{dataset.instrument}</dd></>}{dataset.observationTime && <><dt>Observation</dt><dd>{dataset.observationTime}</dd></>}{dataset.wavelength && <><dt>Wavelength</dt><dd>{dataset.wavelength}</dd></>}{dataset.resolution && <><dt>Resolution</dt><dd>{dataset.resolution}</dd></>}{dataset.cadence && <><dt>Cadence</dt><dd>{dataset.cadence}</dd></>}{dataset.license && <><dt>License</dt><dd>{dataset.license}</dd></>}{dataset.version && <><dt>Version</dt><dd>{dataset.version}</dd></>}</dl>
           <div class="catalog-links"><span>{dataset.id}</span>{dataset.relatedResearch.map((id: string) => <a href={url(`/research/${id.replace(/^research:/, '')}/`)}>{id}</a>)}{dataset.fileRefs?.map((item: any) => item.file ? <a href={filePath(item.id)}>{item.file.displayName || item.id}</a> : <span class="catalog-missing">Missing {item.id}</span>)}</div>
-        </article>)}
+        </article>;
+        })}
       </div>
       <p class="catalog-empty" data-catalog-empty hidden>No dataset matches those filters.</p>
     </> : <section class="catalog-empty"><h2>No datasets recorded yet.</h2><p>Create a Dataset entry inside an existing Research workspace when you have a real observation or simulation to document. Existing File Library records will be attached by ID; bytes are never duplicated here.</p><a class="button-secondary" href={url('/research/')}>Open Research →</a></section>}
-  </main>
+  </div>
 </BaseLayout>
 <script>
   const root = document.querySelector<HTMLElement>('[data-dataset-catalog]');

@@ -30,7 +30,8 @@ export function generateSlug(title) {
   return `entry-${(hash >>> 0).toString(36)}`;
 }
 export function serializeContentDocument({ metadata, body = '', preserveBody = false }) {
-  return `---\n${YAML.stringify(metadata, { lineWidth: 0 })}---\n${preserveBody || body.startsWith('\n') ? '' : '\n'}${body}`;
+  // Preserve text such as date-only observation times when Astro reads YAML 1.1.
+  return `---\n${YAML.stringify(metadata, { lineWidth: 0, compat: 'yaml-1.1' })}---\n${preserveBody || body.startsWith('\n') ? '' : '\n'}${body}`;
 }
 function protectCodeAndMath(body) {
   const ranges = []; const visit = node => { if (['code', 'inlineCode', 'math', 'inlineMath'].includes(node.type)) ranges.push([node.position.start.offset, node.position.end.offset]); else for (const child of node.children || []) visit(child); }; visit(parser.parse(body));

@@ -86,6 +86,22 @@ IndexedDB 保存非敏感上传事实、已完成部分、待处理记录和清�
 
 `readPreviewBytes` 即使遇到忽略 Range 的服务器，也在预算处取消读取。FITS 坐标显示为 FITS 的 1-based 轴顺序，图像轴 2 向上；64-bit integer 的浏览器显示可能有精度近似，原始数据不变。多 HDU、压缩图像和超大科学数据本阶段主要提供 header/metadata/download。
 
+### 为较大的 FITS 原件生成快速预览
+
+对标准未压缩二维主 HDU，可以在本地生成 PNG，用 File Library 的稳定记录编号将它关联到原件。原始 FITS、FTS 或 FIT 继续使用数据仓库、GitHub Releases 或其他独立存储。
+
+在 `hub/` 中运行以下命令，将命令中的路径和记录编号替换成自己的值。输出路径需是尚未使用的文件名。
+
+```powershell
+npm run fits:quicklook -- "D:/observations/frame.fts" --output "D:/previews/frame.png" --metadata "D:/previews/frame.json" --max-side 768
+npm run fits:attach -- FILE_ID "D:/previews/frame.png" "D:/previews/frame.json" --dry-run
+npm run fits:attach -- FILE_ID "D:/previews/frame.png" "D:/previews/frame.json"
+```
+
+生成器按区块读入原件，计算有限像素的分箱均值，默认按第 1 至第 99 百分位拉伸对比度。图像的 FITS 第 2 轴向上，整格缺失时以透明像素显示。报告保存原件及 PNG 的 SHA-256、尺寸、拉伸范围和可用观测头字段。格式与像素缩放规则参考 [FITS 标准](https://fits.gsfc.nasa.gov/fits_standard.html)。
+
+关联前需要已有记录的原件 SHA-256。关联工具核对原件版本、PNG 的校验值和尺寸，预览后可将 PNG 和元数据作为普通网站改动一并审阅。浏览器随后在原件页、相关数据集或科学图表中按需加载 PNG。原件校验值更换后，旧预览会从页面隐藏，重新生成并关联即可。对比度拉伸图便于浏览，定量测量请使用 FITS 原件。
+
 ## 原件与文件夹下载
 
 Copy Link 分享稳定网站页面。Download Original 下载原件，安全代理在支持时设置原始文件名、Range/HEAD 与内容安全头，不重新压缩科研图片。外部 URL 的 CORS、文件名和可用性仍由提供方控制。
