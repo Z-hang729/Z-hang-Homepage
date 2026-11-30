@@ -31,6 +31,7 @@ export function normalizeExperiment(raw = {}, index = 0) {
     id: typed('experiment', id), title: stable(raw.title, `Experiment ${index + 1}`), date: dateText(raw.date), status: stable(raw.status, 'Planned'),
     inputFiles: list(raw.inputFiles).map(item => typed('file', item)), code: list(raw.code).map(item => text(item)), parameters: raw.parameters && typeof raw.parameters === 'object' ? raw.parameters : {},
     environment: raw.environment && typeof raw.environment === 'object' ? raw.environment : {}, outputs: list(raw.outputs).map(item => typed('file', item)), figures: list(raw.figures).map(item => typed('figure', item)), notes: text(raw.notes),
+    runs: list(raw.runs),
   };
 }
 

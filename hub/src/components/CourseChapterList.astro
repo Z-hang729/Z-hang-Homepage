@@ -1,0 +1,25 @@
+---
+import { url } from '../lib/site';
+import type { buildChapterTree } from '../lib/notes.mjs';
+
+interface Props {
+  items: ReturnType<typeof buildChapterTree>;
+  activeID?: string;
+}
+
+const { items, activeID } = Astro.props;
+---
+<ul class="course-chapter-list">
+  {items.map(item => item.kind === 'folder' ? (
+    <li>
+      <details class="course-chapter-group" data-chapter-group={item.path} open={item.open}>
+        <summary><span data-i18n-skip>{item.name}</span></summary>
+        <Astro.self items={item.children} activeID={activeID}/>
+      </details>
+    </li>
+  ) : (
+    <li data-chapter-id={item.chapter.id}>
+      <a href={url(item.chapter.url)} aria-current={activeID === item.chapter.id ? 'page' : undefined} data-i18n-skip>{item.chapter.title}</a>
+    </li>
+  ))}
+</ul>

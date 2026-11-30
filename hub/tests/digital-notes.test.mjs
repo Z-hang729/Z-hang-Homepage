@@ -8,7 +8,7 @@ import katex from 'rehype-katex';
 import stringify from 'rehype-stringify';
 import sanitize,{defaultSchema} from 'rehype-sanitize';
 import academic from '../scripts/remark-academic.mjs';
-import {chapterIdentity,getCourseChapters,getChapterNeighbors} from '../src/lib/notes.mjs';
+import {buildChapterTree,chapterIdentity,getCourseChapters,getChapterNeighbors,groupSemesters} from '../src/lib/notes.mjs';
 import {createDocumentChanges,updateDocumentChanges,reorderDocumentChanges,importCourseDocumentChanges,deleteDocumentChanges,serializeContentDocument,parseContentFile,applyDraftToSnapshot,readOwnerModel,validateDraftChanges} from '../src/lib/owner/model.mjs';
 import {codeTokens,normalizeCodeLanguage} from '../src/owner/highlight.js';
 import {normalizeFileMetadata,fileRelations} from '../src/lib/files.mjs';
@@ -26,6 +26,29 @@ test('chapter URLs and identities survive titles, order, Chinese paths and trust
   const chapters=getCourseChapters('course',documents,[{path:'Lectures/10.md',title:'Old title'}]);
   assert.deepEqual(chapters.map(chapter=>chapter.title),['Two','Ten']);assert.equal(chapters[0].id,'note:course/files/Lectures/2');assert.equal(chapters[0].url,'/notes/course/files/Lectures/2/');assert.equal(chapterIdentity('course','Lectures/中文.md'),'note:course/files/Lectures/中文');
   assert.equal(getChapterNeighbors(chapters,chapters[0].path).next.id,chapters[1].id);assert.equal(getChapterNeighbors(chapters,chapters[1].id).previous.id,chapters[0].id);
+});
+
+test('semester filter groups newer years and seasons first without changing literal values', () => {
+  assert.deepEqual(groupSemesters(['2025 Fall', '2026 Spring', '2026 Autumn', '2026年夏季', '2025 Spring', '2026 Spring', 'TODO', '']), {
+    years: [
+      {year: '2026', terms: ['2026 Autumn', '2026年夏季', '2026 Spring']},
+      {year: '2025', terms: ['2025 Fall', '2025 Spring']},
+    ],
+    other: ['TODO'],
+  });
+});
+
+test('chapter tree keeps named folders, opens the active ancestors, and keeps content path segments', () => {
+  const paths = ['Manual.md', 'Lecture Notes/Week 01/Introduction.md', 'Homework/Week 01/题.md', 'Lecture Notes/files/Reading list.md'];
+  const documents = paths.map((path, order) => ({parentId: 'course', path: `/src/content/notes/course/files/${path}`, metadata: {order}}));
+  const chapters = getCourseChapters('course', documents);
+  const [manual, lectures, homework] = buildChapterTree(chapters, chapters[3].id);
+  assert.equal(manual.chapter.relativePath, 'Manual.md');
+  assert.deepEqual([lectures.path, lectures.open, homework.path, homework.open], ['Lecture Notes', true, 'Homework', false]);
+  assert.deepEqual(lectures.children.map(folder => [folder.path, folder.open]), [['Lecture Notes/Week 01', false], ['Lecture Notes/files', true]]);
+  assert.equal(lectures.children[1].children[0].chapter.url, '/notes/course/files/Lecture%20Notes/files/Reading%20list/');
+  assert.equal(homework.children[0].children[0].chapter.url, '/notes/course/files/Homework/Week%2001/%E9%A2%98/');
+  assert.equal(getChapterNeighbors(chapters, chapters[3].id).previous.relativePath, 'Homework/Week 01/题.md');
 });
 
 test('forward equation, theorem, section and figure references resolve to real anchors',async()=>{

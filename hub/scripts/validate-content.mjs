@@ -9,6 +9,8 @@ import {readKnowledgeGraph} from './knowledge-source.mjs';
 import {readAcademicRecords,readCVRecord} from '../src/lib/academic-records.mjs';
 import {deriveCV} from '../src/lib/academic-cv.mjs';
 import {validateAcademicRecord} from '../src/lib/academic-schema.mjs';
+import {fitsQuicklookFor} from '../src/lib/fits-quicklook.mjs';
+import {verifyQuicklookPNG} from './attach-fits-quicklook.mjs';
 
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const collections = ['research', 'notes', 'projects'];
@@ -151,7 +153,14 @@ export async function validateContent(rootDir = process.cwd()) {
         for (const key of ['title', 'description']) requireText(data, key, file);
         if (!validDate(data.date) || !validDate(data.updated)) report(file, 'document date and updated must be valid YYYY-MM-DD dates');
         if (validDate(data.date) && validDate(data.updated) && data.updated < data.date) report(file, 'updated cannot precede date');
-        routes.add(document.url.replace(/\/$/, ''));
+        // checkUrl decodes local URL segments before lookup. Register the
+        // literal source-derived route so spaces and Unicode are treated alike.
+        const readingRoute = `${entry.route}/files/${document.path.replace(/\.mdx?$/, '')}`;
+        if (!/\.mdx?$/.test(document.path) || unsafeUrl(document.url)
+          || decodeURIComponent(document.url.replace(/\/$/, '')) !== readingRoute) {
+          report(entry.file, `document URL must match its reading path: ${document.path}`);
+        }
+        routes.add(readingRoute);
         entries.push({ collection: 'documents', slug: `${entry.slug}/${document.path}`, file, data, body });
       } catch (error) { errors.push(error.message); }
     }
@@ -215,7 +224,20 @@ export async function validateContent(rootDir = process.cwd()) {
   }
   for (const file of await walk(path.join(root,'src','data','files'))) {
     if(!file.endsWith('.json'))continue;
-    try{const data=validateFileMetadata(JSON.parse(await readFile(file,'utf8')));if(path.basename(file)!==`${data.id}.json`)throw new Error('Metadata filename differs from file id.');routes.add(`/files/${data.id}`);for(const kind of collections)for(const slug of fileRelations(data,kind))if(!routes.has(`/${kind}/${slug}`))throw new Error('File references a missing content page.');}catch(error){report(file,error.message);}
+    try {
+      const data = validateFileMetadata(JSON.parse(await readFile(file, 'utf8')));
+      if (path.basename(file) !== `${data.id}.json`) throw new Error('Metadata filename differs from file id.');
+      routes.add(`/files/${data.id}`);
+      for (const kind of collections) for (const slug of fileRelations(data, kind)) {
+        if (!routes.has(`/${kind}/${slug}`)) throw new Error('File references a missing content page.');
+      }
+      const quicklook = fitsQuicklookFor(data);
+      if (quicklook) {
+        const image = path.join(root, 'public', ...quicklook.url.slice(1).split('/'));
+        if ((await stat(image)).size !== quicklook.bytes) throw new Error('FITS quicklook file size does not match metadata.');
+        verifyQuicklookPNG(await readFile(image), quicklook);
+      }
+    } catch (error) { report(file,error.message); }
   }
   for (const entry of entries) {
     for (const { key, value } of collectUrls(entry.data)) await checkUrl(value, entry.file, key);

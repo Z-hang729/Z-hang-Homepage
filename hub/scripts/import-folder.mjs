@@ -42,6 +42,7 @@ export async function runImportCli(args = process.argv.slice(2)) {
     console.log(`Metadata:\n${JSON.stringify(plan.metadata, null, 2)}`);
     if (plan.readme) console.log(`Overview source: ${plan.readme}`);
     if (plan.cover) console.log(`Cover: ${plan.cover}`);
+    if (plan.paper) console.log(`Paper: ${plan.paper}`);
     console.log(`\nFiles to copy (${plan.files.length}):`);
     for (const file of plan.files) console.log(`  [${file.type}] ${file.path} (${file.bytes} bytes)`);
     console.log(`\nFiles to omit (${plan.omitted.length}):`);

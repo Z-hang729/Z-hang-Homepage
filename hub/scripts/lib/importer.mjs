@@ -173,7 +173,13 @@ async function planFolderImport({ source, root = process.cwd(), kind, metadata =
   const available = new Set(files.map((file) => file.path));
   const manifestFiles = files.map((file) => ({ path: file.path, bytes: file.bytes, type: classifyFile(file.path), url: assetUrl(kind, slug, file.path, base), ...(classifyFile(file.path) === 'markdown' ? { readingUrl: documentUrl(kind, slug, file.path, base) } : {}) }));
   const cover = manifestFiles.find((file) => file.type === 'image' && /(^|\/)(cover|thumbnail|poster)\./i.test(file.path)) || manifestFiles.find((file) => file.type === 'image');
-  return { source, root, base, files, omitted, readmeFile, readme, data, slug, targetContent, targetAssets, available, manifestFiles, cover };
+  const papers = kind === 'research' ? manifestFiles.filter(file => /(^|\/)paper\.pdf$/i.test(file.path)) : [];
+  const rootPapers = papers.filter(file => !file.path.includes('/'));
+  // A conventional root paper takes priority. Two equally plausible files
+  // remain PDF attachments until the owner explicitly selects a paper.
+  const candidates = rootPapers.length ? rootPapers : papers;
+  const paper = candidates.length === 1 ? candidates[0] : undefined;
+  return { source, root, base, files, omitted, readmeFile, readme, data, slug, targetContent, targetAssets, available, manifestFiles, cover, paper };
 }
 
 /** Evaluate the same source and destinations as a real import without creating any files. */
@@ -181,22 +187,23 @@ export async function previewFolderImport(options) {
   const plan = await planFolderImport(options);
   return {
     kind: options.kind, slug: plan.slug, contentPath: plan.targetContent, assetPath: plan.targetAssets,
-    metadata: plan.data, readme: plan.readmeFile?.path, cover: plan.cover?.path,
+    metadata: plan.data, readme: plan.readmeFile?.path, cover: plan.cover?.path, paper: plan.paper?.path,
     files: plan.manifestFiles, omitted: plan.omitted,
   };
 }
 
 export async function importFolder(options) {
   const { kind, sourceLabel } = options;
-  const { source, root, base, files, omitted, readmeFile, readme, data, slug, targetContent, targetAssets, available, manifestFiles, cover } = await planFolderImport(options);
+  const { source, root, base, files, omitted, readmeFile, readme, data, slug, targetContent, targetAssets, available, manifestFiles, cover, paper } = await planFolderImport(options);
   const attachments = manifestFiles.filter((file) => !/(^|\/)readme\.(md|mdx)$/i.test(file.path)).map((file) => ({ title: file.path, url: file.type === 'markdown' ? file.readingUrl : file.url, type: file.type }));
   const documents = manifestFiles.filter((file) => file.type === 'markdown').map((file) => ({ title: path.basename(file.path).replace(/\.(md|mdx)$/i, ''), path: readingPath(file.path), url: file.readingUrl }));
-  const frontmatter = { ...data, ...(cover ? { cover: cover.url } : {}), attachments, documents };
+  const selectedAssets = { ...(cover && { cover: cover.url }), ...(paper && { paper: paper.url }) };
+  const frontmatter = { ...data, ...selectedAssets, attachments, documents };
   const listing = manifestFiles.map((file) => `- [${escapeLabel(file.path)}](${file.readingUrl || file.url}) · ${file.type}`).join('\n');
   let body = readme.body ? rewriteRelativeLinks(readme.body, readmeFile.path, { kind, slug, base, available }) : `# ${data.title}\n\n${data.description}\n`;
   body += `\n\n## Imported files\n\n${listing || 'No publishable files were found.'}\n`;
   if (omitted.length) body += `\n## Files kept outside this website\n\n${omitted.length} file(s) were excluded. The local metadata.yaml records their names and reasons. Raw data should stay in its research archive; add an external dataset link when ready.\n`;
-  const manifest = { ...data, slug, importedAt: new Date().toISOString(), source: sourceLabel || path.basename(source), files: manifestFiles, omitted };
+  const manifest = { ...data, ...selectedAssets, slug, importedAt: new Date().toISOString(), source: sourceLabel || path.basename(source), files: manifestFiles, omitted };
   const stagingRoot = path.join(root, `.import-${crypto.randomUUID()}`), stagingContent = path.join(stagingRoot, 'content'), stagingAssets = path.join(stagingRoot, 'assets');
   const lockPath = path.join(root, `.import-lock-${kind}-${slug}`);
   try { await fs.mkdir(lockPath); } catch (error) { if (error.code === 'EEXIST') throw new Error('This project is already being imported; existing files were preserved.'); throw error; }

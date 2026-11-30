@@ -75,6 +75,24 @@ test('folder preview shows the actual import plan without writing and detects ex
   await assert.rejects(previewFolderImport(options), /already exists/);
 });
 
+test('automatic research paper links select a unique conventional PDF and leave ambiguous candidates as attachments', async (t) => {
+  const { source, site } = await fixture(t);
+  const options = { source, root: site, kind: 'research', metadata: { title: 'Paper selection' } };
+  await put(source, 'References/Paper.pdf', '%PDF fixture');
+  assert.equal((await previewFolderImport(options)).paper, 'References/Paper.pdf');
+
+  await put(source, 'Other/Paper.pdf', '%PDF fixture two');
+  assert.equal((await previewFolderImport(options)).paper, undefined);
+  const { contentPath } = await importFolder(options);
+  const metadata = parse((await fs.readFile(path.join(contentPath, 'index.md'), 'utf8')).split('---')[1]);
+  assert.equal(metadata.paper, undefined);
+  assert.deepEqual(metadata.attachments.map(item => item.type), ['pdf', 'pdf']);
+
+  await put(source, 'paper.pdf', '%PDF fixture root');
+  const named = await previewFolderImport({ ...options, metadata: { title: 'Research root paper' } });
+  assert.equal(named.paper, 'paper.pdf');
+});
+
 test('upload validation rejects traversal, case collisions, malformed encoding, and missing metadata before writing', async (t) => {
   const { site } = await fixture(t);
   await assert.rejects(importUploadedFiles({ root: site, kind: 'notes', metadata: { title: 'Unsafe' }, files: [{ path: '../outside.md', data: 'eA==' }] }), /Unsafe/);

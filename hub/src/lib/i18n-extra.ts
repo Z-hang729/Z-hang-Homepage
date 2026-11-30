@@ -22,6 +22,7 @@ export const EXTRA_UI_TRANSLATIONS: Record<string, string> = {
   'All semesters': '全部学期', 'All courses': '全部课程', 'All categories': '全部分类',
   'Filter by title': '按标题筛选', 'Filter by status': '按状态筛选', 'Filter by subject': '按学科筛选',
   'Filter by semester': '按学期筛选', 'Filter by course': '按课程筛选', 'Filter by year': '按年份筛选', 'Filter by tag': '按标签筛选',
+  'Course chapters': '课程章节', 'Reading chapters will appear here.': '课程章节将在此显示。',
   'Display layout': '显示布局', 'Research studio tools': '研究工作台工具',
   'Clear filters': '清除筛选', 'Newest first': '最新优先', 'Oldest first': '最早优先', 'Title A–Z': '标题 A–Z', 'Author A–Z': '作者 A–Z',
   Updated: '更新于', Uploaded: '上传于', Created: '创建于', 'Last updated': '最后更新于', Version: '版本',
