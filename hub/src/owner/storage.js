@@ -1,10 +1,13 @@
-import './storage.css';
+import storageStyles from './storage.css?inline';
+import {installFeatureStyles} from '../scripts/feature-styles.js';
 import { el, button, modal, inputField, selectField, formAction } from './dom.js';
 import { FILE_METADATA_DIRECTORY, STORAGE_LIMITS, FILE_RELATION_KEYS, fileRelations, withFileRelations, fileGroup, fileSearchText, readFileRecords, normalizeFileMetadata, formatFileSize, stableShareURL } from '../lib/files.mjs';
 import { StorageUploadQueue, selectionsFromDrop } from './storage-upload.js';
 import { createUploadSessionStore } from './storage-store.js';
 import { libraryDownloadURL, deletionConfirmationName, mergeFileRelations, moveFileMetadata, moveFolderMetadata, batchFileMetadata, preserveReplacementMetadata } from './storage-library-model.js';
 import { summarizeFileSuggestions } from '../file-preview/library-model.mjs';
+
+installFeatureStyles('storage-feature-styles', storageStyles);
 
 const TITLES = { general: 'General files', research: 'Research', notes: 'Notes / Course', projects: 'Project' };
 const PROVIDERS = { 'github-repository': 'GitHub repository', 'github-release': 'GitHub Release', 'external-object-storage': 'R2 object storage', 'external-url': 'External file' };

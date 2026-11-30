@@ -20,7 +20,7 @@ const statusLabel: Record<string, string> = { complete: 'Complete', partial: 'Pa
 const cardPath = (card: any) => card.kind === 'figure' ? url(`/figures/${card.id.replace(/^figure:/, '')}/`) : card.repository;
 ---
 <BaseLayout title="Research provenance" description="Code and figure provenance derived from research and File Library records.">
-  <main class="container catalog-page provenance-page" data-provenance-board>
+  <div class="container catalog-page provenance-page" data-provenance-board>
     <header class="page-intro catalog-header"><p class="eyebrow">RESEARCH PROVENANCE</p><h1>Show the path behind the result.</h1><p class="intro-description">Code links and scientific figures are grouped by their research context, experiment references and original files. The board is a read-only view of records you have already supplied.</p><nav class="catalog-nav" aria-label="Research catalog navigation"><a href={url('/research/')}>Research</a><a href={url('/experiments/')}>Experiments</a><a href={url('/datasets/')}>Datasets</a><a href={url('/figures/')}>Figures</a><a href={url('/files/')}>File Library</a></nav></header>
     <dl class="catalog-stats" aria-label="Provenance statistics"><div><dt>Sources</dt><dd>{board.cards.length}</dd></div><div><dt>Code records</dt><dd>{board.code.length}</dd></div><div><dt>Figure records</dt><dd>{board.figures.length}</dd></div><div><dt>Complete context</dt><dd>{board.cards.filter(card => card.provenance === 'complete').length}</dd></div><div><dt>Links</dt><dd>{board.edges.length}</dd></div></dl>
     {board.cards.length ? <>
@@ -32,7 +32,7 @@ const cardPath = (card: any) => card.kind === 'figure' ? url(`/figures/${card.id
       </article>)}</div>
       <p class="catalog-empty" data-provenance-empty hidden>No provenance record matches those filters.</p>
     </> : <section class="catalog-empty"><h2>No provenance records yet.</h2><p>Code archives and scientific figures will appear here once you create real records in Owner. The board never copies source code or creates a figure without an existing File Library original.</p><a class="button-secondary" href={url('/owner/')}>Open Owner workspace →</a></section>}
-  </main>
+  </div>
 </BaseLayout>
 <script>
   const root = document.querySelector<HTMLElement>('[data-provenance-board]');

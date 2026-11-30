@@ -4,7 +4,7 @@ const local = import.meta.env.DEV;
 const base = import.meta.env.BASE_URL;
 ---
 <BaseLayout title="Local administration" description="Edit the academic hub locally, then review and publish through Git." noindex>
-  <main class="admin-shell" data-admin-root data-local={String(local)} data-base={base}>
+  <div class="admin-shell" data-admin-root data-local={String(local)} data-base={base}>
     <p class="eyebrow">CONTENT WORKSPACE</p>
     <h1>Local administration<span>.</span></h1>
     <p class="admin-intro">个人资料、科研日志和课程资料都保存在文本文件中。保存后可立即预览，再通过 Git 发布。</p>
@@ -21,7 +21,7 @@ const base = import.meta.env.BASE_URL;
         </form>
       </section>
     </>}
-  </main>
+  </div>
   {local && <script is:inline type="module" src={`${base}admin.js`}></script>}
 </BaseLayout>
 <style>

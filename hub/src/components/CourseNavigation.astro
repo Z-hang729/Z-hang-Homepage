@@ -10,6 +10,9 @@ const chapterTree = buildChapterTree(chapters, active?.id);
 ---
 <aside class="course-navigation" data-course-navigation data-pagefind-ignore>
   <details class="course-navigation-panel" open>
+    <script is:inline>
+      if (matchMedia('(max-width: 900px)').matches) document.currentScript.parentElement.open = false;
+    </script>
     <summary>Course chapters <span>{chapters.length}</span></summary>
     <nav aria-label="Course chapters">
       <a class="course-navigation-overview" href={url(course.url)} aria-current={!active ? 'page' : undefined}><span data-i18n-skip>{course.title}</span><small>Overview</small></a>
@@ -21,6 +24,6 @@ const chapterTree = buildChapterTree(chapters, active?.id);
   const narrow = window.matchMedia('(max-width: 900px)');
   for (const navigation of document.querySelectorAll<HTMLElement>('[data-course-navigation]')) {
     const details = navigation.querySelector<HTMLDetailsElement>('.course-navigation-panel');
-    if (details) { const adjust = () => { details.open = !narrow.matches; }; adjust(); narrow.addEventListener('change', adjust); }
+    if (details) narrow.addEventListener('change', () => { details.open = !narrow.matches; });
   }
 </script>

@@ -1,9 +1,11 @@
-import './images.css';
+import imageStyles from './images.css?inline';
+import {installFeatureStyles} from '../scripts/feature-styles.js';
 import {el,button,inputField,modal,formAction} from './dom.js';
 import {applyDraftToSnapshot,deleteAssetChanges} from '../lib/owner/model.mjs';
 import {validateAsset,assertSafeURL,decodeBase64,snapshotIndex} from '../lib/owner/policy.mjs';
 import {prepareImage,imageAssetPath,imageUploadChanges,imageReferenceChanges,bodyImageURLs} from '../lib/owner/images.mjs';
 export {prepareImage,imageAssetPath,imageUploadChanges,replaceBodyImage,imageReferenceChanges} from '../lib/owner/images.mjs';
+installFeatureStyles('owner-image-styles', imageStyles);
 const ACCEPT='image/png,image/jpeg,image/gif,image/webp,image/avif,image/bmp';
 const publicURL=(value,base='')=>value.startsWith('/')&&!value.startsWith('//')?base.replace(/\/$/,'')+value:value;
 const MIME={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',avif:'image/avif',bmp:'image/bmp'};
@@ -21,7 +23,7 @@ function renderBoundImage(ctx,node,value,field) {
   const source=value?imageSource(ctx,value):{url:'',blob:false};bindings.set(node,{...source,value,content,history});
   let image=node.tagName==='IMG'?node:node.querySelector('img');
   if(value&&!image){image=el('img',{alt:field==='avatar'?ctx.model().profile.displayName||'Avatar':'',loading:'lazy'});if(field==='avatar'){node.replaceChildren(image);image.style.cssText='width:100%;height:100%;object-fit:cover';}else node.prepend(image);}
-  if(image){image.hidden=!value;if(value)image.src=source.url;}
+  if(image){image.hidden=!value;if(value){image.removeAttribute('srcset');image.removeAttribute('sizes');image.src=source.url;}}
   if(field==='avatar'&&node.tagName!=='IMG'&&!value)node.replaceChildren('Z');
   if(field==='cover'){let placeholder=node.querySelector('.card-placeholder');if(!placeholder&&!value){placeholder=el('div',{class:'card-placeholder'},'Cover image');node.prepend(placeholder);}if(placeholder)placeholder.hidden=Boolean(value);}
 }

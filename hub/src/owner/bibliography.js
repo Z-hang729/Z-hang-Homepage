@@ -1,9 +1,12 @@
-import './bibliography.css';
+import bibliographyStyles from './bibliography.css?inline';
+import {installFeatureStyles} from '../scripts/feature-styles.js';
 import {el,button,inputField,selectField,modal as standardModal,formAction} from './dom.js';
 import {academicSnapshotRecords,academicRecordChanges,deleteAcademicRecordChanges} from '../lib/academic-model.mjs';
 import {applyDraftToSnapshot} from '../lib/owner/model.mjs';
 import {knowledgeNodesFromFiles,buildKnowledgeGraph,connectionsFor} from '../lib/knowledge.mjs';
 import {REFERENCE_TYPES,REFERENCE_TYPE_LABELS,normalizeReference,referenceSlug,authorLabel,parseBibTeX,exportBibTeX,formatCitation,lookupDOI,findReferenceDuplicates,mergeReferenceRecords} from '../lib/bibliography.mjs';
+
+installFeatureStyles('owner-bibliography-styles', bibliographyStyles);
 
 const recordsFor=ctx=>academicSnapshotRecords(ctx.snapshot(),'references');
 const safeAction=(surface,task)=>async()=>{try{await task();}catch(error){surface.status.textContent=error.message;surface.status.dataset.error='true';}};
