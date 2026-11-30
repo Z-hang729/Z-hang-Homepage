@@ -300,9 +300,12 @@ try {
   await fill('#admin-folder-form [name="kind"]', 'projects');
   const drop = await evaluate(`(() => {
     const zone = document.querySelector('#admin-dropzone');
-    zone.scrollIntoView({ block: 'center' });
+    zone.scrollIntoView({ block: 'center', behavior: 'instant' });
     const rect = zone.getBoundingClientRect();
-    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    const x = Math.round(rect.x + rect.width / 2);
+    const y = Math.round(rect.y + rect.height / 2);
+    if (!zone.contains(document.elementFromPoint(x, y))) throw new Error('The folder drop target is outside the browser viewport.');
+    return { x, y };
   })()`);
   const drag = { ...drop, data: { items: [], files: [projectFolder], dragOperationsMask: 1 } };
   for (const type of ['dragEnter', 'dragOver', 'drop']) await call('Input.dispatchDragEvent', { ...drag, type });
@@ -331,7 +334,8 @@ try {
   await prepareTextTemplate();
   const beforeConflict = badResponses.length;
   await click('#admin-save');
-  await waitForPage("document.querySelector('#admin-status').dataset.error === 'true'", 'Reject the second text-only create');
+  await until(() => saves.length === 3, 'Reject the second text-only create');
+  assert.equal(saves[2], 409);
   assert.equal(await readFile(manualNote, 'utf8'), savedTemplate);
   assert.deepEqual(badResponses.splice(beforeConflict), [{ url: `${adminAPI}/save/`, status: 409 }]);
   checks.push('Text-only templates save independently, and a second create leaves the original file intact');
