@@ -1,10 +1,12 @@
 import { READING_TRANSLATIONS } from '../lib/i18n-reading';
 import { EXTRA_UI_TRANSLATIONS } from '../lib/i18n-extra';
+import { ADMIN_TRANSLATIONS } from '../lib/i18n-admin';
 
 type Language = 'en' | 'zh-CN';
 
 const DICTIONARY: Record<string, string> = {
   ...EXTRA_UI_TRANSLATIONS,
+  ...ADMIN_TRANSLATIONS,
   ...READING_TRANSLATIONS,
   Home: '主页', Research: '研究', Notes: '笔记', Projects: '项目', About: '关于', CV: '简历', Files: '文件', Notebook: '笔记本', Workflow: '流程',
   'Search Files ↗': '搜索文件 ↗', 'Close navigation': '关闭导航', 'Space Physics': '空间物理', 'Computer Science': '计算机科学', 'Computer Science and Technology': '计算机科学与技术',

@@ -1,6 +1,7 @@
 import { promises as fs, constants } from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import os from 'node:os';
 import { stringify, parse } from 'yaml';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
@@ -9,24 +10,17 @@ import { rejectSymlinkOutput } from './path-safety.mjs';
 import { readResearchLog } from './import-research-logs.mjs';
 import { contentPublicationState } from '../../src/lib/content-publication.mjs';
 import { isResearchLogSource } from '../../src/lib/research-log-import.mjs';
-import {STORAGE_LIMITS} from '../../src/lib/files.mjs';
+import { MAX_FILE_BYTES, omissionReason, safeRelativePath } from '../../src/lib/folder-import-policy.mjs';
 
-export const MAX_FILE_BYTES = STORAGE_LIMITS.repositoryBytes;
+export { MAX_FILE_BYTES, omissionReason, safeRelativePath };
 export const MAX_IMPORT_BYTES = Number.MAX_SAFE_INTEGER;
 export const MAX_IMPORT_FILES = Number.MAX_SAFE_INTEGER;
 export const KINDS = ['research', 'notes', 'projects'];
-const RAW_EXTENSIONS = new Set(['.fits', '.fit', '.fts', '.sav', '.zip', '.tar', '.gz', '.7z', '.rar', '.mp4', '.mov', '.avi', '.mkv', '.webm', '.h5', '.hdf5', '.hdf', '.nc', '.npy', '.npz', '.dat', '.bin', '.sqlite', '.db']);
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif']);
 const CODE_EXTENSIONS = new Set(['.py', '.pro', '.c', '.cpp', '.h', '.hpp', '.java', '.js', '.ts', '.m', '.jl', '.r', '.sh', '.tex', '.ipynb', '.json', '.yaml', '.yml', '.toml', '.csv', '.tsv', '.txt', '.bib']);
 export const CATEGORIES = ['Space Physics', 'Physics', 'Mathematics', 'Computer Science', 'General Education', 'Others'];
 export const STATUSES = ['Planning', 'In Progress', 'Completed', 'Paused'];
-
-export function safeRelativePath(value) {
-  if (typeof value !== 'string' || !value || value.length > 512 || /[\u0000-\u001f]/.test(value) || value.includes('\\') || value.includes(':') || value.startsWith('/')) throw new Error('Unsafe relative path.');
-  const segments = value.split('/');
-  if (segments.some((part) => !part || part === '.' || part === '..' || /[. ]$/.test(part) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part))) throw new Error('Unsafe relative path.');
-  return segments.join('/');
-}
+export const IMPORT_SCRATCH_PATH = /(?:^|[/\\])\.import-(?:[a-f0-9-]{36}|lock-(?:research|notes|projects)-[a-z0-9-]+)(?:[/\\]|$)/;
 
 export function safeSlug(value) {
   const original = String(value).normalize('NFKC').trim();
@@ -41,17 +35,6 @@ export function classifyFile(relativePath) {
   if (IMAGE_EXTENSIONS.has(ext)) return 'image';
   if (CODE_EXTENSIONS.has(ext)) return 'code';
   return 'attachment';
-}
-
-export function omissionReason(relativePath, bytes, isSymlink = false) {
-  if (isSymlink) return 'Symbolic links are never copied';
-  const segments = relativePath.split('/');
-  if (segments.some((part) => part.startsWith('.') || /^(node_modules|dist|venv|__pycache__|private|secrets?)$/i.test(part))) return 'Hidden, generated, or private path';
-  if (/(^|\/)(credentials?|tokens?|id_rsa|id_ed25519|authorized_keys|known_hosts|.*\.pem|.*\.key|.*\.p12|.*\.pfx|.*\.keystore|.*\.env)(\.|$)/i.test(relativePath)) return 'Potential credential or secret file';
-  if (RAW_EXTENSIONS.has(path.extname(relativePath).toLowerCase())) return 'Raw scientific data, archive, database, or video: publish an external data link instead';
-  if (bytes > MAX_FILE_BYTES) return 'File exceeds GitHub repository capacity; use direct file storage';
-  if (/\.(exe|dll|bat|cmd|ps1|com|msi|scr|html?|svg)$/i.test(relativePath)) return 'Executable or active web content is excluded';
-  return null;
 }
 
 function encodePath(value) { return value.split('/').map(encodeURIComponent).join('/'); }
@@ -177,7 +160,7 @@ async function collectFolder(source) {
 }
 
 async function ensureAbsent(target) {
-  try { await fs.lstat(target); throw new Error(`Import target already exists: ${target}. Choose another --slug; existing files were preserved.`); }
+  try { await fs.lstat(target); throw Object.assign(new Error(`Import target already exists: ${target}. Choose another slug. Existing files were preserved.`), { statusCode: 409 }); }
   catch (error) { if (error.code !== 'ENOENT') throw error; }
 }
 
@@ -290,7 +273,7 @@ export async function importFolder(options) {
   const stagingRoot = path.join(root, `.import-${crypto.randomUUID()}`), stagingContent = path.join(stagingRoot, 'content'), stagingAssets = path.join(stagingRoot, 'assets');
   const stagingLogs = path.join(stagingRoot, 'logs');
   const lockPath = path.join(root, `.import-lock-${kind}-${slug}`);
-  try { await fs.mkdir(lockPath); } catch (error) { if (error.code === 'EEXIST') throw new Error('This project is already being imported; existing files were preserved.'); throw error; }
+  try { await fs.mkdir(lockPath); } catch (error) { if (error.code === 'EEXIST') throw Object.assign(new Error('This project is already being imported. Existing files were preserved.'), { statusCode: 409 }); throw error; }
   const published = [];
   let createdStaging = false;
   try {
@@ -362,7 +345,7 @@ export async function importFolder(options) {
 
 export async function validateUploadFiles(files) {
   if (!Array.isArray(files) || !files.length) throw new Error('Supply at least one file.');
-  const names = new Set(), omitted = [], accepted = []; let total = 0;
+  const names = new Set(), omitted = [], accepted = [];
   for (const file of files) {
     const relativePath = safeRelativePath(file.path), canonical = relativePath.normalize('NFKC').toLowerCase();
     if (names.has(canonical)) throw new Error('Duplicate or case-colliding file paths.'); names.add(canonical);
@@ -373,20 +356,36 @@ export async function validateUploadFiles(files) {
       omitted.push({ path: relativePath, bytes: file.bytes, reason }); continue;
     }
     if (typeof file.data !== 'string' || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(file.data)) throw new Error('Malformed base64 file.');
-    const buffer = Buffer.from(file.data, 'base64'); total += buffer.length;
+    const buffer = Buffer.from(file.data, 'base64');
     if (buffer.length > MAX_FILE_BYTES) throw new Error('This exceeds the GitHub repository capacity. Use direct file storage.');
     accepted.push({ path: relativePath, buffer });
   }
   return { files: accepted, omitted };
 }
 
-export async function importUploadedFiles({ files, root, kind, metadata }) {
-  const validated = await validateUploadFiles(files); normalizeMetadata(kind, metadata);
+async function useUploadedFolder({ files, root, kind, metadata = {}, sourceLabel }, run) {
+  if (sourceLabel !== undefined) {
+    safeRelativePath(sourceLabel);
+    if (sourceLabel.includes('/')) throw new Error('Source folder name must be a single path segment.');
+  }
+  normalizeMetadata(kind, metadata);
+  const validated = await validateUploadFiles(files);
+  root = path.resolve(root);
   await rejectSymlinkOutput(root, root);
-  const stage = path.join(root, `.upload-${crypto.randomUUID()}`);
+  const temporaryRoot = await fs.realpath(os.tmpdir());
+  const stage = await fs.mkdtemp(path.join(temporaryRoot, 'academic-folder-upload-'));
   try {
-    await fs.mkdir(stage, { recursive: true });
-    for (const file of validated.files) { const target = path.join(stage, ...file.path.split('/')); await fs.mkdir(path.dirname(target), { recursive: true }); await fs.writeFile(target, file.buffer, { flag: 'wx' }); }
-    return await importFolder({ source: stage, root, kind, metadata, sourceLabel: metadata.title || 'Folder upload', priorOmitted: validated.omitted });
-  } finally { await fs.rm(stage, { recursive: true, force: true }); }
+    for (const file of validated.files) {
+      const target = path.join(stage, ...file.path.split('/'));
+      await fs.mkdir(path.dirname(target), { recursive: true });
+      await fs.writeFile(target, file.buffer, { flag: 'wx' });
+    }
+    return await run({ source: stage, root, kind, metadata, sourceLabel: sourceLabel || metadata.title || 'Folder upload', priorOmitted: validated.omitted });
+  } finally {
+    await rejectSymlinkOutput(temporaryRoot, stage);
+    await fs.rm(stage, { recursive: true, force: true });
+  }
 }
+
+export function previewUploadedFiles(options) { return useUploadedFolder(options, previewFolderImport); }
+export function importUploadedFiles(options) { return useUploadedFolder(options, importFolder); }

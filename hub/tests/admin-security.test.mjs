@@ -76,3 +76,68 @@ test('real HTTP API blocks cross-origin writes and missing CSRF; accepted writes
   const upload = await fetch(`${prefix}/import`, { method: 'POST', headers: { Origin: origin, 'X-Local-Admin-Token': session.csrfToken, 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'notes', metadata: { title: 'Unsafe' }, files: [{ path: '../../secret.md', data: 'eA==' }] }) }); assert.equal(upload.status, 400);
   assert.equal(await fs.readFile(path.join(root, 'src/data/profile.yaml'), 'utf8'), 'name: Updated\n');
 });
+
+test('folder preview shares the import plan, keeps the destination untouched and rechecks collisions', async (t) => {
+  const root = await fixture(t);
+  const serve = createAdminMiddleware({ root, base: '/Z-hang-Homepage' });
+  const server = http.createServer((req, res) => serve(req, res, () => { res.statusCode = 404; res.end(); }));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const prefix = `${origin}/Z-hang-Homepage/api/local-admin`;
+  const session = await (await fetch(`${prefix}/session/`)).json();
+  assert.equal(session.importRequestBytes, 140 * 1024 * 1024);
+  const headers = { Origin: origin, 'Content-Type': 'application/json', 'X-Local-Admin-Token': session.csrfToken };
+  const overview = Buffer.from('# Observations\n\nA solar observation.\n');
+  const request = {
+    kind: 'research',
+    sourceLabel: 'Solar notebook 观测',
+    metadata: { status: 'In Progress' },
+    files: [
+      { path: 'README.md', data: overview.toString('base64') },
+      { path: 'logs/2026-10-03.md', data: Buffer.from('# Observation record\n\nThe public log.').toString('base64') },
+      { path: 'logs/2026-10-04.md', data: Buffer.from('---\nvisibility: private\n---\nPrivate log.').toString('base64') },
+      { path: 'Data/source.fits', bytes: 200000000, omit: true },
+    ],
+  };
+  const post = (route, body = request, requestHeaders = headers) => fetch(`${prefix}/${route}/`, {
+    method: 'POST', headers: requestHeaders, body: JSON.stringify(body),
+  });
+
+  assert.equal((await post('import/preview', request, { ...headers, Origin: 'https://attacker.example' })).status, 403);
+  assert.equal((await post('import/preview', request, { Origin: origin, 'Content-Type': 'application/json' })).status, 403);
+  assert.equal((await post('import/preview', { ...request, sourceLabel: '../private' })).status, 400);
+  assert.equal((await post('import/preview', { ...request, sourceLabel: 'folder/child' })).status, 400);
+  const preview = await post('import/preview');
+  assert.equal(preview.status, 200);
+  const plan = await preview.json();
+  assert.equal(plan.slug, 'solar-notebook');
+  assert.equal(plan.metadata.title, request.sourceLabel);
+  assert.equal(plan.metadata.description, 'A solar observation.');
+  assert.equal(plan.metadata.status, 'In Progress');
+  assert.equal(plan.readme, 'README.md');
+  assert.equal(plan.omitted[0].path, 'Data/source.fits');
+  assert.equal(plan.logs[0].url, '/research/solar-notebook/logs/2026-10-03/');
+  assert.equal(plan.withheldLogs, 1);
+  assert.doesNotMatch(JSON.stringify(plan), /Private log|2026-10-04/);
+  assert.deepEqual(await fs.readdir(root), ['src']);
+  assert.deepEqual(await fs.readdir(path.join(root, 'src')), ['data']);
+
+  const imported = await post('import');
+  assert.equal(imported.status, 201);
+  const outcome = await imported.json();
+  assert.equal(outcome.slug, plan.slug);
+  assert.deepEqual(outcome.copied, plan.files);
+  assert.deepEqual(outcome.logs, plan.logs);
+  assert.deepEqual(outcome.omitted, plan.omitted);
+  assert.equal(outcome.withheldLogs, 1);
+  assert.deepEqual(await fs.readFile(path.join(plan.assetPath, 'README.md')), overview);
+  assert.match(await fs.readFile(path.join(plan.contentPath, 'metadata.yaml'), 'utf8'), /source: Solar notebook 观测/);
+  await assert.rejects(fs.access(path.join(plan.assetPath, 'logs', '2026-10-04.md')), { code: 'ENOENT' });
+
+  const existing = await fs.readFile(path.join(plan.contentPath, 'index.md'));
+  assert.equal((await post('import/preview')).status, 409);
+  assert.equal((await post('import')).status, 409);
+  assert.deepEqual(await fs.readFile(path.join(plan.contentPath, 'index.md')), existing);
+  assert.deepEqual((await fs.readdir(root)).sort(), ['public', 'src']);
+});

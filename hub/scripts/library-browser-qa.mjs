@@ -11,8 +11,8 @@ for(const file of ['astro.config.mjs','package.json','tsconfig.json'])cpSync(pat
 const config=path.join(isolated,'astro.config.mjs');writeFileSync(config,readFileSync(config,'utf8').replace('vite: { plugins:',`vite: { server: { fs: { allow: [${JSON.stringify(isolated)},${JSON.stringify(path.join(root,'node_modules'))}] } }, plugins:`));
 const records=path.join(isolated,'src','data','files');mkdirSync(records,{recursive:true});
 const data=[
- {id:'qa-library-report',name:'Solar-report.pdf',size:12,relativePath:'QA Library/Reports/Solar-report.pdf',description:'**Calibrated** solar report\n\n<script>globalThis.libraryExecuted=true</script>',relatedResearch:['solar-alignment'],relatedNote:['electrodynamics'],tags:['QA Library','TiO'],updatedAt:'2026-10-06T00:00:00Z'},
- {id:'qa-library-code',name:'Align.pro',size:8,relativePath:'QA Library/Code/Align.pro',relatedResearch:['solar-alignment'],tags:['QA Library','IDL'],updatedAt:'2026-10-05T00:00:00Z'},
+ {id:'qa-library-report',name:'Solar-report.pdf',size:12,relativePath:'QA Library/Reports/Solar-report.pdf',description:'**Calibrated** solar report\n\n<script>globalThis.libraryExecuted=true</script>',relatedResearch:['tio-image-alignment'],relatedNote:['electrodynamics'],tags:['QA Library','TiO'],updatedAt:'2026-10-06T00:00:00Z'},
+ {id:'qa-library-code',name:'Align.pro',size:8,relativePath:'QA Library/Code/Align.pro',relatedResearch:['tio-image-alignment'],tags:['QA Library','IDL'],updatedAt:'2026-10-05T00:00:00Z'},
  {id:'qa-library-data',name:'Observation.fts',size:20*1024**3,relativePath:'QA Library/Data/Observation.fts',folderId:'qa-library-large',folderName:'QA Large Dataset',tags:['QA Library','TiO'],updatedAt:'2026-10-04T00:00:00Z'},
  {id:'qa-library-other',name:'Original.unknown',size:5,relativePath:'QA Library/Original.unknown',tags:['QA Library'],updatedAt:'2026-10-03T00:00:00Z'},
  {id:'qa-library-unlisted',name:'Unlisted.txt',size:5,relativePath:'QA Hidden/Unlisted.txt',tags:['QA Library'],visibility:'unlisted',updatedAt:'2026-10-02T00:00:00Z'},
@@ -47,7 +47,29 @@ try{
  for(const theme of ['light','dark']){await evaluate(`document.documentElement.dataset.theme=${JSON.stringify(theme)}`);await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),true,`${theme} mobile overflow`);const shot=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});const target=path.join(out,`library-mobile-${theme}.png`);writeFileSync(target,Buffer.from(shot.data,'base64'));results.screenshots.push(target);}results.checks.push('Light/dark mobile layouts');
  await call('Page.navigate',{url:origin+base+'/files/qa-library-report/'});await until("Boolean(document.querySelector('.file-description strong'))",'Markdown description');assert.equal(await evaluate('globalThis.libraryExecuted===true'),false);assert.equal(await evaluate("document.querySelectorAll('.file-related-grid a').length"),2);assert.equal(await evaluate("Boolean(document.querySelector('[data-preview-host] canvas,[data-preview-host] iframe,[data-preview-host] img'))"),false);assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),true);results.checks.push('Safe Markdown detail, multiple relations and lazy preview');
  const unlisted=await(await fetch(origin+base+'/files/qa-library-unlisted/')).text();assert.match(unlisted,/name="robots" content="noindex/);assert.match(unlisted,/data-pagefind-ignore/);results.checks.push('Unlisted stable detail remains noindex');
- await call('Page.navigate',{url:origin+base+'/admin/'});await until("document.querySelector('#admin-status')?.textContent.includes('本地编辑器已连接')",'Retained local content editor initialized');assert.equal(await evaluate("document.querySelectorAll('input[type=file],#admin-import-form,#admin-dropzone').length"),0);assert.equal(await evaluate("[...document.querySelectorAll('a')].some(anchor=>anchor.href.endsWith('/Z-hang-Homepage/owner/'))"),true);await evaluate("(()=>{const form=document.querySelector('#admin-entry-form');form.elements.kind.value='notes';form.elements.title.value='QA Local Course';form.elements.semester.value='2026 Fall';form.elements.slug.value='qa-local-course';form.requestSubmit();})()");await until("document.querySelector('#admin-path')?.value==='src/content/notes/qa-local-course/index.md'",'Structured content template prepared');assert.equal(await evaluate("document.querySelector('#admin-content').value.includes('QA Local Course')"),true);await evaluate("document.querySelector('#admin-save').click()");await until("document.querySelector('#admin-editor-state')?.textContent.includes('已保存')&&!document.querySelector('#admin-save').disabled",'Local content save retained');const savedFile=path.join(isolated,'src','content','notes','qa-local-course','index.md'),savedContent=readFileSync(savedFile,'utf8');assert.match(savedContent,/"course": "QA Local Course"/);results.checks.push('Legacy admin retires binary picker while content creation/save still work');
- await evaluate("document.querySelector('#admin-entry-form').requestSubmit();document.querySelector('#admin-save').click()");await until("document.querySelector('#admin-status')?.dataset.error==='true'",'Existing content overwrite rejected');assert.equal(readFileSync(savedFile,'utf8'),savedContent);results.checks.push('Legacy local editor creation refuses existing path overwrite');
+ await call('Page.navigate',{url:origin+base+'/admin/'});
+ await until("document.querySelector('#admin-files button')",'Local content editor initialized');
+ assert.equal(await evaluate("Boolean(document.querySelector('#admin-folder-form #admin-folder[webkitdirectory]'))"),true);
+ assert.equal(await evaluate("[...document.querySelectorAll('a')].some(anchor=>anchor.href.endsWith('/Z-hang-Homepage/owner/'))"),true);
+ await evaluate(`(() => {
+   const form = document.querySelector('#admin-entry-form');
+   form.elements.kind.value = 'notes';
+   form.elements.kind.dispatchEvent(new Event('change', { bubbles: true }));
+   form.elements.title.value = 'QA Local Course';
+   form.elements.semester.value = '2026 Fall';
+   form.elements.slug.value = 'qa-local-course';
+   form.requestSubmit();
+ })()`);
+ await until("document.querySelector('#admin-path')?.value==='src/content/notes/qa-local-course/index.md'",'Structured content template prepared');
+ assert.equal(await evaluate("document.querySelector('#admin-content').value.includes('QA Local Course')"),true);
+ await evaluate("document.querySelector('#admin-save').click()");
+ await until("/saved/i.test(document.querySelector('#admin-editor-state')?.textContent||'')&&!document.querySelector('#admin-save').disabled",'Local content saved');
+ const savedFile=path.join(isolated,'src','content','notes','qa-local-course','index.md'),savedContent=readFileSync(savedFile,'utf8');
+ assert.match(savedContent,/"course": "QA Local Course"/);
+ results.checks.push('Local admin offers folder selection and the independent text entry workflow');
+ await evaluate("document.querySelector('#admin-entry-form').requestSubmit();document.querySelector('#admin-save').click()");
+ await until("document.querySelector('#admin-status')?.dataset.error==='true'",'Existing content overwrite rejected');
+ assert.equal(readFileSync(savedFile,'utf8'),savedContent);
+ results.checks.push('Local editor creation refuses existing path overwrite');
  assert.deepEqual(results.errors,[]);writeFileSync(path.join(out,'results.json'),JSON.stringify(results,null,2));console.log(JSON.stringify({passed:results.checks.length,isolated:true,mainContentModified:false,report:path.join(out,'results.json')}));
 }finally{socket?.close();browser?.kill();server.kill();}
