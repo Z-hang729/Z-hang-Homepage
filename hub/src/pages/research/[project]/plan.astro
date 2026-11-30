@@ -1,12 +1,12 @@
 ---
-import { getCollection } from 'astro:content';
+import { getPublicEntries } from '../../../lib/content';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { researchProtocol } from '../../../lib/research-platform.mjs';
 import { url, formatDate } from '../../../lib/site';
 import '../../../styles/research-workspace.css';
 
 export async function getStaticPaths() {
-  const entries = await getCollection('research');
+  const entries = await getPublicEntries('research');
   return entries.map(entry => ({ params: { project: entry.id }, props: { entry } }));
 }
 const { entry } = Astro.props;

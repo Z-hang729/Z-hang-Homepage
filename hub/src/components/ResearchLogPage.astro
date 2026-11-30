@@ -4,19 +4,21 @@ import '../styles/academic.css';
 import FileResources from './FileResources.astro';
 import KnowledgeConnections from './KnowledgeConnections.astro';
 import { getFiles } from '../lib/file-records';
-import { dateLabel, readingMinutes, getDocuments } from '../lib/content';
-import { getCollection } from 'astro:content';
+import { contentRouteState, dateLabel, getDocuments, getPublicEntries, isDiscoverableContentLink, readingMinutes } from '../lib/content';
 import { url } from '../lib/site';
 import { researchLogData, logPath, logRepositoryPath } from '../lib/research.mjs';
 interface Props {log:any;projectEntry:any;Content:any;headings?:any[];previous?:any;next?:any;}
 const {log,projectEntry,Content,headings=[],previous,next}=Astro.props,data=researchLogData(log);
-const files=getFiles({includeUnlisted:true}).filter(file=>data.relatedFiles.includes(file.id));
-const notes=await getCollection('notes'),projects=await getCollection('projects'),documents=getDocuments('notes');
+const noindex = contentRouteState(`log:${data.id}`) !== 'public';
+const files = getFiles().filter(file => data.relatedFiles.includes(file.id) || data.relatedFiles.includes(`file:${file.id}`));
+const attachments = data.attachments.filter(file => isDiscoverableContentLink(file.url));
+const [notes, projects] = await Promise.all([getPublicEntries('notes'), getPublicEntries('projects')]);
+const documents = getDocuments('notes');
 const relatedNotes=data.relatedNotes.map(raw=>{const id=raw.replace(/^note:/,'').replace(/\.(md|mdx)$/,'');const note=notes.find(item=>item.id===id),document=documents.find(item=>item.slug===id);return note?{title:note.data.title,path:`/notes/${note.id}/`}:document?{title:document.module.frontmatter.title,path:`/notes/${document.slug}/`}:null;}).filter(Boolean);
 const relatedProjects=data.relatedProjects.map(raw=>projects.find(item=>item.id===raw.replace(/^project:/,''))).filter(Boolean);
 const toc=headings.filter(heading=>heading.depth===2||heading.depth===3);
 ---
-<BaseLayout title={data.title} description={data.summary||projectEntry.data.description}>
+<BaseLayout title={data.title} description={data.summary||projectEntry.data.description} noindex={noindex}>
  <article class="container research-log-page" data-owner-kind="research" data-owner-slug={projectEntry.id} data-owner-log-path={logRepositoryPath(log)} data-log-id={data.id} data-content-id={`log:${data.id}`}>
   <nav class="log-breadcrumb" aria-label="Breadcrumb"><a href={url('/research/')}>Research</a><span>/</span><a href={url(`/research/${projectEntry.id}/`)}>{projectEntry.data.title}</a><span>/</span><span>Research log</span></nav>
   <header class="log-header"><p class="eyebrow">RESEARCH NOTEBOOK</p><h1>{data.title}</h1>{data.summary&&<p class="log-description">{data.summary}</p>}
@@ -24,7 +26,7 @@ const toc=headings.filter(heading=>heading.depth===2||heading.depth===3);
    {data.tags.length>0&&<p class="log-tags">{data.tags.map(tag=><span>{tag}</span>)}</p>}
   </header>
   <div class="log-reading-layout"><div class="log-reading-main"><div class="prose log-content"><Content/></div>
-   {data.attachments.length>0&&<section class="log-section" id="log-attachments"><h2>Attachments</h2><ul>{data.attachments.map(file=><li><a href={url(file.url)}>{file.title}</a>{file.type&&<small> · {file.type}</small>}</li>)}</ul></section>}
+   {attachments.length>0&&<section class="log-section" id="log-attachments"><h2>Attachments</h2><ul>{attachments.map(file=><li><a href={url(file.url)}>{file.title}</a>{file.type&&<small> · {file.type}</small>}</li>)}</ul></section>}
    {files.length>0&&<FileResources files={files} title="Related files"/>}
    {relatedNotes.length>0&&<section class="log-section" id="related-notes"><h2>Related notes</h2><ul>{relatedNotes.map(note=><li><a href={url(note!.path)}>{note!.title}</a></li>)}</ul></section>}
    {relatedProjects.length>0&&<section class="log-section" id="related-projects"><h2>Related projects</h2><ul>{relatedProjects.map(project=><li><a href={url(`/projects/${project!.id}/`)}>{project!.data.title}</a></li>)}</ul></section>}

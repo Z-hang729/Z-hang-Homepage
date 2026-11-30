@@ -1,5 +1,5 @@
 ---
-import { getCollection } from 'astro:content';
+import { getPublicEntries, getPublicLogs } from '../lib/content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { buildDatasetCatalog, datasetCatalogSummary } from '../lib/dataset-catalog.mjs';
 import { buildExperimentRuns, summarizeRuns } from '../lib/research-runs.mjs';
@@ -10,7 +10,7 @@ import { url } from '../lib/site';
 import '../styles/academic-publishing.css';
 
 const [research, notes, projects, logs] = await Promise.all([
-  getCollection('research'), getCollection('notes'), getCollection('projects'), getCollection('logs'),
+  getPublicEntries('research'), getPublicEntries('notes'), getPublicEntries('projects'), getPublicLogs(),
 ]);
 const files = getFiles();
 const publicResearch = research.filter(publicEntry);

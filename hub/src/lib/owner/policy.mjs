@@ -5,6 +5,7 @@ import remarkMath from 'remark-math';
 import { STORAGE_LIMITS, validateFileMetadata,fileRelations } from '../files.mjs';
 import {validateRelationsMetadata,knowledgeNodesFromFiles,buildKnowledgeGraph} from '../knowledge.mjs';
 import {validateAcademicRecord,validateAcademicCV,assertPackageVersionUpdate} from '../academic-schema.mjs';
+import {createContentPublicationIndex} from '../content-publication.mjs';
 
 // Shared with browser and Worker: intentionally free of Node APIs.
 export const OWNER_LIMITS = Object.freeze({ fileBytes: STORAGE_LIMITS.repositoryBytes, textBytes: 1048576, batchBytes: STORAGE_LIMITS.metadataRequestBytes, files: Number.MAX_SAFE_INTEGER });
@@ -55,7 +56,7 @@ export function validateMetadata(data, { kind, document = false, log = false } =
   if (!log) { text(data.description, 'Description'); if (!validDate(data.updated) || data.updated < data.date) throw ownerError('Updated date must not precede the start date.'); }
   if (data.tags !== undefined && (!Array.isArray(data.tags) || data.tags.some(tag => typeof tag !== 'string' || !tag.trim()))) throw ownerError('Tags must be a list of nonempty strings.');
   if (data.tags && new Set(data.tags.map(tag => tag.normalize('NFKC').trim().toLowerCase().replace(/[^\p{L}\p{N}+#]+/gu, ''))).size !== data.tags.length) throw ownerError('Tags contain duplicate spelling variants.');
-  for (const k of ['featured', 'demo']) if (data[k] !== undefined && typeof data[k] !== 'boolean') throw ownerError(`${k} must be true or false.`);
+  for (const k of ['featured', 'demo', 'draft']) if (data[k] !== undefined && typeof data[k] !== 'boolean') throw ownerError(`${k} must be true or false.`);
   if (!document && !log && kind === 'projects' && data.status !== undefined && !['Planning', 'In Progress', 'Completed', 'Paused'].includes(data.status)) throw ownerError('Choose a supported project status.');
   if (data.order !== undefined && (!Number.isSafeInteger(data.order) || data.order < 0)) throw ownerError('Order must be a nonnegative integer.');
   if (data.progress !== undefined && (typeof data.progress !== 'number' || data.progress < 0 || data.progress > 100)) throw ownerError('Progress must be between 0 and 100.');
@@ -106,7 +107,24 @@ export function validateAsset(path, bytes, mime = '') {
 function walk(node, callback) { callback(node); for(const child of node.children || []) walk(child,callback); }
 export function validateMarkdownBody(body) { walk(parser.parse(body), node => { if (node.type==='html') throw ownerError('Raw HTML and MDX components are disabled in editable Markdown. Use ordinary figures, links, quotations and equations.'); if(['link','image','definition'].includes(node.type)) assertSafeURL(node.url,{allowEmpty:false}); }); return body; }
 export function snapshotIndex(files=[]) { if(files instanceof Map) return files; if(!Array.isArray(files)) throw ownerError('Snapshot files must be a list or Map.'); return new Map(files.map(file=>[file.path,file])); }
-export function validateChangeSet(input,{snapshotFiles=[],allowTrustedMdx=true,maxBatchBytes=OWNER_LIMITS.batchBytes,allowUnpublishedAcademicTargets=false}={}) {
+function assertPublishableMarkdown(changes, nodes) {
+  const updates = changes.filter(change => change.action === 'upsert'
+    && /^hub\/src\/content\/(research|notes|projects|logs)\/.+\.mdx?$/.test(change.path));
+  if (!updates.length) return;
+  const visibility = createContentPublicationIndex(nodes);
+  const bySource = new Map(nodes.map(node => ['hub/' + node.sourcePath, node]));
+  for (const change of updates) {
+    const node = bySource.get(change.path);
+    if (!node || !['public', 'unlisted'].includes(visibility.get(node.id))) {
+      throw ownerError('Draft or hidden Markdown stays on this device. Review the entry and its parent before publishing: ' + change.path, 'UNPUBLISHED_CONTENT');
+    }
+    if (node.type === 'log' && node.parent !== 'research:' + node.metadata.project) {
+      throw ownerError('A research log must match its parent project folder: ' + change.path);
+    }
+  }
+}
+
+export function validateChangeSet(input,{snapshotFiles=[],allowTrustedMdx=true,maxBatchBytes=OWNER_LIMITS.batchBytes,allowUnpublishedAcademicTargets=false,requirePublishableMarkdown=false}={}) {
   if(!Array.isArray(input) || !input.length) throw ownerError('Publish needs at least one changed file.'); const snapshot=snapshotIndex(snapshotFiles),names=new Set(); let bytes=0;
   const changes=input.map(change=>{
     if(!change || !['upsert','delete'].includes(change.action)) throw ownerError('A change needs upsert/delete action.'); const path=assertAllowedPath(change.path,{action:change.action}), canonical=path.normalize('NFKC').toLowerCase(); if(names.has(canonical)) throw ownerError('Duplicate or case-colliding paths.'); names.add(canonical); const existing=snapshot.get(path),collision=[...snapshot.keys()].find(p=>p!==path && p.normalize('NFKC').toLowerCase()===canonical); if(collision) throw ownerError(`Path collides with ${collision}.`,'PATH_NOT_ALLOWED');
@@ -132,13 +150,16 @@ export function validateChangeSet(input,{snapshotFiles=[],allowTrustedMdx=true,m
   for(const c of changes) if(c.action==='upsert' && c.path.startsWith('hub/src/content/logs/')) {const {metadata}=parseFrontmatter(c.content); if(!resulting.has(`hub/src/content/research/${metadata.project}/index.md`) && !resulting.has(`hub/src/content/research/${metadata.project}/index.mdx`)) throw ownerError('Research update must belong to an existing project.');}
   for(const c of changes)if(c.action==='upsert'&&c.path.startsWith('hub/src/data/files/')){const file=JSON.parse(c.content);for(const kind of CONTENT_KINDS)for(const slug of fileRelations(file,kind))if(!resulting.has(`hub/src/content/${kind}/${slug}/index.md`)&&!resulting.has(`hub/src/content/${kind}/${slug}/index.mdx`))throw ownerError('File association must refer to an existing content page.','INVALID_FILE_ASSOCIATION');}
   const resultingFiles=new Map(snapshot);for(const change of changes){if(change.action==='delete')resultingFiles.delete(change.path);else resultingFiles.set(change.path,change);}
+  let nodes;
   try{
-    const nodes=knowledgeNodesFromFiles(resultingFiles),graph=buildKnowledgeGraph(nodes,{allowUnpublishedAcademicTargets}),keys=new Set();
+    nodes=knowledgeNodesFromFiles(resultingFiles);
+    const graph=buildKnowledgeGraph(nodes,{allowUnpublishedAcademicTargets}),keys=new Set();
     const fileRecords=nodes.filter(node=>node.type==='file').map(node=>node.metadata);
     for(const node of nodes)if(['figure','reference','package'].includes(node.type))validateAcademicRecord({figure:'figures',reference:'references',package:'packages'}[node.type],node.metadata,{path:'hub/'+node.sourcePath,files:fileRecords});
     for(const node of nodes)if(node.type==='reference'){const key=node.metadata.citationKey;if(keys.has(key))throw new Error(`Duplicate citation key: ${key}`);keys.add(key);}
     const cvFile=resultingFiles.get('hub/src/data/cv.json');
     if(cvFile){const cv=validateAcademicCV(JSON.parse(cvFile.content)),selected=[...(cv.selectedResearch||[]).map(item=>item.id),...(cv.selectedProjects||[]).map(item=>item.id),...(cv.publications||[]).map(item=>item.referenceId).filter(Boolean)];for(const id of selected){const node=graph.nodes.find(item=>item.id===id);if(!node)throw new Error(`CV selection no longer exists: ${id}`);if(node.visibility!=='public'||node.publicationStatus!=='published'||node.metadata.demo)throw new Error(`CV selections require real published public content: ${id}`);}}
   }catch(error){throw ownerError(error.message,'INVALID_RELATION');}
+  if (requirePublishableMarkdown) assertPublishableMarkdown(changes, nodes);
   return {changes,bytes,paths:changes.map(c=>c.path)};
 }

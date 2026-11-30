@@ -3,6 +3,7 @@ import {markdownEditor} from './markdown.js';
 import {createLogChanges,updateLogChanges,deleteLogChanges,normalizeTags} from '../lib/owner/model.mjs';
 import {readFileRecords,formatFileSize} from '../lib/files.mjs';
 import {RESEARCH_LOG_STATUSES,RESEARCH_LOG_KINDS,researchLogData} from '../lib/research.mjs';
+import {visibilityField} from './visibility.js';
 
 const today=()=>new Date().toISOString().slice(0,10);
 const baseURL=(ctx,path)=>`${(ctx.base||'/').replace(/\/$/,'')}/${path.replace(/^\//,'')}`;
@@ -35,7 +36,8 @@ export function openResearchLog(ctx,{project,path=null,entry:givenEntry=null}={}
  const controls={},grid=el('div',{class:'owner-form-grid'});
  for(const [key,label,options] of [['title','Title'],['date','Date',{type:'date'}],['updated','Updated',{type:'date'}],['tags','Tags, separated by commas'],['summary','Summary',{multiline:true,rows:3}]]){const field=inputField(label,key==='tags'?data.tags.join(', '):data[key],options||{});controls[key]=field.input;field.input.name=key;grid.append(field.node);}
  const status=selectField('Status',data.status,[{value:'',label:'Unspecified'},...RESEARCH_LOG_STATUSES]),kind=selectField('Log type',data.kind,RESEARCH_LOG_KINDS.map(value=>({value,label:{note:'Note',experiment:'Experiment',result:'Result'}[value]})));
- status.input.name='status';kind.input.name='kind';grid.append(status.node,kind.node);surface.body.append(grid);
+ const visibility = visibilityField(original, { child: true });
+ status.input.name='status';kind.input.name='kind';grid.append(status.node,kind.node);surface.body.append(grid, visibility.node);
  const editor=markdownEditor(entry?.body||'',ctx.base);surface.body.append(el('h3',{},'Log content'),editor.node);
  if(entry?.format==='mdx'){editor.textarea.disabled=true;surface.body.append(el('p',{class:'owner-warning'},'This existing MDX log keeps its original body. You can update metadata and references here; body changes use the developer workflow.'));}
  const files=chooser('Attach existing files',data.relatedFiles,fileChoices(ctx),{search:true});surface.body.append(files.node,el('p',{class:'owner-muted'},'Selections store File Library references. The same original can be used by several logs without uploading it again.'));
@@ -44,7 +46,7 @@ export function openResearchLog(ctx,{project,path=null,entry:givenEntry=null}={}
  surface.body.append(notes.node,projects.node);
  const attachments=structuredRows('External attachments',original.attachments||[],[{key:'title',label:'Title'},{key:'url',label:'URL'},{key:'type',label:'Type'}]);surface.body.append(el('details',{},el('summary',{},'External attachment links'),attachments.node));
  formAction(surface,'Save log to draft',async()=>{
-  const metadata={...original,...Object.fromEntries(Object.entries(controls).map(([key,input])=>[key,input.value.trim()])),kind:kind.input.value,relatedFiles:files.value(),relatedNotes:notes.value(),relatedProjects:projects.value(),attachments:attachments.value().filter(item=>item.title||item.url)};
+  const metadata={...original,...visibility.patch(),...Object.fromEntries(Object.entries(controls).map(([key,input])=>[key,input.value.trim()])),kind:kind.input.value,relatedFiles:files.value(),relatedNotes:notes.value(),relatedProjects:projects.value(),attachments:attachments.value().filter(item=>item.title||item.url)};
   metadata.tags=normalizeTags(metadata.tags);metadata.status=status.input.value;
   const changes=path?updateLogChanges(ctx.snapshot(),{path,metadata,...(entry.format!=='mdx'?{body:editor.value()}:{})}):createLogChanges(ctx.snapshot(),{project,metadata,body:editor.value()});
   await ctx.stage(changes);surface.close();

@@ -3,7 +3,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import KnowledgeConnections from '../../components/KnowledgeConnections.astro';
 import {readAcademicRecords} from '../../lib/academic-records.mjs';
 import {normalizeFigure,academicSlug,figurePath} from '../../lib/figures.mjs';
-import {getFiles} from '../../lib/file-records';
+import {filePreviewMetadata,getFiles} from '../../lib/file-records';
 import {formatFileSize,originalDownloadURL,stableFilePath} from '../../lib/files.mjs';
 import {renderFileDescription} from '../../file-preview/description.mjs';
 import {url,formatDate} from '../../lib/site';
@@ -11,7 +11,7 @@ import '../../styles/academic-publishing.css';
 export function getStaticPaths(){return readAcademicRecords('figures',{publicOnly:true}).map(figure=>({params:{slug:academicSlug(figure)},props:{figure}}));}
 interface Props {figure:any;}
 const files=getFiles(),figure=normalizeFigure(Astro.props.figure,{files}),original=files.find(file=>file.id===figure.fileId)!;
-const preview={...original,displayName:figure.altText},caption=await renderFileDescription(figure.caption,import.meta.env.BASE_URL),description=await renderFileDescription(figure.description,import.meta.env.BASE_URL);
+const preview={...filePreviewMetadata(original),displayName:figure.altText},caption=await renderFileDescription(figure.caption,import.meta.env.BASE_URL),description=await renderFileDescription(figure.description,import.meta.env.BASE_URL);
 ---
 <BaseLayout title={figure.title} description={figure.description||figure.altText}>
  <div class="pub-shell" data-owner-figure-id={figure.id} data-file-detail data-file-preview={JSON.stringify(preview)} data-figure-detail data-preview-is-original={!original.previewUrl||original.previewUrl===original.downloadUrl?'true':'false'} data-recorded-dimensions={original.dimensions?'true':'false'}>

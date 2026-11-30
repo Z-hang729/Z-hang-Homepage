@@ -60,8 +60,11 @@ export function provenanceStatus(card) {
   return 'missing';
 }
 
-/** Build code and figure cards from existing records without creating records. */
-export function buildProvenanceBoard({ researchEntries = [], figures = [], files = [] } = {}) {
+/**
+ * Build code and figure cards from existing records without creating records.
+ * @param {{researchEntries?: any[], figures?: any[], files?: any[], isDiscoverable?: (id: string) => boolean}} [options]
+ */
+export function buildProvenanceBoard({ researchEntries = [], figures = [], files = [], isDiscoverable } = {}) {
   const codeCards = [];
   for (const entry of list(researchEntries)) {
     const data = workspaceOf(entry), researchId = prefixed(entry?.id || data.id || data.slug, 'research');
@@ -69,7 +72,20 @@ export function buildProvenanceBoard({ researchEntries = [], figures = [], files
     for (const code of list(data.code)) codeCards.push(codeCard(code, researchId, experimentIds));
   }
   const figuresCards = list(figures).map(figureCard).filter(card => card.id);
-  const cards = mergeByID([...codeCards, ...figuresCards]).map(card => ({ ...card, provenance: provenanceStatus(card) }));
+  const cards = mergeByID([...codeCards, ...figuresCards]).map(card => {
+    if (!isDiscoverable) return { ...card, provenance: provenanceStatus(card) };
+    const visible = {
+      ...card,
+      usedBy: card.usedBy?.filter(isDiscoverable),
+      relatedResearch: card.relatedResearch?.filter(isDiscoverable),
+      relatedPackages: card.relatedPackages?.filter(isDiscoverable),
+      relatedReferences: card.relatedReferences?.filter(isDiscoverable),
+      fileId: card.fileId && isDiscoverable(card.fileId) ? card.fileId : '',
+      thumbnailId: card.thumbnailId && isDiscoverable(card.thumbnailId) ? card.thumbnailId : '',
+      files: card.files.filter(isDiscoverable),
+    };
+    return { ...visible, provenance: provenanceStatus(visible) };
+  });
   const fileIndex = new Map(list(files).flatMap(file => { const id = clean(file?.id || file?.fileId); return id ? [[id, file], [prefixed(id, 'file'), file]] : []; }));
   const edges = [];
   for (const card of cards) {

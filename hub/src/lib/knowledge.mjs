@@ -4,11 +4,11 @@ import remarkParse from 'remark-parse';
 import remarkMath from 'remark-math';
 import {fileRelations} from './files.mjs';
 import {listCitationKeys} from './bibliography-model.mjs';
+import {createContentPublicationIndex} from './content-publication.mjs';
 
 export const RELATION_TYPES = ['related', 'references', 'uses', 'derivedFrom', 'attachment'];
 const aliases = {research:'research', researches:'research', note:'note', notes:'note', project:'project', projects:'project', file:'file', files:'file', log:'log', logs:'log',figure:'figure',figures:'figure',reference:'reference',references:'reference',package:'package',packages:'package'};
 const relatedFields=[['relatedNotes','note'],['relatedProjects','project'],['relatedResearch','research'],['relatedFiles','file'],['relatedLogs','log'],['relatedFigures','figure'],['relatedReferences','reference'],['relatedPackages','package']];
-export const isPublicKnowledgeNode=node=>(node.visibility??node.metadata?.visibility??'public')==='public'&&(node.publicationStatus??node.metadata?.publicationStatus??'published')==='published'&&node.metadata?.draft!==true;
 const parser = unified().use(remarkParse).use(remarkMath);
 const segments = value => value.split('/').map(encodeURIComponent).join('/');
 const cleanID = value => typeof value === 'string' && value.length <= 512 && !/[\u0000-\u001f\u007f<>\\?#:]/.test(value) && value.split('/').every(part => part && part.trim()===part && part !== '.' && part !== '..');
@@ -105,20 +105,35 @@ export function bodyReferences(body='') {
   return references;
 }
 
-export function remarkKnowledgeLinks({nodes=[],source}={}) {
+export function remarkKnowledgeLinks({nodes=[],source,canLink,base}={}) {
   return tree=>{
     const catalog=typeof nodes==='function'?nodes():nodes;
+    const catalogById=catalog instanceof Map?catalog:new Map(catalog.map(item=>[item.id,item]));
+    const definitions=new Map();
+    if(canLink)walk(tree,node=>{if(node.type==='definition'&&!definitions.has(node.identifier.toLowerCase()))definitions.set(node.identifier.toLowerCase(),node.url);});
+    const suppressesLink = node => {
+      if(!canLink)return false;
+      const target=node.url??(node.identifier&&definitions.get(node.identifier.toLowerCase()));
+      if(!target)return false;
+      const match=resolveKnowledgeTarget(target,catalogById,{source,base,strict:false});
+      return match&&!canLink(match.node);
+    };
     const visit=node=>{
       if(['code','inlineCode','math','inlineMath','html','link','linkReference'].includes(node.type))return;
       if(!node.children)return;
       const children=[];
       for(const child of node.children){
+        if(['link','linkReference','image','imageReference'].includes(child.type)&&suppressesLink(child)){
+          children.push(...(child.children||[{type:'text',value:child.alt||'Reference unavailable'}]));continue;
+        }
         if(child.type!=='text'||!child.value.includes('[[')){visit(child);children.push(child);continue;}
         let offset=0;
         for(const match of child.value.matchAll(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g)){
           if(match.index>offset)children.push({type:'text',value:child.value.slice(offset,match.index)});
-          const resolved=resolveKnowledgeTarget(match[1].trim(),catalog,{source});if(!resolved)throw new Error(`Unknown wiki reference: ${match[1]}`);
-          children.push({type:'link',url:resolved.path,children:[{type:'text',value:match[2]?.trim()||resolved.node.title}]});offset=match.index+match[0].length;
+          const resolved=resolveKnowledgeTarget(match[1].trim(),catalogById,{source,base});if(!resolved)throw new Error(`Unknown wiki reference: ${match[1]}`);
+          if(canLink&&!canLink(resolved.node))children.push({type:'text',value:match[2]?.trim()||'Reference unavailable'});
+          else children.push({type:'link',url:resolved.path,children:[{type:'text',value:match[2]?.trim()||resolved.node.title}]});
+          offset=match.index+match[0].length;
         }
         if(offset<child.value.length)children.push({type:'text',value:child.value.slice(offset)});
       }
@@ -146,9 +161,10 @@ export function academicFileIDs(metadata={}, {publicHistoryOnly=false}={}){
 export function buildKnowledgeGraph(nodes,{strict=true,base='/Z-hang-Homepage',allowUnpublishedAcademicTargets=false}={}) {
   const index=new Map(),paths=new Set(),edges=new Map();
   for(const node of nodes){if(index.has(node.id)||paths.has(node.path))throw new Error(`Duplicate content ID or path: ${node.id}`);index.set(node.id,node);paths.add(node.path);validateRelationsMetadata(node.metadata||{});}
+  const states = knowledgePublicationIndex(nodes);
   const add=(source,reference,type,required=true,publiclyVisible=true)=>{
     const resolved=resolveKnowledgeTarget(reference,index,{source,base,strict:strict&&required});if(!resolved)return;
-    if(strict&&!allowUnpublishedAcademicTargets&&isPublicKnowledgeNode(source)&&['figure','reference','package'].includes(resolved.node.type)&&!isPublicKnowledgeNode(resolved.node))throw new Error(`Public content cannot reference an unpublished or unlisted target: ${reference}`);
+    if(strict&&!allowUnpublishedAcademicTargets&&states.get(source.id)==='public'&&['figure','reference','package'].includes(resolved.node.type)&&states.get(resolved.id)!=='public')throw new Error(`Public content cannot reference an unpublished or unlisted target: ${reference}`);
     const edge={source:source.id,target:resolved.id,type,anchor:resolved.anchor||undefined,...publiclyVisible?{}:{public:false}};
     const key=[edge.source,edge.target,edge.type,edge.anchor||''].join('\u0000');edges.set(key,edge);
   };
@@ -180,26 +196,14 @@ export function connectionsFor(graph,id) {
   return {outgoing:collect(edge=>edge.source===id),incoming:collect(edge=>edge.target===id)};
 }
 
+export function knowledgePublicationIndex(nodes) {
+  return createContentPublicationIndex(nodes, {
+    resolveParent: (parent, child) => contentID(parent, child.type === 'log' ? 'research' : child.type),
+  });
+}
+
 export function publicKnowledgeGraph(graph) {
-  const index=new Map(graph.nodes.map(node=>[node.id,node])),visible=new Map();
-  const publicBranch=node=>{
-    const branch=[],visited=new Set();let current=node,allowed=false;
-    while(current){
-      if(visible.has(current.id)){allowed=visible.get(current.id);break;}
-      if(visited.has(current.id)||!isPublicKnowledgeNode(current))break;
-      visited.add(current.id);branch.push(current.id);
-      // Root nodes historically use null, undefined, or an empty parent string.
-      if(current.parent===undefined||current.parent===null||current.parent===''){allowed=true;break;}
-      if(typeof current.parent!=='string')break;
-      let parent=current.parent;
-      if(!index.has(parent)){
-        try{parent=contentID(parent,current.type==='log'?'research':current.type);}catch{break;}
-      }
-      current=index.get(parent);
-    }
-    for(const id of branch)visible.set(id,allowed);
-    return allowed;
-  };
-  const publicNodes=graph.nodes.filter(publicBranch),ids=new Set(publicNodes.map(node=>node.id));
+  const states = knowledgePublicationIndex(graph.nodes);
+  const publicNodes=graph.nodes.filter(node=>states.get(node.id)==='public'),ids=new Set(publicNodes.map(node=>node.id));
   return {nodes:publicNodes.map(({id,type,path,title,description,tags,parent})=>({id,type,path,title,description,tags,parent})),edges:graph.edges.filter(edge=>edge.public!==false&&ids.has(edge.source)&&ids.has(edge.target)).map(({public:publication,...edge})=>edge)};
 }

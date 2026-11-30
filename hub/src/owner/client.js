@@ -119,7 +119,18 @@ function openReview(){const surface=modal(connection.mode==='github'?'Review & p
   const list=el('div',{class:'owner-review-list'});summarizeChanges(changes,snapshot).forEach(item=>{const change=changes.find(c=>c.path===item.path),old=snapshot.files.find(file=>file.path===item.path),details=el('details',{class:'owner-review-file'},el('summary',{},el('span',{class:'owner-change-action'},item.action),item.path.replace(/^hub\//,''),el('small',{},formatBytes(item.bytes))));
     if(change.encoding==='utf8'||old?.encoding==='utf8')details.append(el('div',{class:'owner-diff'},el('div',{},el('strong',{},'Before'),el('pre',{},old?.content||'(new file)')),el('div',{},el('strong',{},'After'),el('pre',{},change.action==='delete'?'(deleted)':change.content))));else details.append(el('p',{class:'owner-muted'},'Binary attachment: '+formatBytes(item.bytes)));list.append(details);});surface.body.append(list);const message=inputField('Commit message',pendingPublication?.message||suggestCommitMessage(changes,snapshot));message.input.disabled=Boolean(pendingPublication);surface.body.append(message.node);
   formAction(surface,connection.mode==='github'?'Confirm publish':'Confirm local save',async()=>{if(lock)throw new Error('A publish is already running.');const retrying=Boolean(pendingPublication);lock=true;surface.dialog.querySelectorAll('button').forEach(node=>node.disabled=true);surface.status.textContent='Validating and saving the complete batch…';try{
-      validateDraftChanges(snapshot,changes);if(connection.mode==='github')assertPublishableAcademicChanges(changes);publishKey ||=crypto.randomUUID();const envelope=pendingPublication||{expectedHead:snapshot.head,idempotencyKey:publishKey,message:message.input.value.trim()||suggestCommitMessage(changes,snapshot),changes:structuredClone(changes)};
+      const remote = connection.mode === 'github';
+      // A new request can be corrected before submission. A retry must retain
+      // its existing envelope and recover the outcome of the original request.
+      validateDraftChanges(snapshot, changes, {requirePublishableMarkdown: remote && !pendingPublication});
+      if (remote) assertPublishableAcademicChanges(changes);
+      publishKey ||= crypto.randomUUID();
+      const envelope = pendingPublication || {
+        expectedHead: snapshot.head,
+        idempotencyKey: publishKey,
+        message: message.input.value.trim() || suggestCommitMessage(changes, snapshot),
+        changes: structuredClone(changes),
+      };
       const {result,warnings}=await publishBatch({transport:connection,envelope,remember:async value=>{pendingPublication=value;await persist();},acknowledge:async value=>{confirmedPublication=value;changes=[];undo=[];publishKey=null;pendingPublication=null;needsRefresh=true;await persist();},refresh:async()=>{snapshot=await connection.call('snapshot');model=readOwnerModel(snapshot);needsRefresh=false;await persist();}});refresh();surface.close();
       warnings.push(...await cleanupCommittedStorage(result));
       if(result.phase==='saved-local'){notice('Saved locally. GitHub has not been published.');const local=modal('Saved locally','The complete batch was written successfully.');local.body.append(el('p',{},'Reload to see the rebuilt page.'),...warnings.map(text=>el('p',{class:'owner-warning'},text)));local.actions.append(button('Reload page',()=>location.reload(),{class:'owner-primary'}));}else{notice('Committed to GitHub. Checking the website build…');const deployed=await showDeployment(result.commit);deployed.body.append(...warnings.map(text=>el('p',{class:'owner-warning'},text)));}

@@ -1,5 +1,4 @@
 ---
-import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PDFViewer from './PDFViewer.astro';
 import Citation from './Citation.astro';
@@ -13,7 +12,7 @@ import {getCourseChapters,getChapterNeighbors,chapterIdentity} from '../lib/note
 import { getFiles } from '../lib/file-records';
 import { originalDownloadURL } from '../lib/files.mjs';
 import { url, siteConfig, profile } from '../lib/site';
-import { allEntries, dateLabel, entryPath, escapeXML, readingMinutes, sortLatest, tagSlug,getDocuments } from '../lib/content';
+import { allEntries, contentRouteState, dateLabel, entryPath, escapeXML, getDocuments, getPublicLogs, isDiscoverableContentLink, readingMinutes, tagSlug } from '../lib/content';
 import type { Heading, HubEntry } from '../lib/content';
 import '../styles/academic.css';
 interface Props { entry: HubEntry; Content: any; headings: Heading[]; documentTitle?: string; documentBody?: string; documentPath?: string; documentMetadata?:Record<string,any>; }
@@ -23,13 +22,15 @@ const noteData = entry.collection === 'notes' ? entry.data : undefined;
 const researchData = entry.collection === 'research' ? entry.data : undefined;
 const projectData = entry.collection === 'projects' ? entry.data : undefined;
 const title = documentTitle || data.title;
-const searchAliases = documentPath ? [] : entry.data.searchAliases;
+const noindex = contentRouteState(Astro.url.pathname) !== 'public';
+const searchAliases = documentPath || noindex ? [] : entry.data.searchAliases;
 const sectionName = { research: 'Research', notes: 'Notes', projects: 'Projects' }[entry.collection];
 const entries = await allEntries();
-const siblings = sortLatest(entries.filter((item) => item.collection === entry.collection));
+const publicTags = new Set(entries.flatMap(item => item.data.tags.map(tagSlug)));
+const siblings = entries.filter(item => item.collection === entry.collection);
 const position = siblings.findIndex((item) => item.id === entry.id);
-const previous = siblings[position - 1];
-const next = siblings[position + 1];
+const previous = position < 0 ? undefined : siblings[position - 1];
+const next = position < 0 ? undefined : siblings[position + 1];
 const chapters=entry.collection==='notes'?getCourseChapters(entry.id,getDocuments('notes'),entry.data.documents):[];
 const chapterNeighbors=getChapterNeighbors(chapters,documentPath||'');
 const previousURL=documentPath?chapterNeighbors.previous?.url:previous?entryPath(previous):undefined;
@@ -41,21 +42,25 @@ const contentSlug=documentPath?documentPath.split('/src/content/'+entry.collecti
 const contentId=documentPath&&entry.collection==='notes'?chapterIdentity(entry.id,documentPath):contentTypes[entry.collection]+':'+contentSlug;
 const connections=connectionsFor(readKnowledgeGraph(process.cwd(),{publicOnly:true}),contentId),hasConnections=connections.outgoing.length>0||connections.incoming.length>0;
 const related = entries.filter((item) => !(item.collection === entry.collection && item.id === entry.id) && item.data.tags.some((tag) => data.tags.includes(tag))).slice(0, 3);
-const logs = entry.collection === 'research' ? sortLatest((await getCollection('logs')).filter((log) => log.data.project === entry.id)) : [];
-const pdfs = data.attachments.filter((file) => file.type?.toLowerCase() === 'pdf' || /\.pdf(?:[?#]|$)/i.test(file.url));
-const otherFiles = data.attachments.filter((file) => !pdfs.includes(file));
+const logs = entry.collection === 'research' && !documentPath ? (await getPublicLogs()).filter(log => log.data.project === entry.id) : [];
+const attachments = data.attachments.filter(file => isDiscoverableContentLink(file.url));
+const readableDocuments = data.documents.filter(document => contentRouteState(document.url) === 'public');
+const references = data.references.filter(reference => !reference.url || isDiscoverableContentLink(reference.url));
+const links = data.links.filter(link => isDiscoverableContentLink(link.url));
+const pdfs = attachments.filter((file) => file.type?.toLowerCase() === 'pdf' || /\.pdf(?:[?#]|$)/i.test(file.url));
+const otherFiles = attachments.filter((file) => !pdfs.includes(file));
 const explicitFiles=new Set([...(data.relatedFiles||[]),...(data.relations||[]).filter((relation:any)=>relation.target.startsWith('file:')).map((relation:any)=>relation.target.slice(5).split('#')[0])]);
 const storedFiles = getFiles().filter(file=>explicitFiles.has(file.id)||(!documentPath&&getFiles({kind:entry.collection,slug:entry.id}).some(item=>item.id===file.id)));
 const courseMaterialCount = noteData && !documentPath ? new Set([
   ...storedFiles.map((file) => url(originalDownloadURL(file))),
-  ...data.attachments.filter((file) => !['markdown', 'mdx'].includes(file.type?.toLowerCase() || '')).map((file) => url(file.url)),
+  ...attachments.filter((file) => !['markdown', 'mdx'].includes(file.type?.toLowerCase() || '')).map((file) => url(file.url)),
 ]).size : 0;
 const toc = [...headings.filter((heading) => heading.depth === 2 || heading.depth === 3),
-  ...(data.documents.length ? [{ depth: 2, slug: 'files', text: 'Course files' }] : []),
+  ...(readableDocuments.length ? [{ depth: 2, slug: 'files', text: 'Course files' }] : []),
   ...(logs.length ? [{ depth: 2, slug: 'research-log', text: 'Research log' }] : []),
-  ...(data.attachments.length ? [{ depth: 2, slug: 'attachments', text: 'Attachments' }] : []),
+  ...(attachments.length ? [{ depth: 2, slug: 'attachments', text: 'Attachments' }] : []),
   ...(storedFiles.length ? [{ depth: 2, slug: 'file-resources', text: 'Files' }] : []),
-  ...(data.references.length ? [{ depth: 2, slug: 'references', text: 'References' }] : []),
+  ...(references.length ? [{ depth: 2, slug: 'references', text: 'References' }] : []),
   ...(hasConnections||related.length ? [{ depth: 2, slug: 'related-content', text: hasConnections?'Knowledge connections':'Related content' }] : []),
 ];
 const reading = readingMinutes(documentBody || entry.body);
@@ -63,11 +68,11 @@ const repo = siteConfig.repo;
 const sourceFile = documentPath ? documentPath.replace('/src/content/', 'src/content/') : `src/content/${entry.collection}/${entry.id}/index.${entry.filePath?.endsWith('.mdx') ? 'mdx' : 'md'}`;
 const sourceURL = repo ? `${repo.replace(/\/$/, '')}/blob/main/hub/${sourceFile.split('/').map(encodeURIComponent).join('/')}` : undefined;
 const editURL = sourceURL?.replace('/blob/', '/edit/');
-const workspaceURL = entry.collection === 'research' && !documentPath ? url(`/research/${entry.id}/workspace/`) : undefined;
+const workspaceURL = entry.collection === 'research' && !documentPath && !noindex ? url(`/research/${entry.id}/workspace/`) : undefined;
 const schemaType = entry.collection === 'research' ? 'ResearchProject' : entry.collection === 'projects' ? 'CreativeWork' : 'LearningResource';
-const structuredData = {
+const structuredData = noindex ? undefined : {
   '@context': 'https://schema.org', '@type': schemaType, name: title, description: data.description,
-  url: new URL(url(documentPath ? documentPath : entryPath(entry)), Astro.site).href,
+  url: new URL(Astro.url.pathname, Astro.site).href,
   dateCreated: data.date.toISOString(), dateModified: data.updated.toISOString(),
   keywords: data.tags, author: { '@type': 'Person', name: profile.displayName },
   ...(entry.collection === 'notes' ? { learningResourceType: 'Course notes', isPartOf: { '@type': 'CreativeWork', name: noteData?.course || data.title } } : {}),
@@ -75,7 +80,7 @@ const structuredData = {
 
 type Tree = { dirs: Map<string, Tree>; files: { title: string; href: string }[] };
 const fileTree: Tree = { dirs: new Map(), files: [] };
-for (const document of data.documents) {
+for (const document of readableDocuments) {
   const parts = document.path.replace(/\\/g, '/').split('/').filter(Boolean); let node = fileTree;
   for (const folder of parts.slice(0, -1)) { if (!node.dirs.has(folder)) node.dirs.set(folder, { dirs: new Map(), files: [] }); node = node.dirs.get(folder)!; }
   node.files.push({ title: document.title, href: document.url });
@@ -86,9 +91,9 @@ function treeHTML(tree: Tree): string {
   return '<ul>' + directories + files + '</ul>';
 }
 ---
-<BaseLayout title={title} description={data.description} structuredData={structuredData}>
-  <div class="container reading-shell" data-pagefind-body>
-    <nav class="breadcrumb" aria-label="Breadcrumb" data-pagefind-ignore><a href={url('/')}>Home</a><span aria-hidden="true">/</span><a href={url(`/${entry.collection}/`)}>{sectionName}</a>{documentTitle && <><span aria-hidden="true">/</span><a href={url(entryPath(entry))}>{data.title}</a></>}<span aria-hidden="true">/</span><span aria-current="page">{title}</span></nav>
+<BaseLayout title={title} description={data.description} noindex={noindex} structuredData={structuredData}>
+  <div class="container reading-shell" data-pagefind-body={noindex ? undefined : true}>
+    <nav class="breadcrumb" aria-label="Breadcrumb" data-pagefind-ignore><a href={url('/')}>Home</a><span aria-hidden="true">/</span><a href={url(`/${entry.collection}/`)}>{sectionName}</a>{documentPath && <><span aria-hidden="true">/</span><a href={url(entryPath(entry))}>{entry.data.title}</a></>}<span aria-hidden="true">/</span><span aria-current="page">{title}</span></nav>
     <header class="reading-header">
       <div class="article-kicker"><span class="eyebrow">{sectionName} / {noteData ? noteData.category : 'Field notebook'}</span>{data.demo && <span class="demo-label">Demo</span>}</div>
       <h1 data-i18n-skip data-pagefind-meta="title">{title}</h1>
@@ -100,8 +105,17 @@ function treeHTML(tree: Tree): string {
         <p><span>Available here</span> · <span>{chapters.length} reading {chapters.length === 1 ? 'chapter' : 'chapters'}</span> · <span>{courseMaterialCount} attached {courseMaterialCount === 1 ? 'file' : 'files'}</span></p>
         <div class="course-progress"><span>Course progress <strong>{noteData.progress}%</strong></span><progress value={noteData.progress} max="100" aria-label="Course progress">{noteData.progress}%</progress></div>
       </div>}
-      <div class="article-tags">{data.tags.map((tag) => <a class="tag" href={url(`/tags/${tagSlug(tag)}/`)} data-pagefind-filter="tag">{tag}</a>)}</div>
-      <div class="article-resources" data-pagefind-ignore>{workspaceURL && <a href={workspaceURL}>Research workspace ↗</a>}{data.github && <a href={url(data.github)} rel="noopener noreferrer">GitHub ↗</a>}{data.paper && <a href={url(data.paper)}>Paper ↗</a>}{data.data && <a href={url(data.data)}>Dataset ↗</a>}{projectData?.demoUrl && <a href={url(projectData.demoUrl)}>Demo ↗</a>}{projectData?.documentation && <a href={url(projectData.documentation)}>Documentation ↗</a>}{data.links.map((link) => <a href={url(link.url)}>{link.title} ↗</a>)}<button class="text-button" type="button" data-share>Copy page link ↗</button></div>
+      <div class="article-tags">{data.tags.map(tag => !noindex && publicTags.has(tagSlug(tag)) ? <a class="tag" href={url(`/tags/${tagSlug(tag)}/`)} data-pagefind-filter="tag">{tag}</a> : <span class="tag">{tag}</span>)}</div>
+      <div class="article-resources" data-pagefind-ignore>
+        {workspaceURL && <a href={workspaceURL}>Research workspace ↗</a>}
+        {data.github && isDiscoverableContentLink(data.github) && <a href={url(data.github)} rel="noopener noreferrer">GitHub ↗</a>}
+        {data.paper && isDiscoverableContentLink(data.paper) && <a href={url(data.paper)}>Paper ↗</a>}
+        {data.data && isDiscoverableContentLink(data.data) && <a href={url(data.data)}>Dataset ↗</a>}
+        {projectData?.demoUrl && isDiscoverableContentLink(projectData.demoUrl) && <a href={url(projectData.demoUrl)}>Demo ↗</a>}
+        {projectData?.documentation && isDiscoverableContentLink(projectData.documentation) && <a href={url(projectData.documentation)}>Documentation ↗</a>}
+        {links.map(link => <a href={url(link.url)}>{link.title} ↗</a>)}
+        <button class="text-button" type="button" data-share>Copy page link ↗</button>
+      </div>
     </header>
     {data.demo && <aside class="demo-notice" role="note"><strong>Demonstration content.</strong> This page illustrates the archive structure and reading tools. Methods and examples are educational; it does not report Z-hang's research results, publications, or completed work.</aside>}
     <progress class="reading-progress" data-reading-progress value="0" max="100" aria-label="Reading progress"></progress>
@@ -109,11 +123,11 @@ function treeHTML(tree: Tree): string {
       {entry.collection==='notes'&&chapters.length>0&&<CourseNavigation course={{id:entry.id,title:entry.data.title,url:entryPath(entry)}} chapters={chapters} activePath={documentPath}/>}
       <article class="reading-main" data-owner-detail data-owner-kind={entry.collection} data-owner-slug={entry.id} data-content-id={contentId} data-owner-document={documentPath ? `hub${documentPath}` : undefined}>
         <div class="prose" data-owner-body><Content /></div>
-        {data.documents.length > 0 && <section class="article-section" id="files"><h2>Course files</h2><p class="section-description">Browse the original folder structure. Markdown opens in the reader; the original files are available under Attachments.</p><nav class="file-tree" aria-label="Imported document files" set:html={treeHTML(fileTree)} /></section>}
+        {readableDocuments.length > 0 && <section class="article-section" id="files"><h2>Course files</h2><p class="section-description">Browse the original folder structure. Markdown opens in the reader; the original files are available under Attachments.</p><nav class="file-tree" aria-label="Imported document files" set:html={treeHTML(fileTree)} /></section>}
         {entry.collection==='research'&&!documentPath&&<ResearchTimeline project={entry} logs={logs}/>}
-        {data.attachments.length > 0 && <section class="article-section" id="attachments"><h2>Attachments</h2>{pdfs.map((file) => <PDFViewer src={file.url} title={file.title} />)}{otherFiles.length > 0 && <ul class="resource-list">{otherFiles.map((file) => <li><a href={url(file.url)} download>{file.title} ↓</a>{file.type && <span>{file.type.toUpperCase()}</span>}</li>)}</ul>}</section>}
+        {attachments.length > 0 && <section class="article-section" id="attachments"><h2>Attachments</h2>{pdfs.map((file) => <PDFViewer src={file.url} title={file.title} />)}{otherFiles.length > 0 && <ul class="resource-list">{otherFiles.map((file) => <li><a href={url(file.url)} download>{file.title} ↓</a>{file.type && <span>{file.type.toUpperCase()}</span>}</li>)}</ul>}</section>}
         <FileResources files={storedFiles}/>
-        {data.references.length > 0 && <section class="article-section" id="references"><h2>References</h2><ol class="reference-list">{data.references.map((reference, index) => <li id={`reference-${index + 1}`}>{reference.authors.length > 0 && <span>{reference.authors.join(', ')}. </span>}{reference.year && <span>({reference.year}). </span>}<Citation title={reference.title} href={reference.url} />{reference.doi && <a href={`https://doi.org/${encodeURIComponent(reference.doi)}`}> DOI: {reference.doi}</a>}{reference.bibtex && <details><summary>BibTeX</summary><pre><code>{reference.bibtex}</code></pre></details>}</li>)}</ol></section>}
+        {references.length > 0 && <section class="article-section" id="references"><h2>References</h2><ol class="reference-list">{references.map((reference, index) => <li id={`reference-${index + 1}`}>{reference.authors.length > 0 && <span>{reference.authors.join(', ')}. </span>}{reference.year && <span>({reference.year}). </span>}<Citation title={reference.title} href={reference.url} />{reference.doi && <a href={`https://doi.org/${encodeURIComponent(reference.doi)}`}> DOI: {reference.doi}</a>}{reference.bibtex && <details><summary>BibTeX</summary><pre><code>{reference.bibtex}</code></pre></details>}</li>)}</ol></section>}
         <KnowledgeConnections id={contentId}/>
         {related.length > 0 && <section class="article-section" id={hasConnections?'related-by-tags':'related-content'}><h2>{hasConnections?'Shared tags':'Related content'}</h2><div class="related-grid">{related.map((item) => <a class="related-card" href={url(entryPath(item))}><span class="eyebrow">{item.collection}</span><h3>{item.data.title}</h3><p>{item.data.description}</p></a>)}</div></section>}
         <footer class="article-footer" data-pagefind-ignore><p>Created {dateLabel(data.date)} · Last updated {dateLabel(data.updated)}{data.authors.length > 0 && <> · {data.authors.join(', ')}</>}</p>{sourceURL && <div class="article-source"><a href={sourceURL}>View source ↗</a><a href={editURL}>Edit on GitHub ↗</a></div>}<nav class="reading-neighbors" aria-label="Previous and next entries">{previousURL ? <a href={url(previousURL)}><small>← Previous {documentPath?'chapter':'entry'}</small><strong>{previousTitle}</strong></a> : <span />}{nextURL && <a href={url(nextURL)}><small>Next {documentPath?'chapter':'entry'} →</small><strong>{nextTitle}</strong></a>}</nav></footer>

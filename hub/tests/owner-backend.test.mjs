@@ -4,6 +4,7 @@ import { OwnerService, configuration } from '../owner-backend/service.mjs';
 import { GitHub } from '../owner-backend/github.mjs';
 import { digest, toBase64, fromBase64, seal, unseal } from '../owner-backend/crypto.mjs';
 import { githubAppManifest } from '../owner-backend/app-manifest.mjs';
+import { validateChangeSet } from '../src/lib/owner/policy.mjs';
 
 const ownerId = 326471613;
 const firstHead = 'a'.repeat(40);
@@ -14,6 +15,8 @@ const profilePath = 'hub/src/data/profile.yaml';
 const oldPath = 'hub/src/content/research/old-study/index.md';
 const profile = `name: Z-hang\ndisplayName: Z-hang\nbio: Academic profile\nuniversity: Peking University\ndegree: Space Physics\nsecondDegree: Computer Science\nlastUpdated: 2026-10-03\n`;
 const document = title => `---\ntitle: ${title}\ndescription: Educational example\ndate: 2026-10-01\nupdated: 2026-10-03\nstatus: Planning\ntags: []\n---\n\n## Overview\n\nA safe Markdown study.\n`;
+const withMetadata = (source, fields) => source.replace('\n---\n', '\n'
+  + Object.entries(fields).map(([key, value]) => `${key}: ${JSON.stringify(value)}`).join('\n') + '\n---\n');
 
 class MemoryStorage {
   values = new Map();
@@ -51,6 +54,7 @@ async function fixture(options = {}) {
   };
   await add(profilePath, profile);
   await add(oldPath, document('Old study'));
+  for (const [path, content] of options.initialFiles || []) await add(path, content);
   trees.set(firstHead, [...files.values()]);
   const reply = data => Response.json(data);
   const fetcher = async (input, init = {}) => {
@@ -233,6 +237,73 @@ test('Code/workflow writes, invalid data, revision mismatch and stale HEAD are r
   f.moveHead('b'.repeat(40));
   assert.equal((await f.rpc(auth, 'publish', f.params('stale_head_123456'))).status, 409);
   assert.equal(f.mutations(), 0);
+});
+
+test('Remote Markdown publishing refuses hidden states without recording a pending publication', async () => {
+  const path = 'hub/src/content/research/synthetic-study/index.md';
+  const mdxPath = 'hub/src/content/research/synthetic-mdx/index.mdx';
+  const mdx = document('Synthetic MDX');
+  const f = await fixture({initialFiles: [[mdxPath, mdx]]});
+  const auth = await f.authenticate();
+  const publication = f.params('markdown_publication_guard_123');
+  const snapshot = await (await f.rpc(auth, 'snapshot')).json();
+  const localDraft = f.change(path, withMetadata(document('Synthetic study'), {draft: true}));
+  assert.doesNotThrow(() => validateChangeSet([localDraft], {snapshotFiles: snapshot.files}));
+
+  const cases = [
+    [path, {draft: true}, 'UNPUBLISHED_CONTENT'],
+    [path, {publicationStatus: 'draft'}, 'UNPUBLISHED_CONTENT'],
+    [path, {publicationStatus: 'archived'}, 'UNPUBLISHED_CONTENT'],
+    [path, {visibility: 'private'}, 'INVALID_CHANGE'],
+    [path, {visibility: null}, 'INVALID_CHANGE'],
+    [path, {draft: 'false'}, 'INVALID_CHANGE'],
+    [path, {publicationStatus: 'unknown'}, 'INVALID_CHANGE'],
+    [mdxPath, {draft: true}, 'UNPUBLISHED_CONTENT'],
+  ];
+  for (const [target, flags, code] of cases) {
+    publication.changes = [f.change(target, withMetadata(target === mdxPath ? mdx : document('Synthetic study'), flags))];
+    const response = await f.rpc(auth, 'publish', publication);
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error.code, code);
+    assert.equal([...f.storage.values.keys()].some(key => key.startsWith('publish:')), false);
+    assert.equal(f.mutations(), 0);
+  }
+  publication.changes = [f.change(path, withMetadata(document('Synthetic study'), {publicationStatus: 'published', visibility: 'unlisted'}))];
+  const accepted = await f.rpc(auth, 'publish', publication);
+  assert.equal(accepted.status, 200, await accepted.clone().text());
+  assert.equal(f.mutations(), 1);
+});
+
+test('Remote publishing checks descendant state against the final parent in the same batch', async () => {
+  const research = document('Old study');
+  const archivedPath = 'hub/src/content/research/synthetic-archive/index.md';
+  const f = await fixture({initialFiles: [[archivedPath, withMetadata(document('Synthetic archive'), {publicationStatus: 'archived'})]]});
+  const auth = await f.authenticate();
+  const publication = f.params('descendant_publication_guard_123');
+  const logPath = 'hub/src/content/logs/old-study/2026-10-03.md';
+  const log = withMetadata(document('Synthetic log'), {project: 'old-study'});
+  const chapterPath = 'hub/src/content/research/synthetic-archive/files/chapter.md';
+  publication.changes = [f.change(chapterPath, document('Synthetic chapter'))];
+  let response = await f.rpc(auth, 'publish', publication);
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).error.code, 'UNPUBLISHED_CONTENT');
+  publication.changes = [
+    f.change(oldPath, withMetadata(research, {draft: true})),
+    f.change(logPath, log),
+  ];
+  response = await f.rpc(auth, 'publish', publication);
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).error.code, 'UNPUBLISHED_CONTENT');
+  assert.equal(f.mutations(), 0);
+  assert.equal([...f.storage.values.keys()].some(key => key.startsWith('publish:')), false);
+
+  publication.changes = [
+    f.change(oldPath, withMetadata(research, {visibility: 'unlisted'})),
+    f.change(logPath, log),
+  ];
+  response = await f.rpc(auth, 'publish', publication);
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.equal(f.mutations(), 1);
 });
 
 test('Concurrent publications and an upstream CAS race preserve the winning commit', async () => {

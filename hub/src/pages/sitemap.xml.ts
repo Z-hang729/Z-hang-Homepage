@@ -1,9 +1,8 @@
 import type { APIRoute } from 'astro';
-import { allEntries, entryPath, escapeXML, getDocuments, tagSlug } from '../lib/content';
+import { allEntries, entryPath, escapeXML, getDocuments, getPublicLogs, tagSlug } from '../lib/content';
 import { url } from '../lib/site';
 import {getFiles} from '../lib/file-records';
 import {stableFilePath} from '../lib/files.mjs';
-import {getCollection} from 'astro:content';
 import {logPath} from '../lib/research.mjs';
 import {readAcademicRecords} from '../lib/academic-records.mjs';
 export const GET: APIRoute = async ({ site }) => {
@@ -13,7 +12,7 @@ export const GET: APIRoute = async ({ site }) => {
   const tags = [...new Set(entries.flatMap((entry) => entry.data.tags.map(tagSlug)))].map((tag) => `/tags/${tag}/`);
   const documents = (['research', 'notes', 'projects'] as const).flatMap((kind) => getDocuments(kind).map((document) => `/${kind}/${document.slug}/`));
   const files=getFiles();
-  const logs=await getCollection('logs');
+  const logs=await getPublicLogs();
   const workspacePaths=entries.filter(entry=>entry.collection==='research').map(entry=>`/research/${entry.id}/workspace/`);
   const planPaths=entries.filter(entry=>entry.collection==='research').map(entry=>`/research/${entry.id}/plan/`);
   const academicPaths=['figures','references','packages'].flatMap(kind=>readAcademicRecords(kind).map(record=>`/${kind}/${record.id.split(':')[1]}/`));

@@ -19,6 +19,22 @@ test('calendar projection is sorted and excludes demo records', () => {
   assert.equal(events.some(item => item.title === 'Solar study' && item.date === '2026-10-01'), true);
 });
 
+test('calendar and ICS omit unlisted logs and logs with hidden or missing parents', () => {
+  const logs = [
+    { id: 'solar-study/2026-10-02', data: { project: 'solar-study', title: 'Published log', date: '2026-10-02' } },
+    { id: 'solar-study/2026-10-03', data: { project: 'solar-study', title: 'Unlisted log', date: '2026-10-03', visibility: 'unlisted' } },
+    { id: 'unlisted-project/2026-10-02', data: { project: 'unlisted-project', title: 'Unlisted parent log', date: '2026-10-02' } },
+    { id: 'missing-project/2026-10-02', data: { project: 'missing-project', title: 'Missing parent log', date: '2026-10-02' } },
+    { id: 'different-project/2026-10-02', data: { project: 'solar-study', title: 'Mismatched parent log', date: '2026-10-02' } },
+  ];
+  const research = [entry(), { id: 'unlisted-project', data: { title: 'Unlisted project', date: '2026-10-01', visibility: 'unlisted' } }];
+  const events = researchCalendar({ research, logs });
+  assert.deepEqual(events.filter(event => event.kind === 'log').map(event => event.path), ['/research/solar-study/logs/2026-10-02/']);
+  const ics = calendarToICS(events);
+  assert.match(ics, /SUMMARY:Published log/);
+  assert.doesNotMatch(ics, /Unlisted|Missing parent|Mismatched parent/);
+});
+
 test('ICS output escapes fields and uses stable event identifiers', () => {
   const body = calendarToICS([{ id: 'research:solar-study', title: 'A, study', date: '2026-10-01', kind: 'research', path: '/research/solar-study/' }]);
   assert.match(body, /BEGIN:VCALENDAR/);
@@ -44,4 +60,22 @@ test('citation export is deterministic and contains only stable public metadata'
   assert.match(output.bibtex, /@misc\{solar-study_2026-10-01/);
   assert.match(output.citationCff, /cff-version: 1.2.0/);
   assert.equal(output.json.includes('private'), false);
+});
+
+test('research exports include only discoverable relation IDs and regular originals', () => {
+  const scope = new Set(['file:input', 'figure:plot']);
+  const record = entry({
+    relatedFiles: ['input', 'file:unlisted'],
+    relatedFigures: ['figure:plot#caption'],
+    relatedReferences: ['reference:draft'],
+  });
+  const { manifest } = exportResearchPackage(record, {
+    files: [
+      { id: 'input', originalName: 'public-input.fits', visibility: 'public' },
+      { id: 'unlisted', originalName: 'unlisted-input.fits', visibility: 'unlisted' },
+    ],
+    isDiscoverable: id => scope.has(id),
+  });
+  assert.deepEqual(manifest.relations, {files:['file:input'], figures:['figure:plot#caption'], references:[], packages:[]});
+  assert.deepEqual(manifest.files.map(file => file.name), ['public-input.fits']);
 });

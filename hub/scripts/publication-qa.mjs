@@ -1,0 +1,132 @@
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, unlink, writeFile} from 'node:fs/promises';
+import path from 'node:path';
+import {gunzipSync} from 'node:zlib';
+import {stringify} from 'yaml';
+
+const root = path.resolve(import.meta.dirname, '..');
+const artifacts = path.join(root, '.local');
+await mkdir(artifacts, {recursive: true});
+const fixture = await mkdtemp(path.join(artifacts, 'publication-qa-'));
+const modules = path.join(fixture, 'node_modules');
+const base = '/publication-qa';
+const visible = 'visibilityqa-public';
+const unlisted = 'visibilityqa-unlisted';
+const draft = 'visibilityqa-draft';
+const privateSlug = 'visibilityqa-private';
+const archived = 'visibilityqa-archived';
+const hiddenChapter = 'visibilityqa-chapter-draft';
+const hiddenLog = 'visibilityqa-log-draft';
+const unlistedChapter = 'visibilityqa-chapter-unlisted';
+const unlistedLog = 'visibilityqa-log-unlisted';
+const day = '2026-10-03';
+
+async function put(name, data) {
+  const file = path.join(fixture, 'src/content', name);
+  await mkdir(path.dirname(file), {recursive: true});
+  await writeFile(file, `---\n${stringify(data.metadata)}---\n\n${data.body}\n`, 'utf8');
+}
+
+const record = (slug, fields = {}, body = 'Synthetic publication fixture.') => ({
+  metadata: {title: slug, description: slug + ' summary', date: day, updated: day, tags: [slug], ...fields},
+  body,
+});
+const note = {course: 'Synthetic course', semester: '2026 Fall', category: 'Physics'};
+const research = {status: 'Planning'};
+const hidden = {publicationStatus: 'draft'};
+const direct = {publicationStatus: 'published', visibility: 'unlisted'};
+const publicNote = (slug) => `/notes/${slug}/`;
+const publicResearch = (slug) => `/research/${slug}/`;
+const chapterURL = slug => publicNote(visible) + `files/${slug}/`;
+const logURL = slug => publicResearch(visible) + `logs/${slug}/`;
+
+const forbidden = [draft, privateSlug, archived, hiddenChapter, hiddenLog];
+const unlistedOnly = [unlisted, unlistedChapter, unlistedLog];
+const routeIndex = route => path.join(fixture, 'dist', route.slice(1), 'index.html');
+
+try {
+  for (const name of ['astro.config.mjs', 'package.json', 'tsconfig.json', 'scripts', 'src', 'public']) {
+    await cp(path.join(root, name), path.join(fixture, name), {recursive: true});
+  }
+  await symlink(path.join(root, 'node_modules'), modules, process.platform === 'win32' ? 'junction' : 'dir');
+
+  await put(`notes/${visible}/index.md`, record(visible, {...note, searchAliases: ['visibilityqapublicsearch'],
+    documents: [{title: 'Hidden chapter marker', path: hiddenChapter + '.md', url: chapterURL(hiddenChapter)}]},
+  `[[note:${unlisted}]]\n\n[Draft chapter](${chapterURL(hiddenChapter)})\n\n[Ordinary related note](${publicNote(unlisted)})`));
+  await put(`notes/${draft}/index.md`, record(draft, {...note, ...hidden, searchAliases: ['visibilityqadraftsearch']}));
+  await put(`notes/${unlisted}/index.md`, record(unlisted, {...note, ...direct, searchAliases: ['visibilityqaunlistedsearch']}));
+  await put(`notes/${unlisted}/files/child.md`, record('Unlisted inherited chapter'));
+  await put(`notes/${draft}/files/child.md`, record('Unpublished inherited chapter'));
+  await put(`notes/${visible}/files/${hiddenChapter}.md`, record(hiddenChapter, hidden));
+  await put(`notes/${visible}/files/${unlistedChapter}.md`, record(unlistedChapter, direct));
+  await put(`projects/${privateSlug}/index.mdx`, record(privateSlug, {status: 'Planning', visibility: 'private'}));
+  await put(`research/${visible}/index.md`, record(visible, {...research, relatedNotes: [`note:${unlisted}`, `note:${draft}`]}));
+  await put(`research/${unlisted}/index.md`, record(unlisted, {...research, ...direct}));
+  await put(`research/${draft}/index.md`, record(draft, {...research, ...hidden}));
+  await put(`research/${archived}/index.md`, record(archived, {...research, publicationStatus: 'archived'}));
+  await put(`logs/${visible}/observation.md`, record('visibilityqa-public-observation', {project: visible}));
+  await put(`logs/${visible}/${hiddenLog}.md`, record(hiddenLog, {...hidden, project: visible}));
+  await put(`logs/${visible}/${unlistedLog}.md`, record(unlistedLog, {...direct, project: visible}));
+  await put(`logs/${unlisted}/child.md`, record('Unlisted inherited log', {project: unlisted}));
+  await put(`logs/${draft}/child.md`, record('Unpublished inherited log', {project: draft}));
+  await put('publications/visible.md', record('visibilityqa-scholarly-public', {type: 'Paper', authors: ['Synthetic author']}));
+  await put('publications/hidden.md', record('visibilityqa-scholarly-hidden', {type: 'Paper', authors: ['Synthetic author'], ...hidden}));
+
+  const npm = process.env.npm_execpath;
+  assert.ok(npm, 'Run via npm run test:publication');
+  const run = spawnSync(process.execPath, [npm, 'run', 'build'], {
+    cwd: fixture, encoding: 'utf8', timeout: 300000, maxBuffer: 8 * 1024 * 1024,
+    env: {...process.env, SITE_URL: 'https://publication-qa.example', SITE_BASE_PATH: base,
+      REPO_URL: '', PUBLIC_OWNER_BACKEND_URL: '', ASTRO_TELEMETRY_DISABLED: '1'},
+  });
+  assert.equal(run.status, 0, [run.error?.message, run.stdout, run.stderr].filter(Boolean).join('\n'));
+  const toRead = async name => readFile(path.join(fixture, 'dist', name), 'utf8');
+
+  for (const route of [publicNote(draft), publicNote(draft) + 'files/child/', publicResearch(draft),
+    publicResearch(draft) + 'logs/child/', publicResearch(draft) + 'workspace/', publicResearch(draft) + 'plan/',
+    `/projects/${privateSlug}/`, publicResearch(archived), chapterURL(hiddenChapter), logURL(hiddenLog)]) {
+    await assert.rejects(readFile(routeIndex(route)), {code: 'ENOENT'}, route);
+  }
+  for (const route of [publicNote(unlisted), publicResearch(unlisted), publicNote(unlisted) + 'files/child/',
+    publicResearch(unlisted) + 'logs/child/', chapterURL(unlistedChapter), logURL(unlistedLog)]) {
+    const page = await readFile(routeIndex(route), 'utf8');
+    assert.match(page, /<meta name="robots" content="noindex, nofollow"/, route);
+    assert.match(page, /data-pagefind-ignore="all"/, route);
+    assert.doesNotMatch(page, /data-pagefind-body/, route);
+  }
+
+  const allHTML = await readdir(path.join(fixture, 'dist'), {recursive: true});
+  const discoveryOutputs = [
+    ...allHTML.filter(name => name.endsWith('.html') && !unlistedOnly.some(marker => name.includes(marker))),
+    'sitemap.xml', 'rss.xml', 'calendar.ics', 'knowledge.json', `research/${visible}/export.json`,
+  ];
+  for (const name of discoveryOutputs) {
+    const value = await toRead(name);
+    for (const marker of [...forbidden, ...unlistedOnly, 'visibilityqa-scholarly-hidden']) {
+      assert.ok(!value.includes(marker), `${marker} unexpectedly present in ${name}`);
+    }
+  }
+  assert.match(await toRead('publications/index.html'), /visibilityqa-scholarly-public/);
+  for (const route of [publicNote(visible), publicResearch(visible), logURL('observation')]) {
+    assert.match(await readFile(routeIndex(route), 'utf8'), /data-pagefind-body/);
+  }
+  assert.match(await toRead('calendar.ics'), /visibilityqa-public-observation/);
+  assert.match(await toRead('rss.xml'), /visibilityqa-public-observation/);
+  const fragments = path.join(fixture, 'dist/pagefind/fragment');
+  let publicAliasFound = false;
+  for (const file of await readdir(fragments)) {
+    const fragment = gunzipSync(await readFile(path.join(fragments, file))).toString('utf8');
+    publicAliasFound ||= fragment.includes('visibilityqapublicsearch');
+    for (const marker of [...unlistedOnly, ...forbidden, 'visibilityqaunlistedsearch', 'visibilityqadraftsearch']) {
+      assert.ok(!fragment.includes(marker), `${marker} unexpectedly present in Pagefind`);
+    }
+  }
+  assert.ok(publicAliasFound, 'Pagefind still indexes the public search alias');
+  console.log(`Publication fixture passed: ${discoveryOutputs.length} discovery outputs plus Pagefind. Direct routes, noindex and inherited restrictions checked.`);
+} finally {
+  await unlink(modules).catch(error => { if (error.code !== 'ENOENT') throw error; });
+  if (path.dirname(fixture) === artifacts && path.basename(fixture).startsWith('publication-qa-')) {
+    await rm(fixture, {recursive: true, force: true});
+  }
+}

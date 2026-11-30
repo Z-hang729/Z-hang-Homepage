@@ -53,11 +53,17 @@ export function packageFromResearchLog(log){
 }
 export function packageFileSnapshot(file){return {fileId:file.id,...Object.fromEntries(['sha256','size','originalName','storageProvider','uploadedAt'].filter(key=>file[key]!=null).map(key=>[key,file[key]]))};}
 export function packageIntegrity(file,current){if(!file.sha256)return 'Not verified — no recorded checksum';if(!current?.sha256)return 'Checksum recorded — current integrity not verified';if(file.sha256.toLowerCase()!==current.sha256.toLowerCase())return 'Changed — checksum does not match';if(file.size!=null&&current.size!==file.size)return 'Changed — file size does not match';return 'Checksum matches recorded metadata — bytes not rechecked';}
-/** @param {any} record @param {{files?:any[],base?:string,origin?:string}} [options] */
-export function packageManifest(record,{files=[],base='/',origin=''}={}){
+/** @param {any} record @param {{files?:any[],base?:string,origin?:string,isDiscoverable?:(id:string)=>boolean}} [options] */
+export function packageManifest(record,{files=[],base='/',origin='',isDiscoverable}={}){
  const value=normalizePackage(record),index=new Map(files.map(file=>[file.id,file])),link=path=>origin?new URL(base.replace(/\/$/,'')+path,origin).href:base.replace(/\/$/,'')+path;
- const manifest={schemaVersion:1,id:value.id,title:value.title,description:value.description,version:value.version,date:value.date,updated:value.updated,status:value.status,authors:value.authors,source:value.source,license:value.license,visibility:value.visibility,publicationStatus:value.publicationStatus,environment:copy(value.environment),parameters:copy(value.parameters),steps:copy(value.steps),notes:copy(value.notes),figures:[...value.figures],references:[...value.references],relations:copy(value.relations),url:link(packageVersionPath(value)),integrityPolicy:'Checksums are recorded metadata; file bytes are not automatically downloaded or verified.',executionPolicy:'Documentation only. No code is executed.'};
- for(const key of ['relatedResearch','relatedNotes','relatedProjects','relatedLogs','relatedFiles','relatedFigures','relatedReferences','codeVersion','verification','citation'])if(value[key]!==undefined)manifest[key]=copy(value[key]);
+ const visible = (id) => !isDiscoverable || isDiscoverable(id.split('#')[0]);
+ const manifest={schemaVersion:1,id:value.id,title:value.title,description:value.description,version:value.version,date:value.date,updated:value.updated,status:value.status,authors:value.authors,source:value.source,license:value.license,visibility:value.visibility,publicationStatus:value.publicationStatus,environment:copy(value.environment),parameters:copy(value.parameters),steps:copy(value.steps),notes:copy(value.notes),figures:value.figures.filter(visible),references:value.references.filter(visible),relations:copy(value.relations.filter(relation=>visible(relation.target))),url:link(packageVersionPath(value)),integrityPolicy:'Checksums are recorded metadata; file bytes are not automatically downloaded or verified.',executionPolicy:'Documentation only. No code is executed.'};
+ for (const key of ['relatedResearch','relatedNotes','relatedProjects','relatedLogs','relatedFiles','relatedFigures','relatedReferences']) {
+   if (value[key] !== undefined) manifest[key] = value[key].filter(visible);
+ }
+ for (const key of ['codeVersion','verification','citation']) {
+   if (value[key] !== undefined) manifest[key] = copy(value[key]);
+ }
  for(const role of PACKAGE_FILE_ROLES)manifest[role]=value[role].map(file=>({...copy(file),filePage:link(`/files/${file.fileId}/`),integrity:packageIntegrity(file,index.get(file.fileId))}));
  return manifest;
 }
@@ -68,7 +74,7 @@ export function packageReadme(record,options={}){
  let readme=`# ${value.title}\n\n${value.description}\n\nVersion: ${value.version}\nDate: ${value.date}\nReproducibility: ${value.status}\nLicense: ${value.license}\n\n${manifest.executionPolicy}\n${manifest.integrityPolicy}\n`;
  for(const role of PACKAGE_FILE_ROLES)readme+=section(role[0].toUpperCase()+role.slice(1),manifest[role].length?manifest[role].map(file=>`- ${file.originalName||file.fileId} (${file.fileId})\n  ${file.filePage}\n  SHA-256: ${file.sha256||'Not verified'}\n  Integrity: ${file.integrity}`).join('\n'):'No files recorded.');
  for(const key of ['environment','parameters','steps','notes'])readme+=section(key[0].toUpperCase()+key.slice(1),value[key]||'Not recorded.');
- for(const key of ['figures','references','relatedResearch','relatedLogs'])readme+=section(key,(value[key]||[]).join('\n')||'None recorded.');
+ for(const key of ['figures','references','relatedResearch','relatedLogs'])readme+=section(key,(manifest[key]||[]).join('\n')||'None recorded.');
  if(value.verification)readme+=section('Verification evidence',value.verification);
  readme+=section('Citation',packageCitation(value,manifest.url));return readme;
 }

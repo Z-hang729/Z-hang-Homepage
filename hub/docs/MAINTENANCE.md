@@ -2,6 +2,16 @@
 
 按照 [持续维护清单](MAINTENANCE-MILESTONES.md) 核对长期需求、当前改动和下一批次。每次发布的实际结果追加到 [验证记录](VERIFICATION.md)。
 
+## 内容的发布状态
+
+旧条目未填状态时沿用正文的公开发布规则。新条目可在 YAML frontmatter 设置 `visibility: public` 或 `visibility: unlisted`。公开条目进入归档与搜索，未列出条目可以直接访问，并从公开目录、站点地图、RSS、搜索和公开知识图谱中排除。对于未列出条目，请直接分享其阅读网址。
+
+设置 `publicationStatus: draft` 或 `draft: true` 的条目仅留在本地。归档、私密和草稿条目不生成详情页。课程章节和科研日志遵循自身及父条目中更严格的状态。工作台、研究计划及导出页面使用可公开的科研记录。
+
+公开 Git 仓库及已上传的附件可能保留原文与历史。私密内容和原件应留在本地或需要登录的独立存储中。从站点取消发布不会移除 Git 历史或收回已分享的附件。
+
+在 `hub/` 运行 `npm run test:publication` 可在独立副本中构建合成的公开、未列出和草稿记录。检查会覆盖直接路径、子条目、站点地图、知识图谱及实际生成的 Pagefind 索引。
+
 ## 半年以后从哪里开始
 
 进入 `academic-site/hub/`，读取 README 与 `package.json`，确认使用 Node.js 24。运行 `npm ci`、`npm run dev`，先查看网站和已有内容，再修改。源码在 `src/`，公开附件在 `public/`；`dist/` 为自动生成文件，修改它不会持续保留。

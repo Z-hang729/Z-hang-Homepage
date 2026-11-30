@@ -1,11 +1,11 @@
 ---
-import { getCollection } from 'astro:content';
+import { getPublicEntries } from '../../lib/content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { publicEntry, researchHealth, weeklyReview } from '../../lib/research-platform.mjs';
 import { formatDate, url } from '../../lib/site';
 import '../../styles/research-workspace.css';
 
-const entries = (await getCollection('research')).filter(publicEntry);
+const entries = (await getPublicEntries('research')).filter(publicEntry);
 const today = new Date().toISOString().slice(0, 10);
 const reports = entries.map(entry => researchHealth(entry, { today }));
 const review = weeklyReview(entries, { today });

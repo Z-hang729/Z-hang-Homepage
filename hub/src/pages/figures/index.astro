@@ -3,14 +3,19 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import {readAcademicRecords} from '../../lib/academic-records.mjs';
 import {normalizeFigure,figurePath} from '../../lib/figures.mjs';
 import {getFiles} from '../../lib/file-records';
+import {contentRouteState} from '../../lib/content';
 import {url,formatDate} from '../../lib/site';
 import '../../styles/academic-publishing.css';
 const files=getFiles(),index=new Map(files.map(file=>[file.id,file]));
 const figures=readAcademicRecords('figures',{publicOnly:true}).map(record=>normalizeFigure(record,{files})).sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id));
-const categories=[...new Set(figures.map(figure=>figure.category))].sort(),tags=[...new Set(figures.flatMap(figure=>figure.tags))].sort(),research=[...new Set(figures.flatMap(figure=>figure.relatedResearch||[]))].sort();
+const figureFilters = figures.map(({id, title, caption, description, category, tags, authors, date, relatedResearch}) => ({
+  id, title, caption, description, category, tags, authors, date,
+  relatedResearch: relatedResearch?.filter((target: string) => contentRouteState(target) === 'public'),
+}));
+const categories=[...new Set(figures.map(figure=>figure.category))].sort(),tags=[...new Set(figures.flatMap(figure=>figure.tags))].sort(),research=[...new Set(figureFilters.flatMap(figure=>figure.relatedResearch||[]))].sort();
 ---
 <BaseLayout title="Scientific Figures Gallery" description="Scientific images, visualizations and research results with provenance and links to original files.">
- <div class="pub-shell" data-owner-figures data-figures-gallery data-figures={JSON.stringify(figures)}>
+ <div class="pub-shell" data-owner-figures data-figures-gallery data-figures={JSON.stringify(figureFilters)}>
   <header class="pub-header"><p class="eyebrow">RESEARCH ASSETS</p><h1>Scientific Figures Gallery</h1><p>Scientific images, visualizations and results, with captions, provenance and links to original files.</p><nav class="pub-nav" aria-label="Academic publishing"><a href={url('/files/')}>File Library</a><a href={url('/packages/')}>Research packages</a><a href={url('/references/')}>Bibliography</a><a href={url('/activity/')}>Activity</a></nav></header>
   {figures.length===0?<section class="pub-empty"><h2>Figures as research progresses</h2><p>Scientific figures will appear here as research progresses.</p><p>Each figure will reference its original Library file and include a scientific caption and provenance.</p></section>:<>
    <form class="pub-filters" role="search" onsubmit="return false"><label>Search <input type="search" name="query" placeholder="Title, caption or author"/></label><label>Category <select name="category"><option value="">All categories</option>{categories.map(value=><option value={value}>{value}</option>)}</select></label><label>Tag <select name="tag"><option value="">All tags</option>{tags.map(value=><option value={value}>{value}</option>)}</select></label><label>Research <select name="research"><option value="">All research</option>{research.map(value=><option value={value}>{value.replace(/^research:/,'')}</option>)}</select></label><label>From <input type="date" name="from"/></label><label>To <input type="date" name="to"/></label><label>Sort <select name="sort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="title">Title</option></select></label><label>View <select name="view"><option value="grid">Grid</option><option value="list">List</option></select></label></form>

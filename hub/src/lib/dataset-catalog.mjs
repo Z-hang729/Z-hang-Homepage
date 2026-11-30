@@ -61,8 +61,12 @@ export function normalizeDataset(raw = {}, index = 0, { researchId = '' } = {}) 
   };
 }
 
-/** Build a catalog from Research entries, retaining explicit empty states. */
-export function buildDatasetCatalog(researchEntries = [], { files = [] } = {}) {
+/**
+ * Build a catalog from Research entries, retaining explicit empty states.
+ * @param {any[]} researchEntries
+ * @param {{files?: any[], isDiscoverable?: (id: string) => boolean}} [options]
+ */
+export function buildDatasetCatalog(researchEntries = [], { files = [], isDiscoverable } = {}) {
   const records = new Map();
   for (const entry of list(researchEntries)) {
     const data = entry?.data || entry || {};
@@ -81,7 +85,16 @@ export function buildDatasetCatalog(researchEntries = [], { files = [] } = {}) {
       });
     }
   }
-  return [...records.values()].map(dataset => withFileState(dataset, files));
+  return [...records.values()].map(dataset => {
+    if (!isDiscoverable) return withFileState(dataset, files);
+    return withFileState({
+      ...dataset,
+      relatedResearch: dataset.relatedResearch.filter(isDiscoverable),
+      relatedFigures: dataset.relatedFigures.filter(isDiscoverable),
+      files: dataset.files.filter(isDiscoverable),
+      fileSnapshots: dataset.fileSnapshots.filter(snapshot => isDiscoverable(snapshot.fileId)),
+    }, files);
+  });
 }
 
 function fileIndex(files = []) {

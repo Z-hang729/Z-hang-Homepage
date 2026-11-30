@@ -3,6 +3,7 @@ import {markdownEditor,renderPreview} from './markdown.js';
 import {createDocumentChanges,updateDocumentChanges,deleteDocumentChanges,reorderDocumentChanges,importCourseDocumentChanges,normalizeTags,applyDraftToSnapshot,mergeDraftChanges} from '../lib/owner/model.mjs';
 import {readFileRecords,withFileRelations,fileRelations,FILE_METADATA_DIRECTORY} from '../lib/files.mjs';
 import {getCourseChapters,chapterIdentity} from '../lib/notes.mjs';
+import {visibilityField} from './visibility.js';
 
 const today=()=>new Date().toISOString().slice(0,10);
 function errorNotice(ctx,task){return ()=>Promise.resolve().then(task).catch(error=>ctx.notice(error.message));}
@@ -20,9 +21,19 @@ export function openDocument(ctx,{kind,slug,path=null}) {
   let filename;
   if(!existing){filename=inputField('Internal reading filename (for example Lectures/01.md)','',{attrs:{placeholder:'Lectures/01.md'}});grid.append(filename.node);}
   else grid.append(el('p',{class:'owner-muted'},'Reading path: '+existing.path.replace(/^hub\/src\/content\//,'')));
-  surface.body.append(grid);const metadataOnly=Boolean(existing?.conversionError),editor=metadataOnly?null:markdownEditor(existing?.editBody||'',ctx.base);
+  const visibility = visibilityField(original, { child: true });
+  surface.body.append(grid, visibility.node);const metadataOnly=Boolean(existing?.conversionError),editor=metadataOnly?null:markdownEditor(existing?.editBody||'',ctx.base);
   if(editor)surface.body.append(editor.node);else surface.body.append(el('p',{class:'owner-warning'},existing.conversionError+' Metadata can still be edited safely.'));
-  formAction(surface,'Save reading note to draft',async()=>{const metadata={...original,...Object.fromEntries(Object.entries(fields).map(([key,input])=>[key,input.value.trim()]))};metadata.tags=normalizeTags(metadata.tags);if(metadata.order==='')delete metadata.order;else metadata.order=Number(metadata.order);const changes=existing?updateDocumentChanges(ctx.snapshot(),{path:existing.path,metadata,...(editor&&editor.value()!==existing.editBody?{body:editor.value()}:{})}):createDocumentChanges(ctx.snapshot(),{kind,slug,path:filename.input.value.trim(),metadata,body:editor.value()});await ctx.stage(changes);surface.close();});
+  formAction(surface,'Save reading note to draft',async()=>{
+    const metadata={...original,...visibility.patch(),...Object.fromEntries(Object.entries(fields).map(([key,input])=>[key,input.value.trim()]))};
+    metadata.tags=normalizeTags(metadata.tags);
+    if(metadata.order==='')delete metadata.order;else metadata.order=Number(metadata.order);
+    const changes=existing
+      ? updateDocumentChanges(ctx.snapshot(),{path:existing.path,metadata,...(editor&&editor.value()!==existing.editBody?{body:editor.value()}:{})})
+      // A draft chapter has no upload version to send with a later published edit.
+      : createDocumentChanges(ctx.snapshot(),{kind,slug,path:filename.input.value.trim(),metadata,body:editor.value(),archiveOriginal:visibility.value()!=='draft'});
+    await ctx.stage(changes);surface.close();
+  });
   if(editor)surface.actions.prepend(button('Preview note',errorNotice(ctx,()=>documentPreview(ctx,fields.title.value||'Reading note',editor.value()))));
   if(existing){surface.actions.prepend(button('Delete reading note',()=>deleteDocument(ctx,existing,()=>surface.close())));if(kind==='notes')surface.actions.prepend(button('Knowledge connections',errorNotice(ctx,async()=>{const {openRelations}=await import('./relations.js');openRelations(ctx,chapterIdentity(slug,existing.path));})));}
   return surface;

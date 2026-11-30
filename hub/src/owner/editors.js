@@ -3,6 +3,7 @@ import {markdownEditor,renderPreview} from './markdown.js';
 import {imageField} from './images.js';
 import {createEntryChanges,updateEntryChanges,deleteEntryChanges,updateDataChanges,normalizeTags,generateSlug,joinSections} from '../lib/owner/model.mjs';
 import {openResearchLog} from './research-log-editor.js';
+import {visibilityField} from './visibility.js';
 
 const categories=['Space Physics','Physics','Mathematics','Computer Science','General Education','Others'];
 const statuses=['Planning','In Progress','Completed','Paused'];
@@ -17,6 +18,8 @@ export function openEntry(ctx,kind,slug=null,{section=null,seed={}}={}) {
   const original=entryMetadata(kind,entry?.metadata||seed);
   const surface=modal(slug?'Edit '+original.title:'New '+({research:'research project',notes:'course note',projects:'project'}[kind]),'Changes are kept in your draft until you review and publish.');
   const basic=fields(surface,[['title','Title'],['description','Short description',{multiline:true,rows:3}],...(!slug?[['slug','URL slug (leave blank to generate)']]:[]),['date','Created',{type:'date'}],['updated','Updated',{type:'date'}],['tags','Tags, separated by commas'],['order','Display order',{type:'number'}]],{...original,tags:original.tags.join(', ')});
+  const visibility = visibilityField(original);
+  surface.body.append(visibility.node);
   const options=el('div',{class:'owner-checkbox-row'});const featured=check('Featured',original.featured),demo=check('Example / demo content',original.demo);options.append(featured.node,demo.node);surface.body.append(options);
   let extra={},status,category;
   if(kind==='research'||kind==='projects'){status=selectField('Status',original.status||'Planning',statuses);surface.body.append(status.node);}
@@ -35,7 +38,7 @@ export function openEntry(ctx,kind,slug=null,{section=null,seed={}}={}) {
   if(section)bodyPanel.scrollIntoView({block:'start'});
   formAction(surface,'Save to draft',async()=>{
     const imageChanges=await cover.changes(ctx.snapshot());
-    const metadata={...original};for(const [key,input] of Object.entries({...basic,...extra})){if(key==='slug')continue;let value=input.value.trim();if(['tags','authors','collaborators','techStack'].includes(key))value=normalizeTags(value);else if(['progress','order'].includes(key))value=Number(value);metadata[key]=value;}
+    const metadata={...original,...visibility.patch()};for(const [key,input] of Object.entries({...basic,...extra})){if(key==='slug')continue;let value=input.value.trim();if(['tags','authors','collaborators','techStack'].includes(key))value=normalizeTags(value);else if(['progress','order'].includes(key))value=Number(value);metadata[key]=value;}
     metadata.cover=cover.input.value.trim();
     metadata.featured=featured.input.checked;metadata.demo=demo.input.checked;if(status)metadata.status=status.input.value;if(category)metadata.category=category.input.value;
     metadata.attachments=attachments.value().filter(item=>item.title||item.url).map(item=>Object.fromEntries(Object.entries(item).filter(([,value])=>value!=='')));

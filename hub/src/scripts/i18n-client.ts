@@ -13,6 +13,7 @@ const DICTIONARY: Record<string, string> = {
   Copy: '复制', 'Copy code': '复制代码', 'Enlarge ↗': '放大 ↗', 'Close ×': '关闭 ×', 'Close enlarged figure': '关闭放大图表', 'Download Original ↓': '下载原始文件 ↓',
   Open: '打开', 'Open PDF': '打开 PDF', 'PDF DOCUMENT': 'PDF 文档', 'Preview document': '预览文档', Use: '使用', 'if your browser does not show the preview.': '如果浏览器未显示预览。',
   'Course progress': '课程进度', 'Available here': '本站已收录', Instructor: '授课教师',
+  'Reference unavailable': '引用暂不可访问',
   'Easier to browse, search, and import': '改进浏览、搜索和导入',
   'Mobile navigation fits narrow screens, course notes can be found by Chinese titles, research updates link to their own log, and folder imports can be previewed before writing files.': '改善窄屏导航，课程笔记支持按中文名称搜索，科研动态直达各自的日志，导入文件夹前可以先预览。',
   'Skip to content': '跳转到正文', 'Back to top ↑': '返回顶部 ↑', 'Source on GitHub ↗': '在 GitHub 查看源代码 ↗', 'Owner sign in': '所有者登录',

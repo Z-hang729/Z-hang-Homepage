@@ -5,6 +5,7 @@ import {normalizePackage,PACKAGE_FILE_ROLES,packagePath,packageVersionPath,packa
 import {isPublishedAcademic} from '../lib/figures.mjs';
 import {getFiles} from '../lib/file-records';
 import {readAcademicRecords} from '../lib/academic-records.mjs';
+import {contentRouteState} from '../lib/content';
 import {originalDownloadURL,formatFileSize} from '../lib/files.mjs';
 import {renderFileDescription} from '../file-preview/description.mjs';
 import {url,formatDate} from '../lib/site';
@@ -19,7 +20,8 @@ const packageSchema={
   version:entry.version, dateCreated:entry.date, dateModified:entry.updated,
   url:publicURL, license:entry.license&&entry.license!=='Unknown'?entry.license:undefined,
   creator:entry.authors?.length?entry.authors.map((name:string)=>({'@type':'Person',name})):undefined,
-  isBasedOn:entry.relatedResearch?.map((id:string)=>new URL(url(`/research/${id.replace(/^research:/,'')}/`),Astro.site).href),
+  isBasedOn:entry.relatedResearch?.filter((id:string)=>contentRouteState(id)==='public')
+    .map((id:string)=>new URL(url(`/research/${id.replace(/^research:/,'')}/`),Astro.site).href),
 };
 ---
 <BaseLayout title={`${entry.title} — v${entry.version}`} description={entry.description} structuredData={packageSchema}>
