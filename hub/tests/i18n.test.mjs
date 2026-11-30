@@ -10,7 +10,9 @@ const client = fs.readFileSync(path.join(root, 'src/scripts/i18n-client.ts'), 'u
 const runtime = fs.readFileSync(path.join(root, 'src/scripts/i18n-runtime.ts'), 'utf8');
 const reading = fs.readFileSync(path.join(root, 'src/lib/i18n-reading.ts'), 'utf8').replace('export const', 'const');
 const extra = fs.readFileSync(path.join(root, 'src/lib/i18n-extra.ts'), 'utf8').replace('export const', 'const');
-const source = reading + '\n' + extra + '\n' + runtime.replace(/^import .*i18n-(reading|extra).*;\s*$/gm, '').replace('export function applyLanguage', 'function applyLanguage');
+const adminFolder = fs.readFileSync(path.join(root, 'src/lib/i18n-admin-folder.ts'), 'utf8').replace('export const', 'const');
+const admin = fs.readFileSync(path.join(root, 'src/lib/i18n-admin.ts'), 'utf8').replace(/^import .*i18n-admin-folder.*;\s*$/m, '').replace('export const', 'const');
+const source = [reading, extra, adminFolder, admin, runtime.replace(/^import .*i18n-(reading|extra|admin).*;\s*$/gm, '').replace('export function applyLanguage', 'function applyLanguage')].join('\n');
 const compile = input => ts.transpileModule(input, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 },
 }).outputText;

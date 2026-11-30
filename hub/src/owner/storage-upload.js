@@ -250,28 +250,4 @@ export class StorageUploadQueue {
   dispose() { this.pause(); this.disposed = true; }
 }
 
-export async function selectionsFromDrop(items, fallbackFiles = []) {
-  const selected = [], pending = [];
-  for (const item of items) {
-    if (item.entry) pending.push({ entry: item.entry, prefix: '' });
-    else if (item.handle) pending.push({ handle: await item.handle, prefix: '' });
-    else if (item.file) selected.push({ file: item.file, path: item.file.name });
-  }
-  // Iterative traversal avoids recursion limits and does not impose an
-  // artificial file count limit. Directory readers return repeated batches.
-  while (pending.length) {
-    const current = pending.pop(), source = current.entry || current.handle;
-    if (!source) continue;
-    const path = current.prefix ? `${current.prefix}/${source.name}` : source.name;
-    if (source.isFile) selected.push({ file: await new Promise((resolve, reject) => source.file(resolve, reject)), path });
-    else if (source.kind === 'file') selected.push({ file: await source.getFile(), path });
-    else if (source.isDirectory) {
-      const reader = source.createReader();
-      while (true) {
-        const children = await new Promise((resolve, reject) => reader.readEntries(resolve, reject)); if (!children.length) break;
-        for (const entry of children) pending.push({ entry, prefix: path });
-      }
-    } else if (source.kind === 'directory') for await (const handle of source.values()) pending.push({ handle, prefix: path });
-  }
-  return selected.length ? selected : Array.from(fallbackFiles, file => ({ file, path: file.webkitRelativePath || file.name }));
-}
+export { selectionsFromDrop } from '../lib/folder-selection.mjs';

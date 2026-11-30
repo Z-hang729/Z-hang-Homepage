@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { listDocuments, readDocument, saveDocument } from './lib/admin-store.mjs';
-import { importUploadedFiles } from './lib/importer.mjs';
+import { IMPORT_SCRATCH_PATH, importUploadedFiles, previewUploadedFiles } from './lib/importer.mjs';
 
 const MAX_BODY_BYTES = 140 * 1024 * 1024;
 const LOOPBACK_IPS = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
@@ -49,7 +49,7 @@ export function createAdminMiddleware({ root, base = '/', token = crypto.randomB
     if (!isLocalRequest(request) || !validRequestOrigin(request, request.method === 'POST')) return respond(response, 403, { error: 'The editor accepts same-origin requests from this computer only.' });
     try {
       const route = url.pathname.slice(prefix.length).replace(/\/$/, '');
-      if (request.method === 'GET' && route === '/session') return respond(response, 200, { csrfToken: token });
+      if (request.method === 'GET' && route === '/session') return respond(response, 200, { csrfToken: token, importRequestBytes: MAX_BODY_BYTES });
       if (request.method === 'GET' && route === '/files') return respond(response, 200, { files: await listDocuments(root) });
       if (request.method === 'GET' && route === '/file') return respond(response, 200, await readDocument(root, url.searchParams.get('path')));
       if (request.method === 'POST') {
@@ -57,7 +57,12 @@ export function createAdminMiddleware({ root, base = '/', token = crypto.randomB
         const body = await readJson(request, route === '/save' ? 2 * 1024 * 1024 : MAX_BODY_BYTES);
         if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('Request must be a JSON object.');
         if (route === '/save') return respond(response, 200, await saveDocument(root, body));
-        if (route === '/import') return respond(response, 201, await importUploadedFiles({ root, base: '/', kind: body.kind, metadata: body.metadata || {}, files: body.files }));
+        if (route === '/import' || route === '/import/preview') {
+          const options = { root, kind: body.kind, metadata: body.metadata || {}, files: body.files, sourceLabel: body.sourceLabel };
+          return route === '/import/preview'
+            ? respond(response, 200, await previewUploadedFiles(options))
+            : respond(response, 201, await importUploadedFiles(options));
+        }
       }
       return respond(response, 404, { error: 'Unknown local editor endpoint.' });
     } catch (error) {
@@ -69,6 +74,10 @@ export function createAdminMiddleware({ root, base = '/', token = crypto.randomB
 export function localAdminPlugin() {
   return {
     name: 'academic-local-admin', apply: 'serve', enforce: 'pre',
+    config() {
+      // Keep Windows watcher handles off temporary directories until they move to their final paths.
+      return { server: { watch: { ignored: [IMPORT_SCRATCH_PATH] } } };
+    },
     configureServer(server) {
       // Astro strips its configured base before Vite user middleware runs.
       server.middlewares.use(createAdminMiddleware({ root: server.config.root, base: '/' }));

@@ -224,7 +224,9 @@ CLI 导入按 GitHub 仓库的 **100 MiB 单文件上限**检查。FITS / FTS / 
 npm run admin
 ```
 
-打开本地 `/admin/` 管理 Profile YAML 与科研、笔记、项目和日志 Markdown，也可导入文件夹。管理界面保存后更新源码，开发预览自动刷新。文本保存会检查 YAML 语法；完整内容 schema 与链接仍需 `npm run build` 检查。
+打开本地 `/admin/` 管理 Profile YAML 及科研、笔记、项目和日志 Markdown。可拖入或选择一个文件夹，指定 Research、Notes 或 Project，填写需要覆盖的字段，再预览导入。预览列出目标网址、元数据、原件、科研日志和略过的文件。确认后导入到本地源码，并打开条目预览。
+
+文本保存会检查 YAML 语法与文件版本。导入目标已存在时会显示冲突。完整内容与链接通过 `npm run build` 检查。
 
 本地管理服务只在开发阶段运行，监听 loopback，不将 GitHub PAT / API Key 放入网页。允许写入路径限制在本站内容和数据目录，禁止路径穿越和符号链接；保存使用 revision 检查，文件已被另一处修改时要求重新加载。GitHub Pages 只得到静态文件，不能写入本机或 Git 仓库。不要通过 `--host 0.0.0.0` 公开本地管理服务器。
 
@@ -239,6 +241,7 @@ npm run admin
 | `npm run preview` | 静态预览，包括搜索 |
 | `npm run test:browser` | 使用 Chrome、Edge 或 Chromium 检查桌面、移动端及键盘操作 |
 | `node scripts/bilingual-browser-qa.mjs` | 检查语言切换、浏览器标题、文件操作和实际渲染字形。先启动预览，可用 `QA_URL` 和 `SITE_BASE_PATH` 指定地址。 |
+| `node scripts/admin-folder-browser-qa.mjs --static` | 在隔离副本中验证本地目录选择、拖放、预览、导入、冲突保护和管理页双语切换，并检查公开管理页。 |
 | `node scripts/performance-qa.mjs --baseline BASELINE_DIST --candidate dist --runs 3 --verify-language yes` | 用同一台浏览器对比两份静态构建的冷加载和资源请求 |
 
 链接检查覆盖生成 HTML 内的本地页面、PDF、图片、CSS / JS、`srcset` 和章节锚点，并检测仓库子路径丢失。不自动请求外部站点，不保证外部链接一直有效。浏览器检查的安装和执行方式以脚本输出为准。

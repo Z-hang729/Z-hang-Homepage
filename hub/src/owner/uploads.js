@@ -1,7 +1,7 @@
 import { el, button, modal, inputField, selectField, formAction } from './dom.js';
 import { analyzeUploadFiles, uploadAssetChanges, importFolderChanges, planResearchUploadLogs, generateSlug, normalizeTags, assetURL, moveAssetChanges, deleteAssetChanges } from '../lib/owner/model.mjs';
 import { OWNER_LIMITS, safeRelativePath, validateAsset, encodeBase64, decodeBase64 } from '../lib/owner/policy.mjs';
-import { selectionsFromDrop } from './storage-upload.js';
+import { collectDroppedSelections, normalizeSelectedPaths, selectionsFromInput } from '../lib/folder-selection.mjs';
 import { formatFileSize } from '../lib/files.mjs';
 
 const KINDS = ['general', 'research', 'notes', 'projects'];
@@ -26,21 +26,7 @@ function fileEntries(snapshot) {
   return snapshot.files instanceof Map ? snapshot.files : new Map(snapshot.files.map(file => [file.path, file]));
 }
 
-function inputFiles(input) {
-  return Array.from(input.files || [], file => ({ file, path: file.webkitRelativePath || file.name }));
-}
-
-// The selected container folder is displayed separately. Every directory below
-// that container retains its exact provider name and relative hierarchy.
-export function normalizeSelectedPaths(selections) {
-  const roots = new Set(selections.filter(item => item.path.includes('/')).map(item => item.path.split('/')[0]));
-  const root = roots.size === 1 && selections.every(item => item.path.includes('/')) ? [...roots][0] : null;
-  return { root, selections: selections.map(item => ({ ...item, originalPath: item.path, path: root ? item.path.slice(root.length + 1) : item.path })) };
-}
-
-async function droppedFiles(items, fallbackFiles) {
-  return selectionsFromDrop(items, fallbackFiles);
-}
+export { normalizeSelectedPaths } from '../lib/folder-selection.mjs';
 
 function checkbox(label) {
   const input = el('input', { type: 'checkbox' });
@@ -210,8 +196,8 @@ async function openLegacyUploads(ctx, { kind = 'general', slug, target = 'files'
     finally { if (generation === sequence) { preparing = false; renderPreview(); } }
   }
 
-  const fileInput = el('input', { type: 'file', multiple: true, hidden: true, onchange: () => prepare(inputFiles(fileInput)) });
-  const folderInput = el('input', { type: 'file', multiple: true, webkitdirectory: true, directory: true, hidden: true, onchange: () => prepare(inputFiles(folderInput)) });
+  const fileInput = el('input', { type: 'file', multiple: true, hidden: true, onchange: () => prepare(selectionsFromInput(fileInput)) });
+  const folderInput = el('input', { type: 'file', multiple: true, webkitdirectory: true, directory: true, hidden: true, onchange: () => prepare(selectionsFromInput(folderInput)) });
   const drop = el('div', { class: 'owner-dropzone', tabindex: '0', role: 'group', 'aria-label': 'Drop files or folders here' },
     el('strong', {}, 'Drop files or folders here'), el('p', { class: 'owner-muted' }, 'Original bytes and nested directory names are preserved. Hidden files, credentials, active web files and unsupported materials are excluded.'),
     el('div', { class: 'owner-row-actions' }, button('Choose files', () => fileInput.click()), button('Choose folder', () => folderInput.click())), fileInput, folderInput);
@@ -223,13 +209,7 @@ async function openLegacyUploads(ctx, { kind = 'general', slug, target = 'files'
     preparing = true;
     save.disabled = true;
     summary.textContent = 'Reading the dropped files and folders…';
-    // Capture directory entries while the drag data store is still readable.
-    const items = Array.from(event.dataTransfer.items || []).filter(item => item.kind === 'file').map(item => {
-      const entry = item.webkitGetAsEntry?.();
-      return entry ? { entry } : item.getAsFileSystemHandle ? { handle: item.getAsFileSystemHandle() } : { file: item.getAsFile() };
-    });
-    const fallback = Array.from(event.dataTransfer.files || []);
-    try { await prepare(await droppedFiles(items, fallback), generation); }
+    try { await prepare(await collectDroppedSelections(event.dataTransfer), generation); }
     catch (error) {
       if (generation !== sequence || !surface.dialog.isConnected) return;
       preparing = false;
