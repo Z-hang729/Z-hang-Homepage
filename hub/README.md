@@ -198,7 +198,9 @@ npm run import:notes -- "D:/Notes/SpacePhysics" --semester "2026 Fall" --categor
 npm run import:project -- "D:/Code/MyProject" --title "My project"
 ```
 
-自动读取 README 正文与 metadata、生成稳定 ASCII slug，保留文件原名和目录层级，识别 Markdown、PDF、图片与代码。Markdown 建立可阅读的子页面；相对链接指向对应文档或公开附件。`cover.*` / `thumbnail.*` 优先成为封面。
+自动读取 README、生成稳定 ASCII slug，保留文件原名和目录层级，并识别 Markdown、PDF、图片与代码。Markdown 建立可阅读的子页面。相对链接指向对应文档或公开附件。`cover.*` / `thumbnail.*` 优先成为封面。科研文件夹可用根目录 `index.md` 提供备用简介，根目录 `metadata.yaml` 可补充标题、标签、日期和状态，命令行参数优先。
+
+科研文件夹内的 `logs/YYYY-MM-DD.md` 或带 `date` 的 Markdown / MDX 会进入项目时间轴，每条都有独立阅读网址。公开日志原件保留在同层级的上传目录。草稿、私密、归档和未列出的日志留在源目录。Owner 工作台的 **Import research folder** 也可将项目、日志和原件放入同一待发布批次。
 
 导入结果包含 `index.md`、子文档、`metadata.yaml` 清单以及 `public/uploads/{kind}/{slug}/`。**`index.md` frontmatter 是展示信息的权威来源；`metadata.yaml` 保存导入清单与略过文件，不是另一份需要同步编辑的主页配置。** 已存在的内容不覆盖；如需独立导入，用 `--slug new-slug`。
 
@@ -208,13 +210,13 @@ npm run import:research -- "D:/Research/TiO" --title "TiO study" --description "
 
 `--yes` 使用已提供值与默认值，不出现问答。请审查 `TODO` 学期和自动提取的简介。完整参数见 `npm run import:research -- --help`。
 
-先用 `--dry-run` 查看目标目录、识别出的 README 和封面、将要复制的文件以及略过原因。预览会检查目标冲突，退出后源目录与网站目录均保留原样。确认内容适合公开后，移除 `--dry-run` 执行同一条命令。
+先用 `--dry-run` 查看目标目录、简介来源、封面、日志网址、将要复制的文件以及略过原因。预览会检查目标冲突，退出后源目录与网站目录均保留原样。确认内容适合公开后，移除 `--dry-run` 执行同一条命令。
 
 ```powershell
 npm run import:research -- "D:/Research/TiO" --title "TiO study" --slug tio-study --dry-run
 ```
 
-每个文件最多 **10 MiB**，每次导入最多 **100 MiB / 1000 个文件**。FITS / FTS / FIT、IDL SAVE、大型科学数据、视频、压缩包、数据库、秘密文件与符号链接不复制；略过原因写入清单。网站只保存缩略图、描述、数据版本、来源与真实下载链接。大文件存放 GitHub Releases、Zenodo、OSF、Figshare 或机构存储；不自动上传这些服务。
+CLI 导入按 GitHub 仓库的 **100 MiB 单文件上限**检查。FITS / FTS / FIT、IDL SAVE、其他原始科学数据、视频、压缩包、数据库、秘密文件与符号链接留在源目录。导入清单记录常规略过原因。网站可记录缩略图、描述、数据版本、来源与下载链接。大文件可存放在 GitHub Releases、Zenodo、OSF、Figshare 或机构存储。
 
 ## Local Admin
 

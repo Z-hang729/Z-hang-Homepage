@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, unlink, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, rmdir, symlink, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import PDFDocument from 'pdfkit';
@@ -25,6 +25,13 @@ const noteSlug = 'synthetic-plasma-course';
 const observationChapter = 'Analysis/序列 01.md';
 const lectureChapter = 'Lecture Notes/Week 01/files/波动.md';
 const homeworkChapter = 'Homework/Problem 01.mdx';
+const importedLogs = [
+  { path: 'logs/2026-10-06.md', slug: '2026-10-06', date: '2026-10-06', updated: '2026-10-06', title: 'Synthetic calibration setup' },
+  { path: 'logs/Field notes/index.mdx', slug: 'index', date: '2026-10-07', updated: '2026-10-11', title: 'Synthetic alignment follow-up' },
+];
+const withheldLog = {
+  path: 'logs/2026-10-08-withheld-draft.md', slug: '2026-10-08-withheld-draft', text: 'FixturePrivateLogMarker',
+};
 
 // The fixture's two-by-two RGB image has valid IHDR, IDAT and IEND checksums.
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNgYPj/NS+A4cSd2SqxaQAn5wXZR3FYSQAAAABJRU5ErkJggg==', 'base64');
@@ -32,6 +39,7 @@ const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const encodePath = value => value.split('/').map(encodeURIComponent).join('/');
 const assetURL = (kind, slug, filename) => `/uploads/${kind}/${slug}/${encodePath(filename)}`;
 const chapterURL = (kind, slug, filename) => `/${kind}/${slug}/files/${encodePath(filename.replace(/\.mdx?$/, ''))}/`;
+const logURL = slug => `/research/${researchSlug}/logs/${slug}/`;
 
 async function syntheticPDF() {
   const pdf = new PDFDocument({ info: { Title: 'Synthetic archive import fixture' } });
@@ -84,7 +92,7 @@ function pageMetadata(html, type) {
   return nodes.find(node => node['@type'] === type);
 }
 
-async function importAndVerify({ kind, slug, title, source, files, flags, omitted = [], cover, paper }) {
+async function importAndVerify({ kind, slug, title, source, files, flags, omitted = [], logs = [], withheld, cover, paper }) {
   for (const [filename, bytes] of Object.entries(files)) {
     const absolute = path.join(source, filename);
     await mkdir(path.dirname(absolute), { recursive: true });
@@ -93,14 +101,31 @@ async function importAndVerify({ kind, slug, title, source, files, flags, omitte
   const args = ['run', `import:${kind}`, '--', source, '--title', title, '--date', '2026-10-03', '--yes', ...flags];
   const content = path.join(site, 'src', 'content', kind, slug);
   const uploads = path.join(site, 'public', 'uploads', kind, slug);
+  const logDirectory = path.join(site, 'src', 'content', 'logs', slug);
   const preview = run([...args, '--dry-run']);
   assert.ok(preview.includes(`Preview for ${kind}/${slug}`));
   assert.ok(preview.includes('Overview source: README.md'));
   if (cover) assert.ok(preview.includes(`Cover: ${cover}`));
   if (paper) assert.ok(preview.includes(`Paper: ${paper}`));
   for (const filename of omitted) assert.ok(preview.includes(filename));
+  for (const log of logs) assert.ok(preview.includes(logURL(log.slug)), 'Preview shows the canonical log route');
+  if (withheld) assert.ok(!preview.includes(withheld.slug), 'Preview withholds draft identifiers');
   await assert.rejects(readdir(content), { code: 'ENOENT' });
   await assert.rejects(readdir(uploads), { code: 'ENOENT' });
+  if (logs.length) {
+    await assert.rejects(readdir(logDirectory), { code: 'ENOENT' });
+    await mkdir(logDirectory, { recursive: true });
+    const existingLog = path.join(logDirectory, logs[0].slug + '.md');
+    const existingText = 'Already stored log.\n';
+    await writeFile(existingLog, existingText, { flag: 'wx' });
+    assert.match(run([...args, '--dry-run'], { expectFailure: true }), /Import target already exists/);
+    assert.match(run(args, { expectFailure: true }), /Import target already exists/);
+    assert.equal(await readFile(existingLog, 'utf8'), existingText);
+    await assert.rejects(readdir(content), { code: 'ENOENT' });
+    await assert.rejects(readdir(uploads), { code: 'ENOENT' });
+    await unlink(existingLog);
+    await rmdir(logDirectory);
+  }
 
   assert.match(run(args), /Imported \d+ files into/);
   const indexBytes = await readFile(path.join(content, 'index.md'));
@@ -111,6 +136,25 @@ async function importAndVerify({ kind, slug, title, source, files, flags, omitte
   assert.equal(manifest.slug, slug);
   assert.equal(data.title, title);
   assert.deepEqual(manifest.omitted.map(file => file.path), omitted);
+  for (const log of logs) {
+    const result = manifest.logs.find(item => item.path === log.path);
+    assert.equal(result?.slug, log.slug);
+    assert.equal(result?.url, logURL(log.slug));
+    const { data: logData } = parseFrontmatter(await readFile(path.join(logDirectory, log.slug + '.md'), 'utf8'));
+    assert.equal(logData.project, slug);
+    assert.equal(logData.title, log.title);
+    assert.equal(logData.date, log.date);
+    assert.equal(logData.updated ?? logData.date, log.updated);
+    assert.ok(logData.attachments.some(item => item.url === assetURL(kind, slug, log.path)));
+    const ordinaryReadingCopy = path.join(content, 'files', log.path.replace(/\.mdx?$/, '.md'));
+    await assert.rejects(readFile(ordinaryReadingCopy), { code: 'ENOENT' });
+  }
+  if (withheld) {
+    assert.ok(!indexBytes.includes(withheld.slug));
+    assert.ok(!JSON.stringify(manifest).includes(withheld.slug));
+    await assert.rejects(readFile(path.join(logDirectory, withheld.slug + '.md')), { code: 'ENOENT' });
+    await assert.rejects(readFile(path.join(content, 'files', withheld.path)), { code: 'ENOENT' });
+  }
   if (cover) assert.equal(data.cover, assetURL(kind, slug, cover));
   if (paper) {
     const paperURL = assetURL(kind, slug, paper);
@@ -122,7 +166,7 @@ async function importAndVerify({ kind, slug, title, source, files, flags, omitte
   for (const [filename, bytes] of Object.entries(files)) {
     const expected = sha256(bytes);
     assert.equal(sha256(await readFile(path.join(source, filename))), expected, filename);
-    if (omitted.includes(filename)) await assert.rejects(readFile(path.join(uploads, filename)), { code: 'ENOENT' });
+    if (omitted.includes(filename) || filename === withheld?.path) await assert.rejects(readFile(path.join(uploads, filename)), { code: 'ENOENT' });
     else assert.equal(sha256(await readFile(path.join(uploads, filename))), expected, filename);
   }
   return { data, manifest };
@@ -140,15 +184,19 @@ try {
     source: path.join(fixture, 'inputs', 'Solar observation'),
     flags: ['--status', 'In Progress', '--tags', 'Archive QA, Solar Physics'],
     cover: 'cover.png', paper: 'paper.pdf', omitted: ['Raw/Frame 01.fts'],
+    logs: importedLogs, withheld: withheldLog,
     files: {
-      'README.md': '# Synthetic observations\n\nSynthetic solar archive overview.\n\n[Read analysis](<Analysis/序列 01.md>)\n',
+      'README.md': '# Synthetic observations\n\nSynthetic solar archive overview.\n\n[Read analysis](<Analysis/序列 01.md>)\n\n[Calibration entry](logs/2026-10-06.md#setup-details)\n',
       'cover.png': png,
       'paper.pdf': pdf,
       'References/Paper.pdf': pdf,
       'Figures/模拟 01.png': png,
       'Code/inspect.py': '# Synthetic reader example\nprint(42)\n',
       'Raw/Frame 01.fts': syntheticFITS(),
-      [observationChapter]: '# Sequence analysis\n\n![Synthetic observation](<../Figures/模拟 01.png>)\n\n[Analysis source](../Code/inspect.py)\n',
+      [observationChapter]: '# Sequence analysis\n\n![Synthetic observation](<../Figures/模拟 01.png>)\n\n[Analysis source](../Code/inspect.py)\n\n[See follow-up](<../logs/Field notes/index.mdx#alignment-check>)\n',
+      [importedLogs[0].path]: '# Synthetic calibration setup\n\n## Setup details\n\n![Calibration image](<../Figures/模拟 01.png>)\n',
+      [importedLogs[1].path]: '---\r\ntitle: Synthetic alignment follow-up\r\ndate: 2026-10-07\r\nupdated: 2026-10-11\r\nkind: experiment\r\nstatus: Completed\r\nsummary: Alignment after calibration.\r\ntags: [Optics]\r\n---\r\n\r\n## Alignment check\r\n\r\n[Initial calibration](../2026-10-06.md#setup-details)\r\n\r\n[Sequence analysis](<../../Analysis/序列 01.md>)\r\n\r\n<div>Inert log source</div>\r\n',
+      [withheldLog.path]: `---\ntitle: ${withheldLog.text}\ndate: 2026-10-08\ndraft: true\n---\n\n${withheldLog.text} exists only in the source.\n`,
     },
   });
   assert.equal(research.data.description, 'Synthetic solar archive overview.');
@@ -186,6 +234,10 @@ try {
   assertAttribute(researchHome, 'href', base + chapterURL('research', researchSlug, observationChapter));
   assertAttribute(researchHome, 'href', `${base}/research/${researchSlug}/plan/`);
   assertAttribute(researchHome, 'href', '#research-log');
+  assertAttribute(researchHome, 'href', base + logURL(importedLogs[0].slug) + '#setup-details');
+  const timelineIds = Array.from(researchHome.matchAll(/<li\b[^>]*\bdata-log-id="([^"]*)"/g), match => match[1]);
+  assert.deepEqual(timelineIds, ['image-alignment', 'observation-notes', importedLogs[1].slug, importedLogs[0].slug]
+    .map(slug => `${researchSlug}/${slug}`));
   const archive = await readPage('/research/');
   const recordCard = Array.from(archive.matchAll(/<article\b[\s\S]*?<\/article>/g), match => match[0])
     .find(card => card.includes(`data-owner-slug="${researchSlug}"`));
@@ -198,6 +250,26 @@ try {
   const observation = await readPage(chapterURL('research', researchSlug, observationChapter));
   assertAttribute(observation, 'src', base + assetURL('research', researchSlug, 'Figures/模拟 01.png'));
   assertAttribute(observation, 'href', base + assetURL('research', researchSlug, 'Code/inspect.py'));
+  assertAttribute(observation, 'href', base + logURL(importedLogs[1].slug) + '#alignment-check');
+  const calibrationPage = await readPage(logURL(importedLogs[0].slug));
+  assertAttribute(calibrationPage, 'id', 'setup-details');
+  assertAttribute(calibrationPage, 'src', base + assetURL('research', researchSlug, 'Figures/模拟 01.png'));
+  const followUpPage = await readPage(logURL(importedLogs[1].slug));
+  assertAttribute(followUpPage, 'id', 'alignment-check');
+  assertAttribute(followUpPage, 'href', base + logURL(importedLogs[0].slug) + '#setup-details');
+  assertAttribute(followUpPage, 'href', base + chapterURL('research', researchSlug, observationChapter));
+  const escapedFollowUp = followUpPage.replace(/&#0*60;|&#x0*3c;|&lt;/gi, '&lt;')
+    .replace(/&#0*62;|&#x0*3e;|&gt;/gi, '>');
+  assert.ok(escapedFollowUp.includes('&lt;div>Inert log source&lt;/div>'));
+  for (const log of importedLogs) {
+    const original = await readFile(path.join(site, 'public', 'uploads', 'research', researchSlug, log.path));
+    assert.deepEqual(await readFile(path.join(dist, 'uploads', 'research', researchSlug, log.path)), original);
+    assertAttribute(await readPage(logURL(log.slug)), 'href', base + assetURL('research', researchSlug, log.path));
+    await assert.rejects(readPage(chapterURL('research', researchSlug, log.path)), { code: 'ENOENT' });
+  }
+  await assert.rejects(readPage(logURL(withheldLog.slug)), { code: 'ENOENT' });
+  await assert.rejects(readPage(chapterURL('research', researchSlug, withheldLog.path)), { code: 'ENOENT' });
+  await assert.rejects(readFile(path.join(dist, 'uploads', 'research', researchSlug, withheldLog.path)), { code: 'ENOENT' });
   await assert.rejects(readFile(path.join(dist, 'uploads', 'research', researchSlug, 'Raw', 'Frame 01.fts')), { code: 'ENOENT' });
   assert.equal(sha256(await readFile(path.join(dist, 'uploads', 'research', researchSlug, 'paper.pdf'))), sha256(pdf));
   assert.equal(sha256(await readFile(path.join(dist, 'uploads', 'research', researchSlug, 'Figures/模拟 01.png'))), sha256(png));
@@ -232,6 +304,19 @@ try {
   assert.ok(sitemap.includes(`<loc>${chapterCanonical}</loc><lastmod>${chapterFields.updated}</lastmod>`));
   const rss = await readFile(path.join(dist, 'rss.xml'), 'utf8');
   assert.ok(rss.includes(`<guid isPermaLink="true">${logCanonical}</guid>`));
+  for (const log of importedLogs) {
+    const route = logURL(log.slug);
+    const canonical = new URL(base + route, origin).href;
+    const article = pageMetadata(await readPage(route), 'Article');
+    assert.equal(article?.url, canonical);
+    assert.equal(article?.datePublished, log.date);
+    assert.ok(sitemap.includes(`<loc>${canonical}</loc><lastmod>${log.updated}</lastmod>`));
+    assert.ok(rss.includes(`<guid isPermaLink="true">${canonical}</guid>`));
+  }
+  for (const page of [researchHome, archive, observation, calibrationPage, followUpPage, sitemap, rss]) {
+    assert.ok(!page.includes(withheldLog.slug), 'No draft filename in public output');
+    assert.ok(!page.includes(withheldLog.text), 'No draft text in public output');
+  }
   const feedDate = rss.match(/<lastBuildDate>(.*?)<\/lastBuildDate>/)?.[1];
   assert.ok(feedDate);
   assert.equal(feedDate, rss.match(/<pubDate>(.*?)<\/pubDate>/)?.[1]);
@@ -250,16 +335,18 @@ try {
   const indexedNames = new Set();
   for (const fragment of await readdir(fragmentRoot)) {
     const text = gunzipSync(await readFile(path.join(fragmentRoot, fragment))).toString('utf8');
+    assert.ok(!text.includes(withheldLog.slug) && !text.toLowerCase().includes(withheldLog.text.toLowerCase()), 'No draft in Pagefind');
     const indexed = JSON.parse(text.slice(text.indexOf('{')));
     if (indexed.url) indexedNames.add(decodeURIComponent(indexed.url));
   }
   for (const route of [`/research/${researchSlug}/`, `/notes/${noteSlug}/`,
-    chapterURL('research', researchSlug, observationChapter), chapterURL('notes', noteSlug, lectureChapter)]) {
+    chapterURL('research', researchSlug, observationChapter), chapterURL('notes', noteSlug, lectureChapter),
+    ...importedLogs.map(log => logURL(log.slug))]) {
     assert.ok(indexedNames.has(decodeURIComponent(route)), `Pagefind did not index ${route}`);
   }
   await assertBuiltFitsQuicklook({root: site, basePath: base});
   console.log(linkSummary[0]);
-  console.log('Archive import fixture passed: two CLI preview/import/repeat flows, original checksums, published reading routes, PDF and image links, math/code and Pagefind.');
+  console.log('Archive import fixture passed: CLI previews and repeats, original checksums, canonical research logs, draft exclusion, PDF and image links, math/code, RSS, sitemap and Pagefind.');
 } finally {
   await unlink(modules).catch(error => { if (error.code !== 'ENOENT') throw error; });
   if (keep) console.log(`Isolated archive fixture retained at ${site}`);

@@ -57,6 +57,41 @@ test('new folder import refuses existing parent URLs, unsafe files and invalid c
   assert.throws(()=>importFolderChanges(source,{...options,kind:'notes',slug:'new-course',metadata:{...data,semester:'2026 Fall',category:'Invalid category'}}),/category/);
   assert.deepEqual(source,baseline);
 });
+
+test('Owner research folder staging keeps dated updates, their originals and related reading links in one draft', () => {
+  const source = snapshot();
+  const entry = 'hub/src/content/research/folder-timeline/index.md';
+  const log = 'hub/src/content/logs/folder-timeline/2026-11-25.md';
+  const logURL = '/research/folder-timeline/logs/2026-11-25/';
+  const original = 'hub/public/uploads/research/folder-timeline/logs/2026-11-25.md';
+  const logText = '# Observation\r\n\r\n## Measurement\r\n\r\n[Method](<../Analysis/Reading Notes.md#method>)\r\n';
+  const text = (path, content) => ({ path, content, encoding: 'utf8' });
+  const files = [
+    text('README.md', '# Project overview\n\n[Observation](logs/2026-11-25.md#measurement)'),
+    { path: 'logs/2026-11-25.md', content: encodeBase64(utf8Bytes(logText)), encoding: 'base64' },
+    text('logs/2026-11-26-draft.md', '---\ndraft: true\n---\n\nUnpublished research observations.'),
+    text('logs/README.md', '# Log conventions\n\nRead the project instructions.'),
+    text('Analysis/Reading Notes.md', '## Method\n\n[Results](../logs/2026-11-25.md#measurement)'),
+  ];
+  const changes = importFolderChanges(source, { kind: 'research', slug: 'folder-timeline', metadata: data, files, useReadme: true });
+  validateChangeSet(changes, { snapshotFiles: source.files, requirePublishableMarkdown: true });
+  assert.equal(changes.find(change => change.path === original).content, files[1].content);
+  assert.ok(changes.every(change => !change.path.includes('2026-11-26-draft')));
+  assert.doesNotMatch(JSON.stringify(changes), /Unpublished research observations/);
+  assert.ok(!changes.some(change => change.path.endsWith('/files/logs/2026-11-25.md')));
+  const logFile = parseContentFile(changes.find(change => change.path === log));
+  assert.equal(logFile.metadata.date, '2026-11-25');
+  assert.equal(logFile.metadata.project, 'folder-timeline');
+  assert.equal(logFile.metadata.attachments[0].url, original.replace('hub/public', ''));
+  assert.ok(logFile.body.includes('/research/folder-timeline/files/Analysis/Reading%20Notes/#method'));
+  assert.ok(changes.find(change => change.path === entry).content.includes(logURL + '#measurement'));
+  assert.ok(changes.find(change => change.path.endsWith('/files/Analysis/Reading Notes.md')).content.includes(logURL + '#measurement'));
+  assert.ok(changes.some(change => change.path.endsWith('/files/logs/README.md')));
+  const staged = applyDraftToSnapshot(source, changes);
+  assert.throws(() => uploadAssetChanges(staged, { kind: 'research', slug: 'folder-timeline', files }), /already exists/);
+  assert.equal(source.files.length, 3);
+});
+
 test('folder import supports batches beyond the former 250 changed-file cap',()=>{
   const source=snapshot(),options={kind:'research',slug:'too-many-readings',metadata:data};
   const files=Array.from({length:125},(_,index)=>({path:`Lecture${index}.md`,encoding:'utf8',content:'# Lecture\n\nOriginal material.'}));

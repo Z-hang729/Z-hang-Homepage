@@ -1,5 +1,5 @@
 import { el, button, modal, inputField, selectField, formAction } from './dom.js';
-import { analyzeUploadFiles, uploadAssetChanges, importFolderChanges, generateSlug, normalizeTags, assetURL, moveAssetChanges, deleteAssetChanges } from '../lib/owner/model.mjs';
+import { analyzeUploadFiles, uploadAssetChanges, importFolderChanges, planResearchUploadLogs, generateSlug, normalizeTags, assetURL, moveAssetChanges, deleteAssetChanges } from '../lib/owner/model.mjs';
 import { OWNER_LIMITS, safeRelativePath, validateAsset, encodeBase64, decodeBase64 } from '../lib/owner/policy.mjs';
 import { selectionsFromDrop } from './storage-upload.js';
 import { formatFileSize } from '../lib/files.mjs';
@@ -59,7 +59,7 @@ async function stage(ctx, changes, message) {
 }
 
 export async function openUploads(ctx, options = {}) {
-  if (ctx.transport?.mode === 'github') return (await import('./storage.js')).openStorageUploads(ctx, options);
+  if (ctx.transport?.mode === 'github' && !options.importResearch) return (await import('./storage.js')).openStorageUploads(ctx, options);
   return openLegacyUploads(ctx, options);
 }
 
@@ -95,6 +95,7 @@ async function openLegacyUploads(ctx, { kind = 'general', slug, target = 'files'
   const overwrite = checkbox('Replace the listed existing files in this draft.');
   const acceptPartial = checkbox('Upload only the accepted files; exclude all rejected files shown below.');
   let accepted = [], rejected = [], analysis = null, preparing = false, sequence = 0, chosenRoot = null, recognitionAnalysis = null, recognitionDestination = null;
+  let logPlans = new Map(), logError = '';
   const objectURLs = new Set();
   const release = () => { for (const url of objectURLs) URL.revokeObjectURL(url); objectURLs.clear(); };
   surface.dialog.addEventListener('close', release, { once: true });
@@ -120,14 +121,28 @@ async function openLegacyUploads(ctx, { kind = 'general', slug, target = 'files'
     newEntry.hidden = !creating;
     courseFields.hidden = selectedKind !== 'notes';
     newStatus.node.hidden = selectedKind === 'notes';
+    const destinationKey = selectedKind + '/' + article.input.value;
+    if (analysis !== recognitionAnalysis || destinationKey !== recognitionDestination) {
+      readme.input.checked = creating; cover.input.checked = creating; paper.input.checked = creating; overwrite.input.checked = false;
+      recognitionAnalysis = analysis; recognitionDestination = destinationKey;
+      logPlans = new Map(); logError = '';
+      if (selectedKind === 'research' && analysis) {
+        try { logPlans = planResearchUploadLogs(analysis.files, 'preview'); }
+        catch (error) { logError = error.message; }
+      }
+    }
+    const withheld = [...logPlans.values()].filter(log => log.kind === 'omit').length;
     const snapshotFiles = fileEntries(ctx.snapshot());
-    const conflicts = accepted.map(item => destinationPath(selectedKind, selectedSlug, selectedTarget, item.path)).filter(path => snapshotFiles.has(path));
-    summary.textContent = preparing ? 'Preparing files…' : `${chosenRoot ? `Folder: ${chosenRoot} · ` : ''}${accepted.length} accepted · ${rejected.length} excluded · ${formatBytes(analysis?.bytes || accepted.reduce((total, item) => total + item.size, 0))}`;
+    const ready = accepted.filter(item => logPlans.get(item.path)?.kind !== 'omit');
+    const conflicts = ready.map(item => destinationPath(selectedKind, selectedSlug, selectedTarget, item.path)).filter(path => snapshotFiles.has(path));
+    summary.textContent = preparing ? 'Preparing files…' : `${chosenRoot ? `Folder: ${chosenRoot} · ` : ''}${ready.length} accepted · ${rejected.length + withheld} excluded · ${formatBytes(ready.reduce((total, item) => total + item.size, 0))}`;
     list.replaceChildren();
     if (accepted.length || rejected.length) {
       const rows = el('ul', { class: 'owner-upload-list' });
       for (const file of accepted) {
-        const row = el('li', { class: 'owner-upload-file' }, el('code', {}, file.path), el('span', { class: 'owner-muted' }, formatBytes(file.size)), el('span', {}, 'Ready'));
+        const log = logPlans.get(file.path);
+        const status = log?.kind === 'log' ? 'Timeline entry' : log?.kind === 'omit' ? 'Non-public log kept on this device' : 'Ready';
+        const row = el('li', { class: 'owner-upload-file' }, el('code', {}, file.path), el('span', { class: 'owner-muted' }, formatBytes(file.size)), el('span', {}, status));
         if (file.previewURL) row.prepend(el('img', { src: file.previewURL, alt: `Preview of ${file.path}`, loading: 'lazy', width: '72', height: '56' }));
         rows.append(row);
       }
@@ -135,15 +150,12 @@ async function openLegacyUploads(ctx, { kind = 'general', slug, target = 'files'
       list.append(rows);
     }
     recognition.replaceChildren();
-    const destinationKey = selectedKind + '/' + article.input.value;
-    if (analysis !== recognitionAnalysis || destinationKey !== recognitionDestination) {
-      readme.input.checked = creating; cover.input.checked = creating; paper.input.checked = creating; overwrite.input.checked = false;
-      recognitionAnalysis = analysis; recognitionDestination = destinationKey;
-    }
+    if (logError) recognition.append(el('p', { role: 'alert' }, logError));
     readme.node.querySelector('span').textContent = creating ? 'Use the recognized README as the new page overview.' : 'Use the recognized README as the article overview (replaces its current body).';
     const recognized = analysis?.recognized;
     if (recognized) {
-      recognition.append(el('p', { class: 'owner-muted' }, [recognized.readme && `README: ${recognized.readme}`, recognized.cover && `Cover: ${recognized.cover}`, recognized.paper && `Paper: ${recognized.paper}`, recognized.bibliography && `Bibliography: ${recognized.bibliography}`, recognized.figures.length && `${recognized.figures.length} figures`, recognized.code.length && `${recognized.code.length} code files`, recognized.logs.length && `${recognized.logs.length} log files`].filter(Boolean).join(' · ') || 'No automatic metadata suggestions.'));
+      const logCount = logPlans.size - withheld;
+      recognition.append(el('p', { class: 'owner-muted' }, [recognized.readme && `README: ${recognized.readme}`, recognized.cover && `Cover: ${recognized.cover}`, recognized.paper && `Paper: ${recognized.paper}`, recognized.bibliography && `Bibliography: ${recognized.bibliography}`, recognized.figures.length && `${recognized.figures.length} figures`, recognized.code.length && `${recognized.code.length} code files`, logCount && `${logCount} research timeline entries`].filter(Boolean).join(' · ') || 'No automatic metadata suggestions.'));
       if (selectedKind !== 'general') {
         if (recognized.readme) recognition.append(readme.node);
         if (recognized.cover) recognition.append(cover.node);
@@ -152,7 +164,7 @@ async function openLegacyUploads(ctx, { kind = 'general', slug, target = 'files'
     }
     if (conflicts.length) recognition.append(el('p', {}, `Existing files to replace: ${conflicts.map(path => path.split('/').pop()).join(', ')}`), overwrite.node);
     acceptPartial.node.hidden = rejected.length === 0;
-    save.disabled = preparing || !analysis || !accepted.length || (selectedKind !== 'general' && (!selectedSlug || (creating && !newTitle.input.value.trim())));
+    save.disabled = preparing || !analysis || !!logError || !ready.length || (selectedKind !== 'general' && (!selectedSlug || (creating && !newTitle.input.value.trim())));
     return conflicts;
   }
 
@@ -233,7 +245,8 @@ async function openLegacyUploads(ctx, { kind = 'general', slug, target = 'files'
     if (rejected.length && !acceptPartial.input.checked) throw new Error('Review the excluded files, then confirm uploading only the accepted files.');
     const { kind: selectedKind, slug: selectedSlug, target: selectedTarget, creating } = chosen();
     const existing = fileEntries(ctx.snapshot());
-    const conflicts = accepted.filter(file => existing.has(destinationPath(selectedKind, selectedSlug, selectedTarget, file.path)));
+    const ready = accepted.filter(file => logPlans.get(file.path)?.kind !== 'omit');
+    const conflicts = ready.filter(file => existing.has(destinationPath(selectedKind, selectedSlug, selectedTarget, file.path)));
     if (conflicts.length && !overwrite.input.checked) throw new Error('Confirm replacing the listed existing files.');
     const upload = { kind: selectedKind, slug: selectedSlug, target: selectedTarget,
       files: accepted.map(({ previewURL, size, ...file }) => file), useReadme: readme.input.checked, useCover: cover.input.checked, usePaper: paper.input.checked };
@@ -246,7 +259,7 @@ async function openLegacyUploads(ctx, { kind = 'general', slug, target = 'files'
           ...(newCourseCode.input.value.trim() ? { courseCode: newCourseCode.input.value.trim() } : {}), ...(newInstructor.input.value.trim() ? { instructor: newInstructor.input.value.trim() } : {}) } : { status: newStatus.input.value }) };
       changes = importFolderChanges(ctx.snapshot(), { ...upload, metadata });
     } else changes = uploadAssetChanges(ctx.snapshot(), upload);
-    await stage(ctx, changes, `${accepted.length} files added to your draft. Review and publish when ready.`);
+    await stage(ctx, changes, `${ready.length} files added to your draft. Review and publish when ready.`);
     surface.close();
   });
   destination.input.addEventListener('change', refreshDestination);

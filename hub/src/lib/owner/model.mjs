@@ -5,6 +5,7 @@ import remarkMath from 'remark-math';
 import { CONTENT_KINDS, DEFAULT_HOMEPAGE, assertAllowedPath, assertSlug, safeRelativePath, parseFrontmatter, parseYAML, validateMetadata, validateData, validateMarkdownBody, validateAsset, validateChangeSet, snapshotIndex, ownerError, utf8Bytes, decodeBase64, OWNER_LIMITS, assertSafeURL } from './policy.mjs';
 import { fileRelations,withFileRelations } from '../files.mjs';
 import { RESEARCH_LOG_STATUSES, RESEARCH_LOG_KINDS } from '../research.mjs';
+import { isResearchLogSource, parseResearchLog } from '../research-log-import.mjs';
 
 const parser = unified().use(remarkParse).use(remarkMath);
 const prefix = 'hub/src/content/';
@@ -248,10 +249,50 @@ export function inertImportedMarkdown(body) {
   const ranges=[]; const visit=node=>{if(node.type==='html') ranges.push([node.position.start.offset,node.position.end.offset]); else for(const child of node.children||[]) visit(child);}; visit(parser.parse(body));
   for(const [start,end] of ranges.sort((a,b)=>b[0]-a[0])) body=body.slice(0,start)+body.slice(start,end).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')+body.slice(end); return body;
 }
-function resolveRelative(current,link) { const result=current.split('/').slice(0,-1); for(const segment of decodeURIComponent(link).split('/')) {if(segment==='..'){if(!result.length) return null; result.pop();}else if(segment!=='.' && segment) result.push(segment);} return result.join('/'); }
-function rewriteUploadedLinks(body,current,available,kind,slug) {
+function resolveRelative(current, link) {
+  let decoded;
+  try { decoded = decodeURIComponent(link); } catch { return null; }
+  const result = current.split('/').slice(0, -1);
+  for (const segment of decoded.split('/')) {
+    if (segment === '..') { if (!result.length) return null; result.pop(); }
+    else if (segment !== '.' && segment) result.push(segment);
+  }
+  return result.join('/');
+}
+export function planResearchUploadLogs(files, project, tags = []) {
+  const plans = new Map();
+  for (const file of files) {
+    if (!isResearchLogSource(file.path)) continue;
+    const text = file.encoding === 'base64' ? new TextDecoder('utf-8', { fatal: true }).decode(decodeBase64(file.content)) : file.content;
+    const plan = parseResearchLog(file.path, text, { project, fallbackTags: tags });
+    if (plan) plans.set(file.path, plan);
+  }
+  return plans;
+}
+function rewriteUploadedLinks(body, current, available, kind, slug, logPlans) {
   const tree=parser.parse(body),replacements=[];
-  const visit=node=>{if(['link','image','definition'].includes(node.type) && !/^(?:[a-z][a-z\d+.-]*:|\/|#)/i.test(node.url)){const match=node.url.match(/^([^?#]*)(.*)$/),relative=resolveRelative(current,match[1]);if(relative && available.has(relative)){const route=/\.mdx?$/i.test(relative)?`/${kind}/${slug}/files/${encodePath(relative.replace(/\.mdx?$/i,''))}/`:`/uploads/${kind}/${slug}/${encodePath(relative)}`;const slice=body.slice(node.position.start.offset,node.position.end.offset),index=slice.indexOf(node.url);if(index>=0) replacements.push([node.position.start.offset+index,node.position.start.offset+index+node.url.length,route+match[2]]);}} for(const child of node.children||[]) visit(child);}; visit(tree);
+  const visit = node => {
+    if (['link', 'image', 'definition'].includes(node.type) && !/^(?:[a-z][a-z\d+.-]*:|\/|#)/i.test(node.url)) {
+      const [, target, suffix] = node.url.match(/^([^?#]*)(.*)$/);
+      const relative = target && resolveRelative(current, target);
+      const log = logPlans.get(relative);
+      let replacement;
+      if (log?.kind === 'omit') replacement = '#';
+      else if (available.has(relative)) {
+        const route = node.type === 'image' || !/\.mdx?$/i.test(relative)
+          ? `/uploads/${kind}/${slug}/${encodePath(relative)}`
+          : log ? `/research/${slug}/logs/${log.slug}/` : `/${kind}/${slug}/files/${encodePath(relative.replace(/\.mdx?$/i, ''))}/`;
+        replacement = route + suffix;
+      }
+      if (replacement) {
+        const start = node.position.start.offset;
+        const index = body.slice(start, node.position.end.offset).lastIndexOf(node.url);
+        if (index >= 0) replacements.push([start + index, start + index + node.url.length, replacement]);
+      }
+    }
+    for (const child of node.children || []) visit(child);
+  };
+  visit(tree);
   for(const [start,end,value] of replacements.sort((a,b)=>b[0]-a[0])) body=body.slice(0,start)+value+body.slice(end); return body;
 }
 export function analyzeUploadFiles(files) {
@@ -264,16 +305,29 @@ export function uploadAssetChanges(snapshot,{kind,slug,files,target='files',useR
   const analysis=analyzeUploadFiles(files),general=kind==='general'; if(!general && !CONTENT_KINDS.includes(kind)) throw ownerError('Choose an upload destination.'); if(general && !['files','images','documents'].includes(target)) throw ownerError('Choose a general asset folder.');
   const entry=general?null:entryFile(snapshot,kind,assertSlug(slug)); if(!general && !entry) throw ownerError('Create the article before attaching files.');
   const parsed=entry?parseContentFile(entry):null,metadata=parsed?clone(parsed.metadata):null,changes=[],available=new Set(analysis.files.map(file=>file.path)),readingPaths=new Set();
+  const logPlans = kind === 'research' ? planResearchUploadLogs(analysis.files, slug, metadata.tags) : new Map();
+  for (const [source, log] of logPlans) if (log.kind === 'omit') available.delete(source);
+  const logSlugs = new Set();
   for(const file of analysis.files) {
+    const log = logPlans.get(file.path);
+    if (log?.kind === 'omit') continue;
     const path=general?`hub/public/uploads/${target}/${file.path}`:`hub/public/uploads/${kind}/${slug}/${file.path}`; changes.push(changeFor(snapshot,path,file.content,file.encoding||'utf8'));
     if(metadata) {
+      if (log) {
+        if (logSlugs.has(log.slug)) throw ownerError('Research logs have colliding URL slugs. Rename one of the source logs.', 'DUPLICATE_SLUG');
+        logSlugs.add(log.slug);
+        const attachments = [...(log.data.attachments || []), { title: file.path, type: 'markdown', url: assetURL(path) }];
+        const body = inertImportedMarkdown(rewriteUploadedLinks(log.body, file.path, available, kind, slug, logPlans));
+        changes.push(...createLogChanges(snapshot, { project: slug, slug: log.slug, metadata: { ...log.data, attachments }, body }));
+        continue;
+      }
       const markdown=/\.mdx?$/i.test(file.path),url=markdown?`/${kind}/${slug}/files/${encodePath(file.path.replace(/\.mdx?$/i,''))}/`:assetURL(path),attachment={title:file.path,url,type:markdown?'markdown':file.path.split('.').pop().toLowerCase()};
       metadata.attachments=[...(metadata.attachments||[]).filter(item=>item.url!==url),attachment];
       if(markdown) {
         const reading=file.path.replace(/\.mdx?$/i,'.md');if(readingPaths.has(reading.normalize('NFKC').toLowerCase())) throw ownerError('Markdown and MDX files have colliding reading URLs.');readingPaths.add(reading.normalize('NFKC').toLowerCase());
         const original=file.encoding==='base64'?new TextDecoder('utf-8',{fatal:true}).decode(decodeBase64(file.content)):file.content; let body=original,sourceMetadata={};try{const source=parseFrontmatter(original);body=source.body;sourceMetadata=source.metadata;}catch{/* Plain upload does not require frontmatter. */}
         const title=sourceMetadata.title||body.match(/^#\s+(.+)$/m)?.[1]||file.path.split('/').pop().replace(/\.mdx?$/i,''),data={title,description:sourceMetadata.description||`Imported document: ${file.path}`,date:metadata.date,updated:metadata.updated,tags:metadata.tags||[],demo:metadata.demo||false};
-        body=inertImportedMarkdown(rewriteUploadedLinks(body,file.path,available,kind,slug));changes.push(changeFor(snapshot,`${prefix}${kind}/${slug}/files/${reading}`,serializeContentDocument({metadata:data,body})));
+        body=inertImportedMarkdown(rewriteUploadedLinks(body,file.path,available,kind,slug,logPlans));changes.push(changeFor(snapshot,`${prefix}${kind}/${slug}/files/${reading}`,serializeContentDocument({metadata:data,body})));
         metadata.documents=[...(metadata.documents||[]).filter(item=>item.path!==reading),{title,path:reading,url}];
       }
     }
@@ -282,7 +336,7 @@ export function uploadAssetChanges(snapshot,{kind,slug,files,target='files',useR
     if(useCover && analysis.recognized.cover)metadata.cover=`/uploads/${kind}/${slug}/${encodePath(analysis.recognized.cover)}`;
     if(usePaper && analysis.recognized.paper)metadata.paper=`/uploads/${kind}/${slug}/${encodePath(analysis.recognized.paper)}`;
     let body;
-    if(useReadme && analysis.recognized.readme){const file=analysis.files.find(item=>item.path===analysis.recognized.readme);body=file.encoding==='base64'?new TextDecoder().decode(decodeBase64(file.content)):file.content;try{body=parseFrontmatter(body).body;}catch{}body=inertImportedMarkdown(rewriteUploadedLinks(body,file.path,available,kind,slug));}
+    if(useReadme && available.has(analysis.recognized.readme)){const file=analysis.files.find(item=>item.path===analysis.recognized.readme);body=file.encoding==='base64'?new TextDecoder().decode(decodeBase64(file.content)):file.content;try{body=parseFrontmatter(body).body;}catch{}body=inertImportedMarkdown(rewriteUploadedLinks(body,file.path,available,kind,slug,logPlans));}
     changes.push(...updateEntryChanges(snapshot,{kind,slug,metadata,...(body!==undefined?{body}:{})}));
   }
   return changes;
