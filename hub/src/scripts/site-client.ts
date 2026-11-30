@@ -95,7 +95,10 @@ async function openSearch(event?: Event) {
     command.style.cssText='display:inline-flex;margin:0 0 1rem;color:var(--accent);font-size:.9rem';
     document.querySelector('#global-search')?.before(command);
   }
-  if (searchLoaded) return;
+  if (searchLoaded) {
+    dialog?.querySelector<HTMLInputElement>(".pagefind-ui__search-input")?.focus();
+    return;
+  }
   try {
     if (import.meta.env.DEV) {
       document.querySelector("#search-hint")!.textContent =

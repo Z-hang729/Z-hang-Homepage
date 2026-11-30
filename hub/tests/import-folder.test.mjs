@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { parse } from 'yaml';
 import { createMarkdownProcessor } from '@astrojs/markdown-remark';
-import { importFolder, importUploadedFiles, safeSlug, safeRelativePath, validateUploadFiles, normalizeMetadata, inertImportedMarkdown, MAX_FILE_BYTES } from '../scripts/lib/importer.mjs';
+import { importFolder, importUploadedFiles, previewFolderImport, safeSlug, safeRelativePath, validateUploadFiles, normalizeMetadata, inertImportedMarkdown, MAX_FILE_BYTES } from '../scripts/lib/importer.mjs';
 
 async function fixture(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'academic-import-test-'));
@@ -48,6 +48,31 @@ test('repeated import refuses to overwrite an existing project', async (t) => {
   const result = await importFolder({ source, root: site, kind: 'research', metadata: { title: 'TiO' } }); const before = await fs.readFile(path.join(result.contentPath, 'index.md'), 'utf8');
   await put(source, 'README.md', '# Replacement'); await assert.rejects(importFolder({ source, root: site, kind: 'research', metadata: { title: 'TiO' } }), /already exists/);
   assert.equal(await fs.readFile(path.join(result.contentPath, 'index.md'), 'utf8'), before);
+});
+
+test('folder preview shows the actual import plan without writing and detects existing destinations', async (t) => {
+  const { source, site } = await fixture(t);
+  const readme = '# Observation\n\nA synthetic observation fixture.';
+  await put(source, 'README.md', readme);
+  await put(source, 'Example/README.md', '# A nested README\n\nThis is not the project overview.');
+  await put(source, 'Example/lecture.md', '# Lecture');
+  await put(source, 'cover.png', 'image fixture');
+  await put(source, 'raw/frame.fits', 'raw fixture');
+  const options = { source, root: site, kind: 'research', metadata: { title: 'Solar test' } };
+  const plan = await previewFolderImport(options);
+  assert.equal(plan.slug, 'solar-test');
+  assert.equal(plan.readme, 'README.md');
+  assert.equal(plan.cover, 'cover.png');
+  assert.equal(plan.metadata.description, 'A synthetic observation fixture.');
+  assert.equal(plan.contentPath, path.join(site, 'src', 'content', 'research', 'solar-test'));
+  assert.deepEqual(await fs.readdir(site), []);
+  assert.equal(await fs.readFile(path.join(source, 'README.md'), 'utf8'), readme);
+
+  const result = await importFolder(options);
+  assert.deepEqual(result.copied, plan.files);
+  assert.deepEqual(result.omitted, plan.omitted);
+  assert.equal(plan.omitted[0].path, 'raw/frame.fits');
+  await assert.rejects(previewFolderImport(options), /already exists/);
 });
 
 test('upload validation rejects traversal, case collisions, malformed encoding, and missing metadata before writing', async (t) => {

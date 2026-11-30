@@ -5,10 +5,16 @@ import HomeSection from '../components/HomeSection.astro';
 import { homepageSections } from '../lib/site';
 import type { HomepageSection } from '../lib/site';
 import { sortLatest } from '../lib/content';
-const research = sortLatest((await getCollection('research')).filter(entry => entry.data.featured)).slice(0, 3);
-const notes = sortLatest(await getCollection('notes')).slice(0, 3);
-const logs = sortLatest(await getCollection('logs')).slice(0, 3);
-const projects = sortLatest((await getCollection('projects')).filter(entry => entry.data.featured)).slice(0, 2);
+import { readKnowledgeNodes } from '../../scripts/knowledge-source.mjs';
+import { selectHomepageEntries, selectHomepageLogs } from '../lib/public-discovery.mjs';
+const sources = new Map(readKnowledgeNodes().map(node => [node.id, node] as const));
+const [researchEntries, noteEntries, logEntries, projectEntries] = await Promise.all([
+  getCollection('research'), getCollection('notes'), getCollection('logs'), getCollection('projects'),
+]);
+const research = selectHomepageEntries(sortLatest(researchEntries), 'research', sources, { featured: true });
+const notes = selectHomepageEntries(sortLatest(noteEntries), 'note', sources);
+const logs = selectHomepageLogs(sortLatest(logEntries), sources);
+const projects = selectHomepageEntries(sortLatest(projectEntries), 'project', sources, { featured: true, limit: 2 });
 const sections = homepageSections.filter(section => section.visible);
 type SectionGroup = { section: HomepageSection; focus?: HomepageSection; columns?: HomepageSection[] };
 const groups: SectionGroup[] = [];

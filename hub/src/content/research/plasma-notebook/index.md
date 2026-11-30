@@ -5,6 +5,7 @@ date: 2026-09-14
 updated: 2026-09-28
 status: Planning
 tags: [Space Physics, Plasma Physics, Mathematical Models]
+searchAliases: [空间等离子体笔记, 等离子体振荡, 电子流体模型]
 featured: true
 demo: true
 cover: /images/solar-study.svg

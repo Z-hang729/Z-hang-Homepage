@@ -150,3 +150,12 @@ Cloudflare Worker `https://z-hang-owner-cms.zhang-owner-worker.workers.dev` 已�
 当前真实可用上传路径为 GitHub Releases 的安全流式转发，入口容量为 `100000000` 字节；GitHub 单 asset 的平台容量小于 2 GiB，不代表当前 Worker 入口可以接收这么大的请求。文件数量和整批累计容量没有旧的应用级限制。超过转发入口的文件需要已配置的对象存储直传。
 
 R2 账户查询实际返回 `10042: Please enable R2 through Cloudflare Dashboard`，尚未完成账户本人开通/账单确认。大文件预签名直传、multipart 和恢复代码已实现并经过模拟验证，但真实 R2 bucket、凭据和多 GB 上传未验证；生产仍保持原单仓库 GitHub App 授权范围，没有自动扩大授权或创建资产仓库。
+
+## 2026-11-30 维护批次
+
+- `npm run check` 检查 249 个文件，0 错误、0 警告，19 条既有提示。`npm run lint` 与 370 项测试通过。
+- 生产子路径构建生成 59 页，Pagefind 收录 56 页，1,801 个本地链接、资源和锚点通过检查。
+- Chrome 使用 CSS 视口宽度判断溢出，核验 320、390、768、850、851、900、1024 与 1440 px 下的六个页面及中英文界面。新版 390 px 首页的页面宽度为 390 px。
+- 实际 Pagefind 索引中，中英文模式均可用「电磁学」和 Maxwell 找到 Electromagnetism。课程页提供讲义入口。公开讲义 HTTP 200，5,496,678 字节，SHA-256 与文件记录一致。
+- 本地生产预览验证了主题、筛选、时间视图、KaTeX、Mermaid、PDF、移动菜单、目录折叠和只读 Admin，无控制台错误或站内失败请求。首页示例默认折叠，三条科研动态各有独立日志链接。RSS 当前包含一条真实公开课程记录。
+- CLI 合成夹具验证 `--dry-run` 列出 README 和略过的 FITS 文件，预览保留源目录与目标目录。导入测试还验证计划与正式结果一致以及重名时停止。

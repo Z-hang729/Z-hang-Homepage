@@ -4,6 +4,7 @@ description: A demonstration project template for organizing configuration, prov
 date: 2026-09-22
 updated: 2026-09-27
 tags: [Scientific Computing, Python, Reproducibility]
+searchAliases: [可复现科研工作流, 科研数据溯源]
 featured: true
 demo: true
 techStack: [Python, Git, YAML, Markdown]

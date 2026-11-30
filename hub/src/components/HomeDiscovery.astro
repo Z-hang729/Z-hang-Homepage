@@ -1,0 +1,31 @@
+---
+interface Props {
+  hasPublished: boolean;
+  hasExamples: boolean;
+  emptyLabel: string;
+  examplesLabel: string;
+}
+const { hasPublished, hasExamples, emptyLabel, examplesLabel } = Astro.props;
+---
+{!hasPublished && <p class="muted">{emptyLabel}</p>}
+{hasPublished ? <slot /> : hasExamples && (
+  <details class="homepage-examples" data-pagefind-ignore>
+    <summary>{examplesLabel}</summary>
+    <slot />
+  </details>
+)}
+<style>
+  .homepage-examples {
+    margin-top: 0.75rem;
+  }
+  .homepage-examples > summary {
+    width: fit-content;
+    min-height: 2.75rem;
+    padding-block: 0.5rem;
+    cursor: pointer;
+    color: var(--accent);
+  }
+  .homepage-examples[open] > summary {
+    margin-bottom: 0.75rem;
+  }
+</style>

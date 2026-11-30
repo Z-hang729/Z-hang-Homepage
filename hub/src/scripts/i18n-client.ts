@@ -12,6 +12,9 @@ const DICTIONARY: Record<string, string> = {
   'Research progress timeline': '研究进展时间线', 'Research progress summary': '研究进展概览', 'Current status': '当前状态', 'Expand all': '全部展开', 'Collapse all': '全部收起', 'Read full log →': '阅读完整日志 →', 'No logs match these filters.': '没有符合筛选条件的日志。', 'No research logs yet.': '尚无研究日志。', Example: '示例',
   Copy: '复制', 'Copy code': '复制代码', 'Enlarge ↗': '放大 ↗', 'Close ×': '关闭 ×', 'Close enlarged figure': '关闭放大图表', 'Download Original ↓': '下载原始文件 ↓',
   Open: '打开', 'Open PDF': '打开 PDF', 'PDF DOCUMENT': 'PDF 文档', 'Preview document': '预览文档', Use: '使用', 'if your browser does not show the preview.': '如果浏览器未显示预览。',
+  'Course progress': '课程进度', 'Available here': '本站已收录', Instructor: '授课教师',
+  'Easier to browse, search, and import': '改进浏览、搜索和导入',
+  'Mobile navigation fits narrow screens, course notes can be found by Chinese titles, research updates link to their own log, and folder imports can be previewed before writing files.': '改善窄屏导航，课程笔记支持按中文名称搜索，科研动态直达各自的日志，导入文件夹前可以先预览。',
   'Skip to content': '跳转到正文', 'Back to top ↑': '返回顶部 ↑', 'Source on GitHub ↗': '在 GitHub 查看源代码 ↗', 'Owner sign in': '所有者登录',
   'Between the': '在', 'Sun & the code.': '太阳与代码之间。', 'Undergraduate student · 2024': '本科生 · 2024',
   CURRENTLY: '当前', Researching: '研究中', Learning: '学习中',
@@ -61,6 +64,10 @@ function translate(value: string, selected: Language): string {
   if (Object.hasOwn(DICTIONARY, text)) return DICTIONARY[text];
   let match = text.match(/^(\d+) entr(?:y|ies)$/);
   if (match) return `${match[1]} 条记录`;
+  match = text.match(/^(\d+) reading chapters?$/);
+  if (match) return `${match[1]} 篇阅读章节`;
+  match = text.match(/^(\d+) attached files?$/);
+  if (match) return `${match[1]} 份附件`;
   match = text.match(/^(\d+) logs?$/);
   if (match) return `${match[1]} 条日志`;
   match = text.match(/^(\d+) examples?$/);

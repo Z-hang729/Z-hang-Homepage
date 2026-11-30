@@ -2,6 +2,7 @@
   width: calc(100% + 35px);
   margin-left: -5px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 
@@ -232,12 +233,14 @@
   to { transform: translateX(16px) scale(1.02); opacity: 1; }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 850px) {
   .hero-animation-library {
     width: 100%;
     margin-left: 0;
   }
+}
 
+@media (max-width: 720px) {
   .hero-animation-stage {
     min-height: 0;
   }
@@ -250,11 +253,9 @@
     display: block;
   }
 
-  .hero-animation-options {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-bottom: 3px;
-    scrollbar-width: thin;
+  .hero-animation-option {
+    min-height: 26px;
+    padding-inline: 3px;
   }
 }
 

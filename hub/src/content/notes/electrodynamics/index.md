@@ -7,6 +7,11 @@ tags:
   - Physics
   - Electromagnetism
   - Course Notes
+searchAliases:
+  - 电磁学
+  - 电动力学
+  - 麦克斯韦方程
+  - Electrodynamics
 featured: true
 demo: false
 attachments: []

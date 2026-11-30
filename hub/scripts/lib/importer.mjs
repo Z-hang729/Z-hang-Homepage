@@ -150,7 +150,7 @@ async function ensureAbsent(target) {
   catch (error) { if (error.code !== 'ENOENT') throw error; }
 }
 
-export async function importFolder({ source, root = process.cwd(), kind, metadata = {}, sourceLabel, priorOmitted = [] }) {
+async function planFolderImport({ source, root = process.cwd(), kind, metadata = {}, sourceLabel, priorOmitted = [] }) {
   source = path.resolve(source); root = path.resolve(root);
   const base = '/';
   await rejectSymlinkOutput(root, root);
@@ -162,7 +162,8 @@ export async function importFolder({ source, root = process.cwd(), kind, metadat
     if (readingPaths.has(canonical)) throw new Error('Markdown and MDX files have colliding reading paths. Rename one of the source documents before importing.');
     readingPaths.add(canonical);
   }
-  const readmeFile = files.find((file) => /(^|\/)readme\.(md|mdx)$/i.test(file.path));
+  const readmeFile = files.find((file) => /^readme\.(md|mdx)$/i.test(file.path))
+    || files.find((file) => /(^|\/)readme\.(md|mdx)$/i.test(file.path));
   const readme = readmeFile ? extractBody(await fs.readFile(readmeFile.source, 'utf8')) : { body: '', metadata: {} };
   const data = normalizeMetadata(kind, { ...readme.metadata, ...metadata }, path.basename(sourceLabel || source), readme.body);
   const slug = safeSlug(metadata.slug || data.title);
@@ -172,6 +173,22 @@ export async function importFolder({ source, root = process.cwd(), kind, metadat
   const available = new Set(files.map((file) => file.path));
   const manifestFiles = files.map((file) => ({ path: file.path, bytes: file.bytes, type: classifyFile(file.path), url: assetUrl(kind, slug, file.path, base), ...(classifyFile(file.path) === 'markdown' ? { readingUrl: documentUrl(kind, slug, file.path, base) } : {}) }));
   const cover = manifestFiles.find((file) => file.type === 'image' && /(^|\/)(cover|thumbnail|poster)\./i.test(file.path)) || manifestFiles.find((file) => file.type === 'image');
+  return { source, root, base, files, omitted, readmeFile, readme, data, slug, targetContent, targetAssets, available, manifestFiles, cover };
+}
+
+/** Evaluate the same source and destinations as a real import without creating any files. */
+export async function previewFolderImport(options) {
+  const plan = await planFolderImport(options);
+  return {
+    kind: options.kind, slug: plan.slug, contentPath: plan.targetContent, assetPath: plan.targetAssets,
+    metadata: plan.data, readme: plan.readmeFile?.path, cover: plan.cover?.path,
+    files: plan.manifestFiles, omitted: plan.omitted,
+  };
+}
+
+export async function importFolder(options) {
+  const { kind, sourceLabel } = options;
+  const { source, root, base, files, omitted, readmeFile, readme, data, slug, targetContent, targetAssets, available, manifestFiles, cover } = await planFolderImport(options);
   const attachments = manifestFiles.filter((file) => !/(^|\/)readme\.(md|mdx)$/i.test(file.path)).map((file) => ({ title: file.path, url: file.type === 'markdown' ? file.readingUrl : file.url, type: file.type }));
   const documents = manifestFiles.filter((file) => file.type === 'markdown').map((file) => ({ title: path.basename(file.path).replace(/\.(md|mdx)$/i, ''), path: readingPath(file.path), url: file.readingUrl }));
   const frontmatter = { ...data, ...(cover ? { cover: cover.url } : {}), attachments, documents };

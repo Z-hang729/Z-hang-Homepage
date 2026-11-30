@@ -129,7 +129,7 @@ try {
   });
   await go("/");
   await evaluate(
-    "localStorage.setItem('zh-theme','light');document.documentElement.dataset.theme='light'",
+    "localStorage.setItem('zh-theme','light');localStorage.setItem('zh-language','en');document.documentElement.dataset.theme='light'",
   );
   await screenshot("home-desktop");
   await screenshot("home-viewport", false);
@@ -156,6 +156,34 @@ try {
   await until("document.querySelectorAll('.pagefind-ui__result').length>0");
   await screenshot("search");
   await evaluate("document.querySelector('[data-search-close]').click()");
+  const courseURL = `${base}/notes/electrodynamics/`;
+  for (const language of ["en", "zh-CN"]) {
+    await evaluate(`localStorage.setItem('zh-language', ${JSON.stringify(language)})`);
+    await go("/");
+    await until(`document.documentElement.lang === ${JSON.stringify(language)}`);
+    await evaluate("document.querySelector('[data-search-open]').click()");
+    await until("document.activeElement?.matches('.pagefind-ui__search-input')");
+    for (const term of ["电磁学", "Maxwell"]) {
+      await evaluate(`(() => {
+        const input = document.querySelector('.pagefind-ui__search-input');
+        input.value = ${JSON.stringify(term)};
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      })()`);
+      await until(`(() => {
+        const message = document.querySelector('.pagefind-ui__message')?.textContent || '';
+        return /^(?:[0-9]+ results? for |找到 [0-9]+ 条)/i.test(message.trim())
+          && message.includes(${JSON.stringify(term)})
+          && [...document.querySelectorAll('.pagefind-ui__result-link')].some(
+            (link) => new URL(link.href).pathname === ${JSON.stringify(courseURL)}
+          );
+      })()`);
+    }
+    await evaluate("document.querySelector('[data-search-close]').click()");
+    await evaluate("document.querySelector('[data-search-open]').click()");
+    assert.equal(await evaluate("document.activeElement?.matches('.pagefind-ui__search-input')"), true);
+    await evaluate("document.querySelector('[data-search-close]').click()");
+  }
+  await evaluate("localStorage.setItem('zh-language','en')");
   await go("/research/");
   await evaluate("document.querySelector('[data-view=timeline]').click()");
   assert.equal(
@@ -189,7 +217,7 @@ try {
   await screenshot("home-mobile");
   await screenshot("home-mobile-viewport", false);
   assert.equal(
-    await evaluate("document.documentElement.scrollWidth<=innerWidth"),
+    await evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"),
     true,
     "Homepage mobile overflow",
   );
@@ -200,6 +228,20 @@ try {
     ),
     "true",
   );
+  assert.equal(
+    await evaluate(`(() => {
+      const header = document.querySelector('.header-actions');
+      const menu = document.querySelector('#main-nav');
+      const links = [...menu.querySelectorAll('.mobile-contact')];
+      const toolbarLinks = [...header.querySelectorAll('.desktop-contact')];
+      return header.getBoundingClientRect().right <= document.documentElement.clientWidth
+        && links.length === toolbarLinks.length
+        && links.every((link, index) => link.href === toolbarLinks[index].href && link.getClientRects().length > 0)
+        && !toolbarLinks.some(link => link.getClientRects().length > 0);
+    })()`),
+    true,
+    "Phone header controls fit and contact links remain available in the expanded navigation",
+  );
   await screenshot("mobile-menu");
   for (const route of [
     "/research/",
@@ -208,13 +250,15 @@ try {
     "/about/",
     "/cv/",
     "/publications/",
+    "/files/",
+    "/notes/electrodynamics/",
     "/notes/space-plasma-physics/",
     "/research/tio-image-alignment/",
     "/admin/",
   ]) {
     await go(route);
     assert.equal(
-      await evaluate("document.documentElement.scrollWidth<=innerWidth"),
+      await evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"),
       true,
       "Mobile overflow at " + route,
     );
@@ -236,11 +280,15 @@ try {
   assert.match(pdf.headers.get("content-type") || "", /pdf/);
   const pdfBody = Buffer.from(await pdf.arrayBuffer());
   assert.equal(pdfBody.subarray(0, 5).toString(), "%PDF-");
-  for(const width of [1280,768,320]) {
-    await call('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<=768});
-    for(const route of ['/','/research/','/notes/space-plasma-physics/']) {
+  for (const width of [1440, 1280, 768, 320]) {
+    await call('Emulation.setDeviceMetricsOverride', {width, height: 900, deviceScaleFactor: 1, mobile: width <= 768});
+    for (const route of ['/', '/research/', '/notes/space-plasma-physics/', '/files/']) {
       await go(route);
-      assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,`${width}px overflow at ${route}`);
+      assert.equal(
+        await evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'),
+        true,
+        `${width}px overflow at ${route}`,
+      );
     }
   }
   if (process.env.QA_ADMIN_URL) {
@@ -276,6 +324,7 @@ try {
       "desktop and mobile pages",
       "theme and persistence",
       "Pagefind full-text search",
+      "Chinese alias and English full-text search in both interface languages",
       "archive filters and timeline",
       "KaTeX",
       "Mermaid",

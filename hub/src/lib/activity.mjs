@@ -1,14 +1,19 @@
 /** Public activity is a view of dated authoritative records, never an independent blog. */
 export const ACTIVITY_TYPES = {research:'New research project',log:'Research update',note:'Published note',chapter:'New course chapter',project:'Project update',figure:'New figure',package:'Published research package',milestone:'Academic milestone'};
 export function activityDate(value) {if(value instanceof Date){if(!Number.isFinite(+value))return null;value=value.toISOString().slice(0,10);}if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return null;const date=new Date(`${value}T00:00:00Z`);return Number.isFinite(+date)&&date.toISOString().slice(0,10)===value?value:null;}
-function isPublished(node){const data=node.metadata||node;return (node.visibility||data.visibility)==='public'&&data.draft!==true&&data.demo!==true&&['published','public'].includes(String(data.publicationStatus||node.publicationStatus||'').toLowerCase());}
+export function isPublishedActivitySource(node, {includeDemo = false} = {}) {
+  const data = node?.metadata || node;
+  return Boolean(data && (node.visibility || data.visibility) === 'public'
+    && data.draft !== true && (includeDemo || data.demo !== true)
+    && ['published', 'public'].includes(String(data.publicationStatus || node.publicationStatus || '').toLowerCase()));
+}
 function typeOf(node){if(node.type==='note'&&node.parent)return 'chapter';return node.type;}
 export function deriveActivity(nodes=[],{milestones=[]}={}) {
   const events=new Map(),sources=new Map(nodes.map(node=>[node.id,node]));
   for(const node of [...nodes,...milestones]){
-    const data=node.metadata||node,type=typeOf(node);if(!ACTIVITY_TYPES[type]||!isPublished(node))continue;
+    const data=node.metadata||node,type=typeOf(node);if(!ACTIVITY_TYPES[type]||!isPublishedActivitySource(node))continue;
     // A public child must not advertise a draft, private, or demonstration parent.
-    if(node.parent&&!isPublished(sources.get(node.parent)||{}))continue;
+    if(node.parent&&!isPublishedActivitySource(sources.get(node.parent)))continue;
     const published=activityDate(data.publishedAt||data.date||data.createdAt);if(!published)continue;
     const updated=activityDate(data.updated||data.updatedAt),isUpdate=Boolean(updated&&updated>published&&['note','research','project','log','chapter'].includes(type));
     const eventType=isUpdate?`${type}-updated`:`${type}-published`,date=isUpdate?updated:published,id=`${node.id}:${eventType}`;

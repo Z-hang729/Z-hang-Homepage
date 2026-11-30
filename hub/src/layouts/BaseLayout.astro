@@ -40,11 +40,15 @@ const searchType=/^\/research\/[^/]+\/logs\//.test(current)?'Research log':curre
           <span class="logo-symbol">Z<svg viewBox="0 0 40 40" aria-hidden="true"><ellipse cx="20" cy="20" rx="23" ry="10" transform="rotate(-35 20 20)"/></svg></span>
           <span><span data-owner-field="displayName">{profile.displayName}</span><span class="logo-dot">.</span></span>
         </a>
-        <nav id="main-nav" aria-label="Main navigation">{mainNavigation.map(item => <a href={url(item.href)} aria-current={(item.href === '/' ? current === '/' : current.startsWith(item.href)) ? 'page' : undefined}>{item.label}</a>)}</nav>
+        <nav id="main-nav" aria-label="Main navigation">
+          {mainNavigation.map(item => <a href={url(item.href)} aria-current={(item.href === '/' ? current === '/' : current.startsWith(item.href)) ? 'page' : undefined}>{item.label}</a>)}
+          {profile.github && <a class="mobile-contact" href={profile.github}>GitHub</a>}
+          {profile.email && <a class="mobile-contact" href={`mailto:${profile.email}`}>Email</a>}
+        </nav>
         <div class="header-actions">
           <button class="search-trigger" data-search-open aria-controls="search-dialog" aria-expanded="false" aria-label="Search the website"><Icon name="search" size={17}/><span>Search</span><kbd>⌘ K</kbd></button>
-          {profile.github && <a class="icon-button" href={profile.github} aria-label="GitHub"><Icon name="github"/></a>}
-          {profile.email && <a class="icon-button" href={`mailto:${profile.email}`} aria-label="Email"><Icon name="mail"/></a>}
+          {profile.github && <a class="icon-button desktop-contact" href={profile.github} aria-label="GitHub"><Icon name="github"/></a>}
+          {profile.email && <a class="icon-button desktop-contact" href={`mailto:${profile.email}`} aria-label="Email"><Icon name="mail"/></a>}
           {profile.languageSwitcherEnabled !== false && <button class="language-toggle" type="button" data-language-toggle aria-label="Switch Chinese and English" title="Switch Chinese and English"><span data-language-current>中</span><span aria-hidden="true"> / </span><span>EN</span></button>}
           <button class="icon-button theme-toggle" aria-label="Switch to dark theme" title="Switch color theme"><Icon name="sun"/></button>
           <button class="icon-button menu-toggle" aria-expanded="false" aria-controls="main-nav" aria-label="Open navigation"><Icon name="menu"/></button>

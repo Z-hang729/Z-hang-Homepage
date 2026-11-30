@@ -11,6 +11,7 @@ import {readKnowledgeGraph} from '../../scripts/knowledge-source.mjs';
 import {connectionsFor} from '../lib/knowledge.mjs';
 import {getCourseChapters,getChapterNeighbors,chapterIdentity} from '../lib/notes.mjs';
 import { getFiles } from '../lib/file-records';
+import { originalDownloadURL } from '../lib/files.mjs';
 import { url, siteConfig, profile } from '../lib/site';
 import { allEntries, dateLabel, entryPath, escapeXML, readingMinutes, sortLatest, tagSlug,getDocuments } from '../lib/content';
 import type { Heading, HubEntry } from '../lib/content';
@@ -22,6 +23,7 @@ const noteData = entry.collection === 'notes' ? entry.data : undefined;
 const researchData = entry.collection === 'research' ? entry.data : undefined;
 const projectData = entry.collection === 'projects' ? entry.data : undefined;
 const title = documentTitle || data.title;
+const searchAliases = documentPath ? [] : entry.data.searchAliases;
 const sectionName = { research: 'Research', notes: 'Notes', projects: 'Projects' }[entry.collection];
 const entries = await allEntries();
 const siblings = sortLatest(entries.filter((item) => item.collection === entry.collection));
@@ -44,6 +46,10 @@ const pdfs = data.attachments.filter((file) => file.type?.toLowerCase() === 'pdf
 const otherFiles = data.attachments.filter((file) => !pdfs.includes(file));
 const explicitFiles=new Set([...(data.relatedFiles||[]),...(data.relations||[]).filter((relation:any)=>relation.target.startsWith('file:')).map((relation:any)=>relation.target.slice(5).split('#')[0])]);
 const storedFiles = getFiles().filter(file=>explicitFiles.has(file.id)||(!documentPath&&getFiles({kind:entry.collection,slug:entry.id}).some(item=>item.id===file.id)));
+const courseMaterialCount = noteData && !documentPath ? new Set([
+  ...storedFiles.map((file) => url(originalDownloadURL(file))),
+  ...data.attachments.filter((file) => !['markdown', 'mdx'].includes(file.type?.toLowerCase() || '')).map((file) => url(file.url)),
+]).size : 0;
 const toc = [...headings.filter((heading) => heading.depth === 2 || heading.depth === 3),
   ...(data.documents.length ? [{ depth: 2, slug: 'files', text: 'Course files' }] : []),
   ...(logs.length ? [{ depth: 2, slug: 'research-log', text: 'Research log' }] : []),
@@ -87,8 +93,13 @@ function treeHTML(tree: Tree): string {
       <div class="article-kicker"><span class="eyebrow">{sectionName} / {noteData ? noteData.category : 'Field notebook'}</span>{data.demo && <span class="demo-label">Demo</span>}</div>
       <h1 data-i18n-skip data-pagefind-meta="title">{title}</h1>
       <p class="article-description" data-pagefind-meta="description">{data.description}</p>
+      {searchAliases.length > 0 && <p hidden aria-hidden="true" data-i18n-skip data-pagefind-weight="5">{searchAliases.join(' · ')}</p>}
       <div class="article-meta"><span>Updated <time datetime={data.updated.toISOString()}>{dateLabel(data.updated)}</time></span><span>{reading} min read</span>{(researchData || projectData) && <span class={`status status-${(researchData?.status || projectData!.status).toLowerCase().replaceAll(' ', '-')}`}>{researchData?.status || projectData!.status}</span>}{noteData && <span>{noteData.semester} · {noteData.course}{noteData.courseCode && ` (${noteData.courseCode})`}{noteData.courseType && ` · ${noteData.courseType}`}</span>}</div>
-      {noteData && <div class="course-progress"><span>Archive progress <strong>{noteData.progress}%</strong></span><progress value={noteData.progress} max="100" aria-label="Course notes archive progress">{noteData.progress}%</progress></div>}
+      {noteData && !documentPath && <div class="course-summary">
+        {noteData.instructor && <p><span>Instructor</span> · <span data-i18n-skip>{noteData.instructor}</span></p>}
+        <p><span>Available here</span> · <span>{chapters.length} reading {chapters.length === 1 ? 'chapter' : 'chapters'}</span> · <span>{courseMaterialCount} attached {courseMaterialCount === 1 ? 'file' : 'files'}</span></p>
+        <div class="course-progress"><span>Course progress <strong>{noteData.progress}%</strong></span><progress value={noteData.progress} max="100" aria-label="Course progress">{noteData.progress}%</progress></div>
+      </div>}
       <div class="article-tags">{data.tags.map((tag) => <a class="tag" href={url(`/tags/${tagSlug(tag)}/`)} data-pagefind-filter="tag">{tag}</a>)}</div>
       <div class="article-resources" data-pagefind-ignore>{workspaceURL && <a href={workspaceURL}>Research workspace ↗</a>}{data.github && <a href={url(data.github)} rel="noopener noreferrer">GitHub ↗</a>}{data.paper && <a href={url(data.paper)}>Paper ↗</a>}{data.data && <a href={url(data.data)}>Dataset ↗</a>}{projectData?.demoUrl && <a href={url(projectData.demoUrl)}>Demo ↗</a>}{projectData?.documentation && <a href={url(projectData.documentation)}>Documentation ↗</a>}{data.links.map((link) => <a href={url(link.url)}>{link.title} ↗</a>)}<button class="text-button" type="button" data-share>Copy page link ↗</button></div>
     </header>
@@ -130,6 +141,8 @@ function treeHTML(tree: Tree): string {
   }
 </script>
 <style>
+  .course-summary{color:var(--muted);font-size:.8rem;margin-bottom:1.15rem}
+  .course-summary>p{margin:.3rem 0;overflow-wrap:anywhere}
   .reading-progress{display:block;width:100%;height:3px;border:0;accent-color:var(--accent);margin:1rem 0 2rem}
   .reference-list pre{max-width:100%;overflow:auto;padding:.8rem;font-size:.75rem;background:var(--surface);border-radius:6px}
   .reading-shell{padding-top:2.5rem;padding-bottom:5rem}.breadcrumb{display:flex;flex-wrap:wrap;gap:.5rem;font-size:.75rem;color:var(--muted,#667085);margin-bottom:2rem}.breadcrumb a{text-decoration:none}.article-kicker{display:flex;gap:.8rem;align-items:center}.reading-header{max-width:840px;margin-bottom:1.6rem}.reading-header h1{font-size:clamp(2.2rem,4.5vw,3.8rem);letter-spacing:-.04em;line-height:1.12;margin:.8rem 0 1rem}.article-description{font-size:1.1rem;max-width:720px;line-height:1.65;color:var(--muted,#667085)}.article-meta{display:flex;flex-wrap:wrap;align-items:center;gap:.8rem 1.25rem;font-size:.8rem;color:var(--muted,#667085);margin:1.3rem 0}.article-tags{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:1rem}.article-resources{display:flex;gap:1.2rem;flex-wrap:wrap;margin-top:1.2rem;font-size:.8rem}.text-button{border:0;background:none;padding:0;color:var(--accent,#3388a8);font:inherit;cursor:pointer}.demo-notice{border:1px solid var(--border,#dde5e8);padding:.9rem 1.1rem;border-radius:10px;color:var(--muted,#667085);font-size:.85rem;line-height:1.7;margin:1.5rem 0 2rem;max-width:850px}.demo-label{padding:.1rem .45rem;border:1px solid var(--border,#dde5e8);border-radius:4px;text-transform:uppercase;font-size:.6rem;letter-spacing:.08em;vertical-align:middle}.reading-layout{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:clamp(2rem,5vw,5rem);align-items:start}.reading-main{min-width:0;max-width:850px}.toc{position:sticky;top:105px;font-size:.78rem;border-left:1px solid var(--border,#dde5e8);padding-left:1.4rem;max-height:calc(100vh - 140px);overflow:auto}.toc summary{font-weight:600;list-style:none;display:flex;justify-content:space-between;cursor:pointer}.toc summary::-webkit-details-marker{display:none}.toc-links{list-style:none;margin:1rem 0 0;padding:0}.toc-links li{margin:.55rem 0}.toc-links a{color:var(--muted,#667085);text-decoration:none;line-height:1.5;display:block;border-left:2px solid transparent;padding-left:.5rem}.toc-links a[aria-current]{color:var(--accent,#3388a8);border-color:currentColor}.toc-nested{padding-left:.7rem;font-size:.72rem}.article-section{margin-top:3rem;padding-top:.5rem}.article-section h2{font-size:1.55rem;letter-spacing:-.02em}.section-description{color:var(--muted,#667085);font-size:.9rem;line-height:1.6}.resource-list{list-style:none;padding:0}.resource-list li{display:flex;align-items:center;justify-content:space-between;gap:1rem;border-bottom:1px solid var(--border,#dde5e8);padding:.85rem 0}.resource-list li span{font-size:.65rem;color:var(--muted,#667085)}.research-log{list-style:none;padding:0}.research-log>li{display:grid;grid-template-columns:105px 1fr;gap:1.5rem;padding:1rem 0 1.5rem;border-top:1px solid var(--border,#dde5e8)}.research-log time{font-size:.75rem;color:var(--muted,#667085);padding-top:.3rem}.research-log h3{font-size:1rem;margin:0 0 .5rem}.log-body{font-size:.9rem}.course-progress{max-width:400px;font-size:.75rem;color:var(--muted,#667085)}.course-progress>span{display:flex;justify-content:space-between}.course-progress progress{height:5px;width:100%;accent-color:var(--accent,#3388a8);margin-top:.4rem}.file-tree{padding:1rem 1.2rem;background:var(--surface,#f3f7f8);border:1px solid var(--border,#dde5e8);border-radius:10px;font-size:.85rem}.file-tree :global(ul){list-style:none;margin:.35rem 0;padding-left:1.1rem}.file-tree :global(ul ul){border-left:1px solid var(--border,#dde5e8)}.file-tree :global(li){padding:.2rem 0}.file-tree :global(summary){cursor:pointer;font-weight:600}.related-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem}.related-card{padding:1rem;border:1px solid var(--border,#dde5e8);border-radius:10px;text-decoration:none}.related-card h3{font-size:1rem;line-height:1.4}.related-card p{font-size:.8rem;color:var(--muted,#667085);line-height:1.5}.article-footer{margin-top:3rem;padding-top:1.5rem;border-top:1px solid var(--border,#dde5e8)}.article-footer>p{font-size:.75rem;color:var(--muted,#667085)}.article-source{display:flex;gap:1rem;font-size:.8rem}.reading-neighbors{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:2rem}.reading-neighbors a{padding:1rem;border:1px solid var(--border,#dde5e8);border-radius:10px;text-decoration:none}.reading-neighbors a:last-child{text-align:right}.reading-neighbors small,.reading-neighbors strong{display:block}.reading-neighbors small{font-size:.7rem;color:var(--muted,#667085);margin-bottom:.4rem}.reading-neighbors strong{font-size:.9rem;line-height:1.5}.reference-list{font-size:.9rem;line-height:1.8;padding-left:1.3rem}.reference-list li{margin:.65rem 0}

@@ -1,3 +1,6 @@
+- date: '2026-11-30'
+  title: Easier to browse, search, and import
+  description: Mobile navigation fits narrow screens, course notes can be found by Chinese titles, research updates link to their own log, and folder imports can be previewed before writing files.
 - date: '2026-10-02'
   title: An academic hub, taking shape
   description: Initial local version with structured research, course notes, static search, folder import, and local content administration. Public deployment is pending repository setup.
