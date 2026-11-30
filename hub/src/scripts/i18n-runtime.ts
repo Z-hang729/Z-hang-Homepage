@@ -14,6 +14,7 @@ const DICTIONARY: Record<string, string> = {
   Open: '打开', 'Open PDF': '打开 PDF', 'PDF DOCUMENT': 'PDF 文档', 'Preview document': '预览文档', Use: '使用', 'if your browser does not show the preview.': '如果浏览器未显示预览。',
   'Course progress': '课程进度', 'Available here': '本站已收录', Instructor: '授课教师',
   'Reference unavailable': '引用暂不可访问',
+  'Research plan': '研究计划', 'Research Workspace': '研究工作区',
   'Search logs': '搜索日志', 'Title or summary': '标题或摘要', 'Log type': '日志类型',
   'Timeline link': '时间线链接', 'Linked log shown alongside matching entries.': '已同时显示链接所指的日志。',
   Experiment: '实验', Result: '结果',
@@ -61,6 +62,8 @@ const DICTIONARY: Record<string, string> = {
 
 const textOriginals = new WeakMap<Text, { original: string; lastApplied: string }>();
 const attributeOriginals = new WeakMap<Element, Map<string, { original: string; lastApplied: string }>>();
+const localizedAttributes = ['aria-label', 'title', 'placeholder', 'alt'] as const;
+const attributeSelector = localizedAttributes.map(attribute => `[${attribute}]`).join(',');
 const normalise = (value: string) => value.replace(/\s+/g, ' ').trim();
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 function translate(value: string, selected: Language): string {
@@ -111,6 +114,13 @@ function translate(value: string, selected: Language): string {
   if (match) return `${match[1]} 条结果`;
   match = text.match(/^(\d+) published activit(?:y|ies)$/);
   if (match) return `${match[1]} 条公开动态`;
+  match = text.match(/^(\d+) (card|dataset|explicit run|research record|dated record|file)s?$/);
+  if (match) {
+    const units: Record<string, string> = {card:'张卡片', dataset:'个数据集', 'explicit run':'次已记录的运行', 'research record':'条科研记录', 'dated record':'条有日期的记录', file:'个文件'};
+    return `${match[1]} ${units[match[2]]}`;
+  }
+  match = text.match(/^(\d{4}) [–—-] Present$/);
+  if (match) return `${match[1]} 年至今`;
   if (text.includes(' · ')) return text.split(' · ').map(part => translate(part, selected)).join(' · ');
   if (text.includes(' / ')) return text.split(' / ').map(part => translate(part, selected)).join(' / ');
   return value;
@@ -125,66 +135,80 @@ function shouldSkip(node: Node) {
   return Boolean(parent?.closest('script,style,code,kbd,textarea,[contenteditable],.katex,[data-i18n-skip]') || (parent?.closest('pre') && !parent?.closest('button, pre.mermaid svg')));
 }
 
-function applyText(root: ParentNode, selected: Language) {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const nodes: Text[] = [];
-  let current: Node | null;
-  while ((current = walker.nextNode())) if (current.nodeType === Node.TEXT_NODE && !shouldSkip(current)) nodes.push(current as Text);
-  for (const node of nodes) {
-    const record = textOriginals.get(node);
-    if (!record) textOriginals.set(node, { original: node.nodeValue || '', lastApplied: node.nodeValue || '' });
-    else if (node.nodeValue !== record.lastApplied) record.original = node.nodeValue || '';
-    const original = textOriginals.get(node)?.original || '';
-    if (!original.trim()) continue;
-    const leading = original.match(/^\s*/)?.[0] || '';
-    const trailing = original.match(/\s*$/)?.[0] || '';
-    const core = original.slice(leading.length, original.length - trailing.length || undefined);
-    const translated = translate(core, selected);
+function localizeText(node: Text, selected: Language) {
+  if (shouldSkip(node)) return;
+  const value = node.nodeValue || '';
+  const original = textOriginals.get(node);
+  const source = original?.lastApplied === value ? original.original : value;
+  if (!source.trim()) return;
+  const leading = source.match(/^\s*/)?.[0] || '';
+  const trailing = source.match(/\s*$/)?.[0] || '';
+  const core = source.slice(leading.length, source.length - trailing.length);
+  const translated = translate(core, selected);
+  if (translated !== core) {
     const option = node.parentElement?.closest('option');
     if (option && !option.hasAttribute('value')) option.setAttribute('value', option.textContent || '');
-    const next = `${leading}${translated}${trailing}`;
-    if (node.nodeValue !== next) node.nodeValue = next;
-    const updated = textOriginals.get(node);
-    if (updated) updated.lastApplied = node.nodeValue;
+  }
+  const next = `${leading}${translated}${trailing}`;
+  textOriginals.set(node, { original: source, lastApplied: next });
+  if (value !== next) node.nodeValue = next;
+}
+
+function translateAttribute(value: string, selected: Language, attribute: string) {
+  if (selected === 'zh-CN' && attribute === 'aria-label') {
+    const action = /^(Preview|Download original|Copy stable link to) (.+)$/.exec(value);
+    if (action) return `${({'Preview':'预览', 'Download original':'下载原件', 'Copy stable link to':'复制稳定链接'} as Record<string, string>)[action[1]]}：${action[2]}`;
+    const home = /^(.+), home$/.exec(value);
+    if (home) return `${home[1]}，主页`;
+  }
+  return translate(value, selected);
+}
+
+function localizeAttributes(element: Element, selected: Language, names: readonly string[] = localizedAttributes) {
+  if (element.closest?.('[data-i18n-skip]')) return;
+  let originals = attributeOriginals.get(element);
+  if (!originals) { originals = new Map(); attributeOriginals.set(element, originals); }
+  for (const attribute of names) {
+    const value = element.getAttribute(attribute);
+    if (value === null) { originals.delete(attribute); continue; }
+    const original = originals.get(attribute);
+    const source = original?.lastApplied === value ? original.original : value;
+    const next = translateAttribute(source, selected, attribute);
+    originals.set(attribute, { original: source, lastApplied: next });
+    if (value !== next) element.setAttribute(attribute, next);
   }
 }
 
-function applyAttributes(root: ParentNode, selected: Language) {
-  const elements = root.querySelectorAll ? [...root.querySelectorAll<HTMLElement>('[aria-label],[title],[placeholder]')] : [];
-  for (const element of elements) {
-    if (element.closest?.('[data-i18n-skip]')) continue;
-    let originals = attributeOriginals.get(element);
-    if (!originals) { originals = new Map(); attributeOriginals.set(element, originals); }
-    for (const attribute of ['aria-label', 'title', 'placeholder']) {
-      const value = element.getAttribute(attribute);
-      if (value === null) continue;
-      const record = originals.get(attribute);
-      if (!record) originals.set(attribute, { original: value, lastApplied: value });
-      else if (value !== record.lastApplied) record.original = value;
-      const translated = translate(originals.get(attribute)?.original || value, selected);
-      if (value !== translated) element.setAttribute(attribute, translated);
-      const updated = originals.get(attribute);
-      if (updated) updated.lastApplied = translated;
-    }
-  }
+function localizeSubtree(root: Node, selected: Language) {
+  if (root.nodeType === Node.TEXT_NODE) { localizeText(root as Text, selected); return; }
+  if (root.nodeType !== Node.ELEMENT_NODE) return;
+  const element = root as Element;
+  if (element.closest?.('[data-i18n-skip]')) return;
+  if (element.matches?.(attributeSelector)) localizeAttributes(element, selected);
+  for (const descendant of element.querySelectorAll(attributeSelector)) localizeAttributes(descendant, selected);
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  let node: Node | null;
+  while ((node = walker.nextNode())) localizeText(node as Text, selected);
 }
 
 export function applyLanguage(selected: Language) {
-  document.documentElement.dataset.language = selected;
-  applyText(document.body, selected);
-  applyAttributes(document.body, selected);
+  document.documentElement.dataset.language = document.documentElement.lang = selected;
+  localizeSubtree(document.body, selected);
+  const title = document.querySelector<HTMLElement>('title[data-i18n-title]');
+  if (title?.dataset.i18nTitle) title.textContent = `${title.dataset.i18nTitlePrefix || ''}${translate(title.dataset.i18nTitle, selected)} · ${title.dataset.i18nSiteName}`;
   const toggle = document.querySelector<HTMLButtonElement>('[data-language-toggle]');
-  const current = toggle?.querySelector('[data-language-current]');
-  if (current) current.textContent = '中';
   toggle?.setAttribute('aria-pressed', String(selected === 'zh-CN'));
   toggle?.setAttribute('aria-label', selected === 'zh-CN' ? '切换到英文' : 'Switch to Chinese');
-  document.documentElement.lang = selected === 'zh-CN' ? 'zh-CN' : 'en';
   document.dispatchEvent(new CustomEvent('zh-language-change', { detail: { language: selected } }));
 }
 
 const observer = new MutationObserver((mutations) => {
-  if (!document.documentElement.dataset.language || !mutations.some(mutation => mutation.type === 'characterData' || mutation.type === 'attributes' || mutation.addedNodes?.length)) return;
-  applyText(document.body, language());
-  applyAttributes(document.body, language());
+  const selected = language();
+  if (selected !== 'zh-CN') return;
+  for (const mutation of mutations) {
+    if (mutation.type === 'characterData') localizeText(mutation.target as Text, selected);
+    else if (mutation.type === 'attributes' && mutation.attributeName) localizeAttributes(mutation.target as Element, selected, [mutation.attributeName]);
+    else for (const node of mutation.addedNodes) localizeSubtree(node, selected);
+  }
 });
-observer.observe(document.body, { childList: true, characterData: true, attributes: true, attributeFilter: ['aria-label', 'title', 'placeholder'], subtree: true });
+observer.observe(document.body, { childList: true, characterData: true, attributes: true, attributeFilter: [...localizedAttributes], subtree: true });

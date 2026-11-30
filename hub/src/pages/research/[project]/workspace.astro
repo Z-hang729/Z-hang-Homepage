@@ -37,7 +37,7 @@ const relationGroups = [
   ['Files', workspace.files], ['Figures', workspace.figures], ['References', workspace.references], ['Packages', workspace.packages], ['Logs', workspace.logs], ['Notes', workspace.notes],
 ] .filter(([, values]) => values.length) as [string, string[]][];
 ---
-<BaseLayout title={`${workspace.title} · Research Workspace`} description={workspace.description || `Research workspace for ${workspace.title}.`}>
+<BaseLayout title={workspace.title} titleSuffix="Research Workspace" description={workspace.description || `Research workspace for ${workspace.title}.`}>
   <div class="workspace-shell" data-research-workspace>
     <nav class="workspace-breadcrumb" aria-label="Breadcrumb"><a href={url('/research/')}>Research</a><span aria-hidden="true">/</span><a href={url(`/research/${entry.id}/`)}>{workspace.title}</a><span aria-hidden="true">/</span><span>Workspace</span></nav>
     <header class="workspace-header"><div><p class="eyebrow">PERSONAL RESEARCH WORKSPACE</p><h1>{workspace.title}</h1><p class="workspace-lede">{workspace.description}</p><p class="workspace-meta"><span>{workspace.status}</span>{workspace.updated && <><span aria-hidden="true">·</span><time datetime={workspace.updated}>Updated {formatDate(workspace.updated)}</time></>}</p></div><a class="button-secondary" href={url(`/research/${entry.id}/`)}>Research overview →</a></header>

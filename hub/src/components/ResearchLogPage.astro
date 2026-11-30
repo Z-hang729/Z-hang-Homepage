@@ -37,9 +37,9 @@ const relatedNotes=data.relatedNotes.map(raw=>{const id=raw.replace(/^note:/,'')
 const relatedProjects=data.relatedProjects.map(raw=>projects.find(item=>item.id===raw.replace(/^project:/,''))).filter(Boolean);
 const toc=headings.filter(heading=>heading.depth===2||heading.depth===3);
 ---
-<BaseLayout title={data.title} description={description} noindex={noindex} structuredData={structuredData}>
+<BaseLayout title={data.title} preserveTitle description={description} noindex={noindex} structuredData={structuredData}>
  <article class="container research-log-page" data-owner-kind="research" data-owner-slug={projectEntry.id} data-owner-log-path={logRepositoryPath(log)} data-log-id={data.id} data-content-id={`log:${data.id}`}>
-  <nav class="log-breadcrumb" aria-label="Breadcrumb"><a href={url('/research/')}>Research</a><span>/</span><a href={url(projectPath)}>{projectEntry.data.title}</a><span>/</span><span>Research log</span></nav>
+  <nav class="log-breadcrumb" aria-label="Breadcrumb"><a href={url('/research/')}>Research</a><span>/</span><a href={url(projectPath)} data-i18n-skip>{projectEntry.data.title}</a><span>/</span><span>Research log</span></nav>
   <header class="log-header"><p class="eyebrow">RESEARCH NOTEBOOK</p><h1 data-i18n-skip>{data.title}</h1>{data.summary&&<p class="log-description">{data.summary}</p>}
    <p class="log-metadata"><time datetime={data.date}>{dateLabel(data.date)}</time><span>Updated <time datetime={data.updated}>{dateLabel(data.updated)}</time></span>{data.status&&<span>{data.status}</span>}<span>{logType}</span><span>{readingMinutes(log.body)} min read</span>{data.demo&&<span>Example content</span>}</p>
    {data.tags.length>0&&<p class="log-tags">{data.tags.map(tag=><span>{tag}</span>)}</p>}
@@ -47,10 +47,10 @@ const toc=headings.filter(heading=>heading.depth===2||heading.depth===3);
   <div class="log-reading-layout"><div class="log-reading-main"><div class="prose log-content"><Content/></div>
    {attachments.length>0&&<section class="log-section" id="log-attachments"><h2>Attachments</h2><ul>{attachments.map(file=><li><a href={url(file.url)}>{file.title}</a>{file.type&&<small> · {file.type}</small>}</li>)}</ul></section>}
    {files.length>0&&<FileResources files={files} title="Related files"/>}
-   {relatedNotes.length>0&&<section class="log-section" id="related-notes"><h2>Related notes</h2><ul>{relatedNotes.map(note=><li><a href={url(note!.path)}>{note!.title}</a></li>)}</ul></section>}
-   {relatedProjects.length>0&&<section class="log-section" id="related-projects"><h2>Related projects</h2><ul>{relatedProjects.map(project=><li><a href={url(`/projects/${project!.id}/`)}>{project!.data.title}</a></li>)}</ul></section>}
+   {relatedNotes.length>0&&<section class="log-section" id="related-notes"><h2>Related notes</h2><ul>{relatedNotes.map(note=><li><a href={url(note!.path)} data-i18n-skip>{note!.title}</a></li>)}</ul></section>}
+   {relatedProjects.length>0&&<section class="log-section" id="related-projects"><h2>Related projects</h2><ul>{relatedProjects.map(project=><li><a href={url(`/projects/${project!.id}/`)} data-i18n-skip>{project!.data.title}</a></li>)}</ul></section>}
    <KnowledgeConnections id={`log:${data.id}`}/>
-   {(previous||next)&&<nav class="log-neighbors" aria-label="Research log navigation">{previous?<a href={url(logPath(previous))}><small>← Newer log</small><strong>{previous.data.title}</strong></a>:<span/>}{next&&<a href={url(logPath(next))}><small>Older log →</small><strong>{next.data.title}</strong></a>}</nav>}
+   {(previous||next)&&<nav class="log-neighbors" aria-label="Research log navigation">{previous?<a href={url(logPath(previous))}><small>← Newer log</small><strong data-i18n-skip>{previous.data.title}</strong></a>:<span/>}{next&&<a href={url(logPath(next))}><small>Older log →</small><strong data-i18n-skip>{next.data.title}</strong></a>}</nav>}
    <p class="log-back"><a href={url(`${projectPath}#${noindex ? 'research-log' : logAnchor(log)}`)}>← Back to project timeline</a></p>
   </div>{toc.length>0&&<aside class="log-toc" aria-label="Table of contents"><details open><script is:inline>if(matchMedia('(max-width: 900px)').matches)document.currentScript.parentElement.open=false;</script><summary>On this page</summary><ol>{toc.map(heading=><li class:list={{nested:heading.depth===3}}><a href={`#${heading.slug}`}>{heading.text}</a></li>)}</ol></details></aside>}</div>
  </article>

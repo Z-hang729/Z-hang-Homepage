@@ -72,7 +72,7 @@ const tools = [
         <label>COURSE
           <select data-filter="course" aria-label="Filter by course" aria-controls="archive-results">
             <option value="">All courses</option>
-            {courses.map(course => <option value={course}>{course}</option>)}
+            {courses.map(course => <option value={course} data-i18n-skip>{course}</option>)}
           </select>
         </label>
         <label>YEAR

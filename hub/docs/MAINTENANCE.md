@@ -114,6 +114,8 @@ node scripts/performance-qa.mjs --baseline .local/perf-baseline --candidate dist
 
 浏览页的封面和头像可使用本地生成的 WebP 显示副本，原件下载继续使用其公开地址。英文首次访问只加载语言开关，选择中文时载入词库。Owner 编辑样式随编辑功能载入；支持数学正文的页面仍带公式样式。
 
+中文界面优先使用设备已有的楷体。缺少楷体时，浏览器从本站加载对应字符的 WOFF2 字库。源字体是 [霞鹜文楷 GB 轻便版 v1.530](https://github.com/lxgw/LxgwWenKaiGB-Lite/releases/tag/v1.530)，许可证位于 `public/fonts/`。新增大量中文文案时可用 `uv run --no-project --with 'fonttools[woff]==4.69.1' python scripts/build-kai-font.py <原版 TTF> <原版 OFL.txt>` 重建常用字和扩展字库。普通构建直接使用仓库里的字体产物。
+
 ## 未来扩展
 
 publications collection 已预留 Paper / Conference / Poster / Talk / Software / Dataset。真实成果出现后再填。书目已支持 BibTeX 导出。中英文界面目前共用阅读网址，并通过浏览器保存选定语言。

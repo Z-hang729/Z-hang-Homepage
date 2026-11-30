@@ -14,7 +14,7 @@ const protocol = researchProtocol(entry);
 const openTasks = protocol.tasks.filter(task => !['completed', 'archived'].includes(task.status.toLowerCase()));
 const dateLabel = (value: string) => value ? formatDate(value) : 'No date';
 ---
-<BaseLayout title={`${protocol.title} · Research plan`} description={`Research protocol and milestones for ${protocol.title}.`}>
+<BaseLayout title={protocol.title} titleSuffix="Research plan" description={`Research protocol and milestones for ${protocol.title}.`}>
   <div class="workspace-shell" data-pagefind-body>
     <nav class="workspace-breadcrumb" aria-label="Breadcrumb"><a href={url('/research/')}>Research</a><span aria-hidden="true">/</span><a href={url(`/research/${protocol.slug}/`)}>{protocol.title}</a><span aria-hidden="true">/</span><span>Plan</span></nav>
     <header class="workspace-header"><div><p class="eyebrow">RESEARCH PROTOCOL</p><h1>{protocol.title}</h1><p class="workspace-lede">A read-only plan derived from the research question, existing tasks and experiment records.</p><p class="workspace-meta"><span>{protocol.tasks.length} tasks</span><span aria-hidden="true">·</span><span>{protocol.experiments.length} experiments</span>{protocol.updated && <><span aria-hidden="true">·</span><time datetime={protocol.updated}>Updated {formatDate(protocol.updated)}</time></>}</p></div><a class="button-secondary" href={url(`/research/${protocol.slug}/workspace/`)}>Open workspace →</a></header>

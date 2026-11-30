@@ -19,7 +19,7 @@ const referenceSchema={
   ...(record.journal?{isPartOf:{'@type':'Periodical',name:record.journal}}:{}),
 };
 ---
-<BaseLayout title={record.title||record.citationKey} description={record.abstract||'Reference metadata, formatted citations, and connected research.'} structuredData={referenceSchema}>
+<BaseLayout title={record.title||record.citationKey} preserveTitle description={record.abstract||'Reference metadata, formatted citations, and connected research.'} structuredData={referenceSchema}>
   <article class="pub-shell" data-reference-detail data-reference-id={record.id}>
     <a class="back-link" href={url('/references/')}>← Academic bibliography</a>
     <header class="pub-header"><p class="eyebrow">{REFERENCE_TYPE_LABELS[record.type]||'REFERENCE'}</p><h1>{record.title||'Title not supplied'}</h1><p>{record.authors?.length?record.authors.map(authorLabel).join('; '):'Authors not supplied'}</p><div class="pub-meta"><span>{record.year||'Year not supplied'}</span><code>{record.citationKey}</code>{(record.tags||[]).map((tag:string)=><span class="pub-badge">{tag}</span>)}</div></header>
