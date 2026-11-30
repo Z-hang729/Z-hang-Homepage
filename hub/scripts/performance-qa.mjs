@@ -31,12 +31,12 @@ const settleMs = 2500;
 const round = n => Number.isFinite(n) ? Math.round(n * 1000) / 1000 : null;
 
 function parseArguments() {
-  const usage = 'node scripts/performance-qa.mjs --baseline DIST [--candidate DIST] [--base /Z-hang-Homepage] [--runs 3] [--routes /,/notes/] [--language zh-CN] [--verify-language yes] [--report .local/performance-qa/results.json]';
+  const usage = 'node scripts/performance-qa.mjs --baseline DIST [--candidate DIST] [--base /Z-hang-Homepage] [--runs 3] [--routes /,/notes/] [--device mobile] [--language zh-CN] [--verify-language yes] [--report .local/performance-qa/results.json]';
   if (process.argv.includes('--help')) {
     console.log(usage);
     return null;
   }
-  const accepted = new Set(['baseline', 'candidate', 'base', 'runs', 'routes', 'language', 'verify-language', 'report']);
+  const accepted = new Set(['baseline', 'candidate', 'base', 'runs', 'routes', 'device', 'language', 'verify-language', 'report']);
   const options = {};
   for (let i = 2; i < process.argv.length; i += 2) {
     const arg = process.argv[i];
@@ -49,10 +49,12 @@ function parseArguments() {
   if (!options.baseline || !/^(?:\/[a-zA-Z0-9_-]+)*$/.test(base) || !Number.isInteger(runs) || runs < 1 || runs > 9) throw new Error(usage);
   const routes = options.routes ? options.routes.split(',') : routePaths;
   if (!routes.every(route => /^\/(?:[a-zA-Z0-9_-]+\/)*$/.test(route))) throw new Error(usage);
+  const profiles = options.device ? setups.filter(setup => setup.name === options.device) : setups;
+  if (!profiles.length) throw new Error(usage);
   const language = options.language ?? 'en';
   if (!['en', 'zh-CN'].includes(language)
     || (options['verify-language'] && (options['verify-language'] !== 'yes' || !options.candidate || language !== 'en'))) throw new Error(usage);
-  return { ...options, base, runs, routes, language, report: path.resolve(options.report ?? '.local/performance-qa/results.json') };
+  return { ...options, base, runs, routes, profiles, language, report: path.resolve(options.report ?? '.local/performance-qa/results.json') };
 }
 
 async function loadBuild(directory, name) {
@@ -377,7 +379,7 @@ async function run(options) {
     await send('Network.setBypassServiceWorker', { bypass: true });
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
     const rows = [];
-    for (const setup of setups) {
+    for (const setup of options.profiles) {
       const { width, height, mobile } = setup;
       await send('Emulation.setDeviceMetricsOverride', { width, height, mobile, deviceScaleFactor: 1, screenWidth: width, screenHeight: height });
       await send('Emulation.setCPUThrottlingRate', { rate: setup.cpu });
@@ -402,19 +404,19 @@ async function run(options) {
         rows.push({ route, setup: setup.name, byBuild: Object.fromEntries(Object.entries(samples).map(([key, values]) => [key, { median: sampleSummary(values), samples: values }])) });
       }
     }
-    let languageToggle;
-    if (options['verify-language'] === 'yes') {
-      active = builds.at(-1);
-      languageToggle = await verifyLanguageToggle(cdp, origin + options.base + '/', origin);
-      console.log('Language and theme checks passed.');
-    }
     const report = {
-      browser: version.product, base: options.base, setups, runs: options.runs, settleMs, language: options.language,
+      browser: version.product, base: options.base, setups: options.profiles, runs: options.runs, settleMs, language: options.language,
       methodology: 'Headless Chrome lab measurements on one local HTTP origin; gzip for compressible files. Browser cache and service worker bypass, origin storage and browser cache cleared each trial. After the load event and in-viewport image completion, the runner observes 2.5 seconds more, without clicks or scrolls. Medians are not field Core Web Vitals. CDP wire bytes include response headers when reported; incomplete requests are retained without a final wire size.',
-      builds: builds.map(({ name, root }) => ({ name, root })), rows, languageToggle,
+      builds: builds.map(({ name, root }) => ({ name, root })), rows,
     };
     await writeFile(options.report, JSON.stringify(report, null, 2) + '\n', 'utf8');
     console.log('Performance report: ' + options.report);
+    if (options['verify-language'] === 'yes') {
+      active = builds.at(-1);
+      const languageToggle = await verifyLanguageToggle(cdp, origin + options.base + '/', origin);
+      await writeFile(options.report, JSON.stringify({ ...report, languageToggle }, null, 2) + '\n', 'utf8');
+      console.log('Language and theme checks passed.');
+    }
   } catch (error) {
     throw spawnError ?? error;
   } finally {
