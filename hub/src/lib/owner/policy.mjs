@@ -1,7 +1,5 @@
 import YAML from 'yaml';
-import { unified } from 'unified';
-import remarkParse from 'remark-parse';
-import remarkMath from 'remark-math';
+import { parseAcademicMarkdown } from '../parse-academic-markdown.mjs';
 import { STORAGE_LIMITS, validateFileMetadata,fileRelations } from '../files.mjs';
 import {validateRelationsMetadata,knowledgeNodesFromFiles,buildKnowledgeGraph} from '../knowledge.mjs';
 import {validateAcademicRecord,validateAcademicCV,assertPackageVersionUpdate} from '../academic-schema.mjs';
@@ -12,7 +10,6 @@ export const OWNER_LIMITS = Object.freeze({ fileBytes: STORAGE_LIMITS.repository
 export const CONTENT_KINDS = ['research', 'notes', 'projects'];
 export const HOMEPAGE_SECTION_IDS = ['hero', 'current-focus', 'about', 'research', 'research-updates', 'notes', 'timeline', 'projects', 'contact'];
 export const DEFAULT_HOMEPAGE = { sections: HOMEPAGE_SECTION_IDS.map((id, order) => ({ id, order, visible: true })) };
-const parser = unified().use(remarkParse).use(remarkMath);
 const textExtensions = new Set('md mdx txt csv tsv json ipynb bib tex py pro c cpp h hpp java m r f f90 yaml yml log dat'.split(' '));
 const binaryExtensions = new Set('png jpg jpeg gif webp avif tif tiff bmp pdf zip fits fit fts'.split(' '));
 const urlKeys = new Set('url href cover avatar cvPdf github paper data demoUrl documentation download screenshot'.split(' '));
@@ -105,7 +102,7 @@ export function validateAsset(path, bytes, mime = '') {
   return { size:bytes.length, extension:ext, mime:mime || (textExtensions.has(ext)?'text/plain':'application/octet-stream') };
 }
 function walk(node, callback) { callback(node); for(const child of node.children || []) walk(child,callback); }
-export function validateMarkdownBody(body) { walk(parser.parse(body), node => { if (node.type==='html') throw ownerError('Raw HTML and MDX components are disabled in editable Markdown. Use ordinary figures, links, quotations and equations.'); if(['link','image','definition'].includes(node.type)) assertSafeURL(node.url,{allowEmpty:false}); }); return body; }
+export function validateMarkdownBody(body) { walk(parseAcademicMarkdown(body), node => { if (node.type==='html') throw ownerError('Raw HTML and MDX components are disabled in editable Markdown. Use ordinary figures, links, quotations and equations.'); if(['link','image','definition'].includes(node.type)) assertSafeURL(node.url,{allowEmpty:false}); }); return body; }
 export function snapshotIndex(files=[]) { if(files instanceof Map) return files; if(!Array.isArray(files)) throw ownerError('Snapshot files must be a list or Map.'); return new Map(files.map(file=>[file.path,file])); }
 function assertPublishableMarkdown(changes, nodes) {
   const updates = changes.filter(change => change.action === 'upsert'

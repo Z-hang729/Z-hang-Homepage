@@ -179,6 +179,21 @@ try {
   for (const label of fileActionLabels.labels) assert.match(label, hasHan);
   assert.ok(fileActionLabels.labels[0].includes(fileActionLabels.name), 'File display names should survive switching language.');
 
+  await go('owner/', 'zh-CN');
+  const owner = await evaluate(`new Promise(resolve => {
+    const state = () => ({ ready: document.documentElement.dataset.ownerReady === 'true',
+      configured: !!document.querySelector('meta[name="owner-backend"]')?.content,
+      enabled: !document.querySelector('[data-owner-sign-in]').disabled,
+      status: document.querySelector('[data-owner-login-status]').textContent });
+    const observe = new MutationObserver(() => { if (state().ready) finish(); });
+    const timer = setTimeout(finish, 5000);
+    function finish() { observe.disconnect(); clearTimeout(timer); resolve(state()); }
+    observe.observe(document.documentElement, { attributes: true, attributeFilter: ['data-owner-ready'] });
+    if (state().ready) finish();
+  })`);
+  assert.equal(owner.ready, true, `Built Owner sign-in module did not start: ${owner.status}`);
+  assert.equal(owner.enabled, owner.configured, 'Owner sign-in should be enabled when the backend URL is configured.');
+
   await call('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await go('notes/electrodynamics/', 'zh-CN');
   const noteHeading = await evaluate("document.querySelector('h1').textContent");
@@ -204,7 +219,7 @@ try {
   assert.deepEqual(errors, [], 'Browser errors');
   assert.deepEqual(failedResponses, [], 'Failed browser requests');
   console.log(JSON.stringify({ homeFont, researchFont, rareAssets, homeFonts, researchFonts, platformFonts,
-    bilingualRoutes: 5, mobileWidth: 390, fileActionLabels, errors }, null, 2));
+    bilingualRoutes: 6, mobileWidth: 390, fileActionLabels, owner, errors }, null, 2));
 } finally {
   socket?.close();
   chrome.kill();

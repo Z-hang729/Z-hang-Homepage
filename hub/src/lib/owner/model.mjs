@@ -1,13 +1,10 @@
 import YAML from 'yaml';
-import { unified } from 'unified';
-import remarkParse from 'remark-parse';
-import remarkMath from 'remark-math';
+import { parseAcademicMarkdown } from '../parse-academic-markdown.mjs';
 import { CONTENT_KINDS, DEFAULT_HOMEPAGE, assertAllowedPath, assertSlug, safeRelativePath, parseFrontmatter, parseYAML, validateMetadata, validateData, validateMarkdownBody, validateAsset, validateChangeSet, snapshotIndex, ownerError, utf8Bytes, decodeBase64, OWNER_LIMITS, assertSafeURL } from './policy.mjs';
 import { fileRelations,withFileRelations } from '../files.mjs';
 import { RESEARCH_LOG_STATUSES, RESEARCH_LOG_KINDS } from '../research.mjs';
 import { isResearchLogSource, parseResearchLog } from '../research-log-import.mjs';
 
-const parser = unified().use(remarkParse).use(remarkMath);
 const prefix = 'hub/src/content/';
 function clone(value) { return structuredClone(value); }
 function filesOf(snapshot) { return snapshotIndex(snapshot?.files || snapshot); }
@@ -35,7 +32,7 @@ export function serializeContentDocument({ metadata, body = '', preserveBody = f
   return `---\n${YAML.stringify(metadata, { lineWidth: 0, compat: 'yaml-1.1' })}---\n${preserveBody || body.startsWith('\n') ? '' : '\n'}${body}`;
 }
 function protectCodeAndMath(body) {
-  const ranges = []; const visit = node => { if (['code', 'inlineCode', 'math', 'inlineMath'].includes(node.type)) ranges.push([node.position.start.offset, node.position.end.offset]); else for (const child of node.children || []) visit(child); }; visit(parser.parse(body));
+  const ranges = []; const visit = node => { if (['code', 'inlineCode', 'math', 'inlineMath'].includes(node.type)) ranges.push([node.position.start.offset, node.position.end.offset]); else for (const child of node.children || []) visit(child); }; visit(parseAcademicMarkdown(body));
   const placeholders = new Map(); let result = body;
   ranges.sort((a, b) => b[0] - a[0]).forEach(([start, end], index) => { const key = `OWNERPROTECTED${index}END`; if (body.includes(key)) throw ownerError('Reserved conversion marker in content.'); placeholders.set(key, body.slice(start, end)); result = result.slice(0, start) + key + result.slice(end); });
   return { body: result, restore(value) { for (const [key, original] of placeholders) value = value.replace(key, () => original); return value; } };
@@ -69,7 +66,7 @@ export function convertMdxToMarkdown(source) {
   validateMarkdownBody(result); return result;
 }
 export function splitSections(body) {
-  const nodes = parser.parse(body).children.filter(node => node.type === 'heading' && node.depth === 2);
+  const nodes = parseAcademicMarkdown(body).children.filter(node => node.type === 'heading' && node.depth === 2);
   const sections = nodes.map((node, index) => {
     const title = body.slice(node.position.start.offset, node.position.end.offset).replace(/^##\s*/, '').trim();
     return { id: `${generateSlug(title)}-${index}`, title, body: body.slice(node.position.end.offset, nodes[index+1]?.position.start.offset ?? body.length).replace(/^\r?\n/, '').trimEnd() };
@@ -227,7 +224,7 @@ export function importCourseDocumentChanges(snapshot,{slug,sourceFileId,source,p
   if(/\.mdx$/i.test(original.originalName||original.name||'')){try{body=convertMdxToMarkdown(body);}catch{body=inertImportedMarkdown(body);}}
   else body=inertImportedMarkdown(body);
   const library=[...files.values()].filter(file=>/^hub\/src\/data\/files\/[^/]+\.json$/.test(file.path)&&file.content).map(file=>JSON.parse(file.content));
-  const replacements=[],resourceIDs=new Set(),tree=parser.parse(body);
+  const replacements=[],resourceIDs=new Set(),tree=parseAcademicMarkdown(body);
   const walk=node=>{if(['link','image','definition'].includes(node.type)&&! /^(?:[a-z][a-z\d+.-]*:|\/|#)/i.test(node.url)){const match=node.url.match(/^([^?#]*)(.*)$/),relative=resolveRelative(original.relativePath||original.originalName,match[1]);let candidates=library.filter(file=>file.relativePath===relative);if(candidates.length>1)candidates=candidates.filter(file=>file.folderName===original.folderName);if(candidates.length!==1)throw ownerError(`The relative resource "${node.url}" needs one matching Library file. Attach that original or use an explicit URL before importing.`);const resource=candidates[0];resourceIDs.add(resource.id);if(node.type==='image'&&!/\.(png|jpe?g|gif|webp|avif|bmp)$/i.test(resource.originalName||resource.name))throw ownerError('Imported images must use a safe raster format; keep other formats as downloadable files.');const route=node.type==='image'?(resource.previewUrl||resource.downloadUrl):`/files/${encodeURIComponent(resource.id)}/`,slice=body.slice(node.position.start.offset,node.position.end.offset),offset=slice.indexOf(node.url);if(offset>=0)replacements.push([node.position.start.offset+offset,node.position.start.offset+offset+node.url.length,route+match[2]]);}for(const child of node.children||[])walk(child);};walk(tree);
   for(const [start,end,value]of replacements.sort((a,b)=>b[0]-a[0]))body=body.slice(0,start)+value+body.slice(end);
   const title=sourceMetadata.title||body.match(/^#\s+(.+)$/m)?.[1]||original.displayName||path.split('/').pop().replace(/\.md$/i,'');
@@ -246,7 +243,7 @@ export function updateDataChanges(snapshot,data) {
   const changes=[]; for(const key of ['profile','navigation','homepage']) if(Object.hasOwn(data,key)) {const path=`hub/src/data/${key}.yaml`; validateData(path,data[key]); changes.push(changeFor(snapshot,path,YAML.stringify(data[key],{lineWidth:0})));} return changes;
 }
 export function inertImportedMarkdown(body) {
-  const ranges=[]; const visit=node=>{if(node.type==='html') ranges.push([node.position.start.offset,node.position.end.offset]); else for(const child of node.children||[]) visit(child);}; visit(parser.parse(body));
+  const ranges=[]; const visit=node=>{if(node.type==='html') ranges.push([node.position.start.offset,node.position.end.offset]); else for(const child of node.children||[]) visit(child);}; visit(parseAcademicMarkdown(body));
   for(const [start,end] of ranges.sort((a,b)=>b[0]-a[0])) body=body.slice(0,start)+body.slice(start,end).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')+body.slice(end); return body;
 }
 function resolveRelative(current, link) {
@@ -270,7 +267,7 @@ export function planResearchUploadLogs(files, project, tags = []) {
   return plans;
 }
 function rewriteUploadedLinks(body, current, available, kind, slug, logPlans) {
-  const tree=parser.parse(body),replacements=[];
+  const tree=parseAcademicMarkdown(body),replacements=[];
   const visit = node => {
     if (['link', 'image', 'definition'].includes(node.type) && !/^(?:[a-z][a-z\d+.-]*:|\/|#)/i.test(node.url)) {
       const [, target, suffix] = node.url.match(/^([^?#]*)(.*)$/);

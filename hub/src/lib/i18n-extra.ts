@@ -35,6 +35,8 @@ export const EXTRA_UI_TRANSLATIONS: Record<string, string> = {
   Authors: '作者', Author: '作者', License: '许可协议', Tags: '标签', Contact: '联系',
   Library: '文件库', 'File Library': '文件库', 'Research archive': '研究档案', 'Academic system': '学术系统',
   'Owner workspace': '所有者工作区', 'Owner workspace →': '所有者工作区 →', 'Owner only': '仅限所有者',
+  'Ready to sign in.': '可以登录。', 'Local editor ready.': '可打开本地编辑器。',
+  'Online sign-in is awaiting configuration.': '线上登录尚待配置。',
   'Import research folder': '导入科研文件夹', 'Timeline entry': '时间轴条目',
   'Non-public log kept on this device': '非公开日志保留在此设备',
   'Your academic garden.': '你的学术花园。', 'Sign in with GitHub': '使用 GitHub 登录',

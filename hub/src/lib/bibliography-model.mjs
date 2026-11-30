@@ -1,11 +1,8 @@
-import {unified} from 'unified';
-import remarkParse from 'remark-parse';
-import remarkMath from 'remark-math';
+import {parseAcademicMarkdown} from './parse-academic-markdown.mjs';
 
 export const REFERENCE_TYPES = ['article-journal','paper-conference','book','chapter','thesis','preprint','report','dataset','software','webpage','other'];
 /** @type {Record<string,string>} */
 export const REFERENCE_TYPE_LABELS = {'article-journal':'Journal article','paper-conference':'Conference paper',book:'Book',chapter:'Book chapter',thesis:'Thesis',preprint:'Preprint',report:'Technical report',dataset:'Dataset',software:'Software',webpage:'Web resource',other:'Other'};
-const citationParser=unified().use(remarkParse).use(remarkMath);
 const typeAliases={article:'article-journal',inproceedings:'paper-conference',conference:'paper-conference',incollection:'chapter',phdthesis:'thesis',mastersthesis:'thesis',techreport:'report',misc:'other','journal-article':'article-journal','conference-paper':'paper-conference','book-chapter':'chapter','technical-report':'report','web-resource':'webpage'};
 const textFields=['title','journal','publisher','volume','issue','pages','abstract','arxiv'];
 const relationFields={relatedResearch:'research',relatedNotes:'note',relatedProjects:'project',relatedPackages:'package',relatedFiles:'file'};
@@ -76,7 +73,7 @@ export function validateReference(record){return normalizeReference(record);}
 export function authorLabel(author){return typeof author==='string'?author:author.literal||[author.given,author['non-dropping-particle'],author.family,author.suffix].filter(Boolean).join(' ');}
 export function listCitationKeys(body='') {
   const keys=[];const walk=node=>{if(['code','inlineCode','math','inlineMath','html','link','linkReference','definition'].includes(node.type))return;if(node.type==='text')for(const match of node.value.matchAll(/\[((?:\s*@[^\]\s;]+\s*;?)+)\]/gu))for(const key of match[1].matchAll(/@([^\s;]+)/gu))keys.push(key[1]);for(const child of node.children||[])walk(child);};
-  walk(citationParser.parse(String(body)));return [...new Set(keys)];
+  walk(parseAcademicMarkdown(String(body)));return [...new Set(keys)];
 }
 const normalizedTitle=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
 export function findReferenceDuplicates(input,existing=[],{ignoreId}={}) {

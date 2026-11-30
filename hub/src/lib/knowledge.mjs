@@ -1,7 +1,5 @@
 import YAML from 'yaml';
-import {unified} from 'unified';
-import remarkParse from 'remark-parse';
-import remarkMath from 'remark-math';
+import {parseAcademicMarkdown} from './parse-academic-markdown.mjs';
 import {fileRelations} from './files.mjs';
 import {listCitationKeys} from './bibliography-model.mjs';
 import {createContentPublicationIndex} from './content-publication.mjs';
@@ -9,7 +7,6 @@ import {createContentPublicationIndex} from './content-publication.mjs';
 export const RELATION_TYPES = ['related', 'references', 'uses', 'derivedFrom', 'attachment'];
 const aliases = {research:'research', researches:'research', note:'note', notes:'note', project:'project', projects:'project', file:'file', files:'file', log:'log', logs:'log',figure:'figure',figures:'figure',reference:'reference',references:'reference',package:'package',packages:'package'};
 const relatedFields=[['relatedNotes','note'],['relatedProjects','project'],['relatedResearch','research'],['relatedFiles','file'],['relatedLogs','log'],['relatedFigures','figure'],['relatedReferences','reference'],['relatedPackages','package']];
-const parser = unified().use(remarkParse).use(remarkMath);
 const segments = value => value.split('/').map(encodeURIComponent).join('/');
 const cleanID = value => typeof value === 'string' && value.length <= 512 && !/[\u0000-\u001f\u007f<>\\?#:]/.test(value) && value.split('/').every(part => part && part.trim()===part && part !== '.' && part !== '..');
 
@@ -95,7 +92,7 @@ export function resolveKnowledgeTarget(reference,nodes,{source,base='/Z-hang-Hom
 
 function walk(node,visitor){visitor(node);if(['code','inlineCode','math','inlineMath'].includes(node.type))return;for(const child of node.children||[])walk(child,visitor);}
 export function bodyReferences(body='') {
-  const references=[],tree=parser.parse(body),definitions=new Map();
+  const references=[],tree=parseAcademicMarkdown(body),definitions=new Map();
   walk(tree,node=>{if(node.type==='definition')definitions.set(node.identifier.toLowerCase(),node.url);});
   walk(tree,node=>{
     if(node.type==='link'||node.type==='image')references.push({target:node.url,type:'references',wiki:false});

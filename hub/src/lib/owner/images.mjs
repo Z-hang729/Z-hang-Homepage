@@ -1,9 +1,6 @@
-import {unified} from 'unified';
-import remarkParse from 'remark-parse';
-import remarkMath from 'remark-math';
+import {parseAcademicMarkdown} from '../parse-academic-markdown.mjs';
 import {assetURL,readOwnerModel,parseContentFile,updateEntryChanges,updateDocumentChanges,updateLogChanges,updateDataChanges} from './model.mjs';
 import {OWNER_LIMITS,validateAsset,encodeBase64,assertSafeURL,safeRelativePath,snapshotIndex} from './policy.mjs';
-const parser=unified().use(remarkParse).use(remarkMath);
 const DISPLAY_IMAGE=/\.(?:png|jpe?g|gif|webp|avif|bmp)$/i;
 const MIME={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',avif:'image/avif',bmp:'image/bmp'};
 
@@ -36,14 +33,14 @@ export function imageUploadChanges(snapshot,image,{current='',replace=false,base
 
 // AST offsets ensure links, source prose, mathematics and code are never rewritten.
 export function bodyImageURLs(body) {
-  const tree=parser.parse(body),definitions=new Map(),images=[];
+  const tree=parseAcademicMarkdown(body),definitions=new Map(),images=[];
   const collect=node=>{if(node.type==='definition')definitions.set(node.identifier,node.url);if(node.type==='image'||node.type==='imageReference')images.push(node);node.children?.forEach(collect);};collect(tree);
   return new Set(images.map(node=>node.url||definitions.get(node.identifier)).filter(Boolean));
 }
 
 export function replaceBodyImage(body,current,next='') {
   assertSafeURL(current,{allowEmpty:false});if(next)assertSafeURL(next,{allowEmpty:false});
-  const tree=parser.parse(body),replacements=[],definitions=new Map();
+  const tree=parseAcademicMarkdown(body),replacements=[],definitions=new Map();
   const collect=node=>{if(node.type==='definition')definitions.set(node.identifier,node);node.children?.forEach(collect);};collect(tree);
   const walk=node=>{
     const definition=node.type==='imageReference'?definitions.get(node.identifier):null;
