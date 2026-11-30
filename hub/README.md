@@ -296,10 +296,16 @@ git diff
 审查个人信息、附件及待发布内容后，可按熟悉的 Git 流程提交，或运行：
 
 ```powershell
+npm run publish -- --dry-run
 npm run publish -- "Update research notes"
+npm run publish -- --status
 ```
 
-helper 会先检查、测试与构建，显示远端、分支与变更范围；只有在交互终端明确输入 **PUBLISH** 后，才 stage `hub/` 与 Pages 工作流、提交并 push。不会 force push，也不会把父目录中的旧网站和本地数据加入本次提交。GitHub Actions 只部署 `main`；其他分支可用于 review。
+`--dry-run` 在本地显示分支、变更文件和候选树。把结果中的 `Current commit` 与 `Candidate tree` 交给 `git diff` 可以逐行审阅候选内容。正式发布会先用候选快照执行检查、测试和构建。核对后在交互终端输入 **PUBLISH**，才会提交 `hub/` 与 Pages 工作流的改动，并用快进 push 推送同一个提交。已经验证并提交到本地的版本也可以用同一命令重试推送。
+
+在 `main` 上，`--status` 查询当前提交的 GitHub Pages 状态，也可追加完整 SHA 查询该分支上的指定版本。收到部署成功记录时会显示该提交对应的网址。GitHub Actions 发布 `main`，其他分支可用于审阅。自定义域名或路径可在运行发布 helper 前设置 `SITE_URL` 与 `SITE_BASE_PATH`，用于快照构建。
+
+运行 `npm run test:publish-workflow` 可在临时仓库和本地裸远端中演练预览、取消、提交、推送和冲突保护。
 
 ## Backup / Maintenance / Troubleshooting
 
