@@ -6,3 +6,9 @@ export function getFiles({kind,slug,includeUnlisted=false}:{kind?:string;slug?:s
     .filter(file=>!kind||Boolean(slug)||file.category===kind).filter(file=>!slug||(kind?fileRelations(file,kind).includes(slug):file.id===slug))
     .sort((a,b)=>b.uploadedAt.localeCompare(a.uploadedAt));
 }
+
+/** Only metadata consumed by the client-side preview, without full file relations. */
+export function filePreviewMetadata(file: ReturnType<typeof getFiles>[number]) {
+  const {displayName, originalName, extension, mimeType, size, storageProvider, previewUrl, downloadUrl} = file;
+  return {displayName, originalName, extension, mimeType, size, storageProvider, previewUrl, downloadUrl};
+}

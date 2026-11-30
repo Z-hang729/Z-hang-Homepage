@@ -1,7 +1,6 @@
 ---
-import {getCollection} from 'astro:content';
 import Archive from '../../components/Archive.astro';
-import {sortLatest} from '../../lib/content';
-const entries=sortLatest(await getCollection('projects'));
+import {getPublicEntries, sortLatest} from '../../lib/content';
+const entries=sortLatest(await getPublicEntries('projects'));
 ---
 <Archive kind="projects" entries={entries}/>

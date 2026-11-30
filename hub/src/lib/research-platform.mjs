@@ -6,6 +6,9 @@
  * introduce a second source of truth or invent research records.
  */
 
+import { contentPublicationState } from './content-publication.mjs';
+import { logIdentity, logPath, researchLogData } from './research.mjs';
+
 const list = value => Array.isArray(value) ? value : [];
 const text = value => value == null ? '' : String(value);
 const dateOnly = value => {
@@ -17,9 +20,11 @@ const dataOf = entry => entry?.data || entry || {};
 const slugOf = entry => text(entry?.id || dataOf(entry).slug).replace(/^research:/, '');
 const publicEntry = entry => {
   const data = dataOf(entry);
-  const visibility = text(data.visibility || entry?.visibility || 'public').toLowerCase();
-  const state = text(data.publicationStatus || entry?.publicationStatus || 'public').toLowerCase();
-  return data.demo !== true && visibility === 'public' && !['draft', 'private', 'unlisted', 'archived'].includes(state);
+  return data.demo !== true && contentPublicationState({
+    draft: data.draft,
+    visibility: data.visibility ?? entry?.visibility,
+    publicationStatus: data.publicationStatus ?? entry?.publicationStatus,
+  }) === 'public';
 };
 const stableId = (kind, id) => {
   const value = text(id).trim();
@@ -109,6 +114,7 @@ function event(id, title, date, kind, path, relatedId, extra = {}) {
 /** Derive calendar events from dated authoritative records. @param {{research?: any[], notes?: any[], projects?: any[], logs?: any[]}} input */
 export function researchCalendar({ research = [], notes = [], projects = [], logs = [] } = {}) {
   const events = [];
+  const publicResearchIds = new Set(research.filter(publicEntry).map(slugOf));
   for (const entry of [...research, ...notes, ...projects]) {
     if (!publicEntry(entry)) continue;
     const data = dataOf(entry), slug = text(entry.id);
@@ -123,9 +129,10 @@ export function researchCalendar({ research = [], notes = [], projects = [], log
     }
   }
   for (const entry of logs) {
-    if (dataOf(entry).demo === true) continue;
-    const data = dataOf(entry), project = text(data.project), slug = text(entry.id);
-    const record = event(`log:${slug}`, data.title, data.date, 'log', `/research/${project}/logs/${slug.split('/').pop()}/`, `log:${slug}`, { status: data.status || '' });
+    if (!publicEntry(entry)) continue;
+    const data = researchLogData(entry), id = logIdentity(entry);
+    if (!publicResearchIds.has(data.project) || id.split('/')[0] !== data.project) continue;
+    const record = event(`log:${id}`, data.title, data.date, 'log', logPath(entry), `log:${id}`, { status: data.status || '' });
     if (record) events.push(record);
   }
   return events.filter(Boolean).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
@@ -182,17 +189,29 @@ function yamlQuote(value) { return `'${text(value).replaceAll("'", "''")}'`; }
 function bibEscape(value) { return text(value).replace(/[{},]/g, match => `\\${match}`).replace(/\r?\n/g, ' '); }
 function authorsOf(value) { return list(value).map(author => typeof author === 'string' ? author : [author?.given, author?.family, author?.literal].filter(Boolean).join(' ')).filter(Boolean); }
 
-/** Build deterministic public citation and manifest artifacts for a research entry. */
-export function exportResearchPackage(entry, { files = [], figures = [], references = [], packages = [], generatedAt = '', base = '/' } = {}) {
-  const data = dataOf(entry), protocol = researchProtocol(entry), slug = slugOf(entry);
+/**
+ * Build deterministic public citation and manifest artifacts for a research entry.
+ * @param {any} entry
+ * @param {{files?: any[], figures?: any[], references?: any[], packages?: any[], generatedAt?: string, base?: string, isDiscoverable?: (id: string) => boolean}} [options]
+ */
+export function exportResearchPackage(entry, { files = [], figures = [], references = [], packages = [], generatedAt = '', base = '/', isDiscoverable } = {}) {
+  const data = dataOf(entry), protocol = researchProtocol(entry), workspace = normalizeWorkspace(entry), slug = slugOf(entry);
   const researchPath = `${text(base).replace(/\/$/, '')}/research/${slug}/` || `/research/${slug}/`;
-  const visible = value => value && text(value.visibility || 'public').toLowerCase() === 'public' && text(value.publicationStatus || 'published').toLowerCase() !== 'draft';
+  const visible = value => value && contentPublicationState(value) === 'public';
+  const publicId = id => !isDiscoverable || isDiscoverable(id.split('#')[0]);
+  const publicRelations = {
+    files: list(workspace.files).map(id => stableId('file', id)).filter(publicId),
+    figures: list(workspace.figures).map(id => stableId('figure', id)).filter(publicId),
+    references: list(workspace.references).map(id => stableId('reference', id)).filter(publicId),
+    packages: list(workspace.packages).map(id => stableId('package', id)).filter(publicId),
+  };
   const publicFiles = list(files).filter(visible).filter(file => {
     const relations = [...list(file.relatedResearch), file.researchId, file.relatedResearchId].filter(Boolean).map(value => text(value).replace(/^research:/, ''));
-    return relations.includes(slug) || protocol.files.includes(text(file.id)) || protocol.files.includes(`file:${text(file.id)}`);
+    const id = stableId('file', file.id);
+    return publicId(id) && (relations.includes(slug) || publicRelations.files.includes(id));
   });
   const title = text(data.title || slug), authors = authorsOf(data.authors);
-  const manifest = { schemaVersion: PLATFORM_SCHEMA_VERSION, id: protocol.id, title, date: protocol.date, updated: protocol.updated, generatedAt: text(generatedAt), files: publicFiles.map(file => ({ id: file.id, name: file.originalName || file.name, sha256: file.sha256 || file.checksum || '', size: file.size ?? null, license: file.license || '' })), figures: list(figures).filter(visible).map(item => item.id || item.title).filter(Boolean), references: list(references).filter(visible).map(item => item.id || item.citationKey || item.title).filter(Boolean), packages: list(packages).filter(visible).map(item => item.id || item.title).filter(Boolean), relations: { files: protocol.files, figures: protocol.figures, references: protocol.references, packages: protocol.packages }, provenance: { research: protocol.id, tasks: protocol.tasks.map(task => task.id), experiments: protocol.experiments.map(experiment => experiment.id) } };
+  const manifest = { schemaVersion: PLATFORM_SCHEMA_VERSION, id: protocol.id, title, date: protocol.date, updated: protocol.updated, generatedAt: text(generatedAt), files: publicFiles.map(file => ({ id: file.id, name: file.originalName || file.name, sha256: file.sha256 || file.checksum || '', size: file.size ?? null, license: file.license || '' })), figures: list(figures).filter(visible).map(item => item.id || item.title).filter(Boolean), references: list(references).filter(visible).map(item => item.id || item.citationKey || item.title).filter(Boolean), packages: list(packages).filter(visible).map(item => item.id || item.title).filter(Boolean), relations: publicRelations, provenance: { research: protocol.id, tasks: protocol.tasks.map(task => task.id), experiments: protocol.experiments.map(experiment => experiment.id) } };
   const citationKey = `${slug || 'research'}_${protocol.date || 'undated'}`.replace(/[^a-zA-Z0-9_-]+/g, '_');
   const bibtex = `@misc{${citationKey},\n  title = {${bibEscape(title)}},\n${authors.length ? `  author = {${bibEscape(authors.join(' and '))}},\n` : ''}${protocol.date ? `  year = {${protocol.date.slice(0, 4)}},\n` : ''}  note = {Research archive record},\n  url = {${bibEscape(researchPath)}}\n}\n`;
   const cff = ['cff-version: 1.2.0', `title: ${yamlQuote(title)}`, 'type: dataset', protocol.date ? `date-released: ${protocol.date}` : '', authors.length ? 'authors:' : '', ...authors.map(author => `  - name: ${yamlQuote(author)}`), 'keywords:', ...list(data.tags).map(tag => `  - ${yamlQuote(tag)}`)].filter(Boolean).join('\n') + '\n';

@@ -20,7 +20,13 @@ const reference = z.object({ title: z.string().min(1), url: safeURL.optional(),
   authors: z.array(z.string()).default([]), year: z.union([z.number().int(), z.string()]).optional(),
   doi: z.string().optional(), bibtex: z.string().optional(),
 });
+const publication = {
+  visibility: z.enum(['public', 'unlisted', 'private']).optional(),
+  publicationStatus: z.enum(['published', 'public', 'draft', 'archived', 'private', 'unlisted']).optional(),
+  draft: z.boolean().optional(),
+};
 const common = {
+  ...publication,
   title: z.string().min(1), description: z.string().min(1), date, updated: date,
   searchAliases: z.array(z.string().trim().min(1)).default([]),
   tags: z.array(z.string().min(1)).default([]), featured: z.boolean().default(false), demo: z.boolean().default(false),
@@ -83,6 +89,7 @@ const projects = defineCollection({ loader: collectionLoader('projects'), schema
   demoUrl: safeURL.optional(), documentation: safeURL.optional(),
 }).superRefine(orderedDates) });
 const logs = defineCollection({ loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/logs' }), schema: z.object({
+  ...publication,
   title: z.string().min(1), project: z.string().regex(/^[\p{L}\p{N}_-]+$/u), date,
   tags: z.array(z.string()).default([]), demo: z.boolean().default(false), description: z.string().optional(),
   attachments: z.array(attachment).default([]),
@@ -94,6 +101,7 @@ const logs = defineCollection({ loader: glob({ pattern: '**/*.{md,mdx}', base: '
   relations:z.array(z.object({target:z.string().min(1),type:z.enum(['related','references','uses','derivedFrom','attachment']).default('related')})).default([]),
 }) });
 const publications = defineCollection({ loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/publications' }), schema: z.object({
+  ...publication,
   title: z.string().min(1), type: z.enum(['Paper', 'Conference', 'Poster', 'Talk', 'Software', 'Dataset']),
   date, authors: z.array(z.string()), description: z.string(), url: safeURL.optional(), doi: z.string().optional(),
 }) });

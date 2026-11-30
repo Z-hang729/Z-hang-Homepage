@@ -1,14 +1,21 @@
 ---
-import { getCollection } from 'astro:content';
+import { contentRouteState, getPublicEntries } from '../../lib/content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { url, formatDate } from '../../lib/site';
 import { getFiles } from '../../lib/file-records';
 import { readAcademicRecords } from '../../lib/academic-records.mjs';
 import { buildProvenanceBoard } from '../../lib/provenance-board.mjs';
 
-const researchEntries = await getCollection('research');
+const researchEntries = await getPublicEntries('research');
 const figures = readAcademicRecords('figures', { publicOnly: true });
-const board = buildProvenanceBoard({ researchEntries: researchEntries as any, figures: figures as any, files: getFiles() as any });
+const files = getFiles();
+const publicFileIds = new Set(files.map(file => `file:${file.id}`));
+const board = buildProvenanceBoard({
+  researchEntries: researchEntries as any,
+  figures: figures as any,
+  files: files as any,
+  isDiscoverable: (id: string) => id.startsWith('file:') ? publicFileIds.has(id) : contentRouteState(id) === 'public',
+});
 const statusLabel: Record<string, string> = { complete: 'Complete', partial: 'Partial', missing: 'Needs context' };
 const cardPath = (card: any) => card.kind === 'figure' ? url(`/figures/${card.id.replace(/^figure:/, '')}/`) : card.repository;
 ---

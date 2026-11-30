@@ -1,6 +1,6 @@
 ---
 import { render } from 'astro:content';
-import { dateLabel } from '../lib/content';
+import { dateLabel, isDiscoverableContentLink } from '../lib/content';
 import { url } from '../lib/site';
 import { getFiles } from '../lib/file-records';
 import { stableFilePath } from '../lib/files.mjs';
@@ -8,9 +8,17 @@ import { researchLogData, researchProgress, sortResearchLogs, logPath, logAnchor
 interface Props { project: any; logs: any[]; }
 const {project,logs=[]}=Astro.props;
 const ordered=sortResearchLogs(logs), progress=researchProgress(project,logs);
-const rendered=await Promise.all(ordered.map(async log=>({log,data:researchLogData(log),...(await render(log))})));
+const files = new Map(getFiles().map(file => [file.id, file]));
+const rendered = await Promise.all(ordered.map(async log => {
+  const data = researchLogData(log);
+  const relatedFiles = data.relatedFiles.flatMap(id => {
+    const file = files.get(id.replace(/^file:/, ''));
+    return file ? [file] : [];
+  });
+  const attachments = data.attachments.filter(file => isDiscoverableContentLink(file.url));
+  return {log, data, relatedFiles, attachments, ...(await render(log))};
+}));
 const tags=[...new Set(rendered.flatMap(item=>item.data.tags))].sort(), statuses=[...new Set(rendered.map(item=>item.data.status).filter(Boolean))];
-const files=getFiles({includeUnlisted:true});
 ---
 <section class="article-section research-notebook" id="research-log" data-research-timeline>
  <h2>Research progress timeline</h2>
@@ -31,7 +39,7 @@ const files=getFiles({includeUnlisted:true});
   </div>
   <p class="research-filter-status" data-research-count role="status" aria-live="polite" data-pagefind-ignore>{logs.length} logs</p>
   <ol class="research-timeline">
-   {rendered.map(({log,data,Content},index)=><li id={logAnchor(log)} data-log-id={data.id} data-research-log data-log-tags={JSON.stringify(data.tags)} data-log-status={data.status} data-owner-log-path={logRepositoryPath(log)}>
+   {rendered.map(({log,data,relatedFiles,attachments,Content},index)=><li id={logAnchor(log)} data-log-id={data.id} data-research-log data-log-tags={JSON.stringify(data.tags)} data-log-status={data.status} data-owner-log-path={logRepositoryPath(log)}>
     {rendered.findIndex(item=>item.data.date===data.date)===index&&<span class="legacy-log-anchor" id={`log-${data.date}`} aria-hidden="true"/>}
     <time class="research-log-date" datetime={data.date}>{dateLabel(data.date)}</time>
     <details open={index===0}>
@@ -39,7 +47,7 @@ const files=getFiles({includeUnlisted:true});
      {data.summary&&<p class="research-log-summary">{data.summary}</p>}
      <div class="prose research-log-body"><Content/></div>
      {data.tags.length>0&&<p class="research-log-tags">{data.tags.map(tag=><span>{tag}</span>)}</p>}
-     {(data.relatedFiles.length>0||data.attachments.length>0)&&<ul class="research-log-files">{data.relatedFiles.map(id=>{const file=files.find(item=>item.id===id);return file&&<li><a href={url(stableFilePath(id))}>{file.displayName}</a></li>;})}{data.attachments.map(file=><li><a href={url(file.url)}>{file.title}</a></li>)}</ul>}
+     {(relatedFiles.length>0||attachments.length>0)&&<ul class="research-log-files">{relatedFiles.map(file=><li><a href={url(stableFilePath(file.id))}>{file.displayName}</a></li>)}{attachments.map(file=><li><a href={url(file.url)}>{file.title}</a></li>)}</ul>}
      <a class="research-log-full" href={url(logPath(log))}>Read full log →</a>
     </details>
    </li>)}

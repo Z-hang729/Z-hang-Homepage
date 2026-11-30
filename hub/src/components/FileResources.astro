@@ -1,14 +1,26 @@
 ---
 import FileCard from './FileCard.astro';
 import {getFiles} from '../lib/file-records';
-import {allEntries} from '../lib/content';
+import {allEntries,entryPath} from '../lib/content';
 import {url} from '../lib/site';
-import {stableFilePath,originalDownloadURL,fileRelations,formatFileSize} from '../lib/files.mjs';
+import {stableFilePath,originalDownloadURL,fileRelations,withFileRelations,formatFileSize} from '../lib/files.mjs';
 import {folderDownloadMode,fileFolder} from '../file-preview/library-model.mjs';
 interface Props {kind?:string;slug?:string;files?:any[];title?:string;library?:boolean;}
 const {kind,slug,title='Files',library=false}=Astro.props;
-const files=Astro.props.files||getFiles({kind,slug}),visibleFiles=files.filter(file=>!file.isFolderBundle&&!file.isDerivative&&!file.derivativeOf);
-const entries=await allEntries(),relations=(file:any)=>['research','notes','projects'].flatMap(kind=>fileRelations(file,kind).map((slug:string)=>{const entry=entries.find(item=>item.collection===kind&&item.id===slug);return {title:entry?.data.title||slug,href:`/${kind}/${slug}/`,search:entry?`${entry.data.description} ${(entry.data as any).course||''} ${(entry.data as any).courseCode||''} ${entry.data.tags.join(' ')}`:''};}));
+const contentKinds = ['research', 'notes', 'projects'] as const;
+const entries = new Map((await allEntries()).map(entry => [entryPath(entry), entry]));
+const relatedEntry = (kind: typeof contentKinds[number], slug: string) => entries.get(`/${kind}/${slug}/`);
+const files = (Astro.props.files || getFiles({kind,slug})).map(file => contentKinds.reduce(
+  (record, kind) => withFileRelations(record, kind, fileRelations(record, kind).filter((slug: string) => relatedEntry(kind, slug))),
+  file,
+));
+const visibleFiles = files.filter(file => !file.isFolderBundle && !file.isDerivative && !file.derivativeOf);
+const relations = (file: any) => contentKinds.flatMap(kind => fileRelations(file, kind).flatMap((slug: string) => {
+  const entry = relatedEntry(kind, slug);
+  if (!entry) return [];
+  const course = entry.collection === 'notes' ? `${entry.data.course} ${entry.data.courseCode || ''}` : '';
+  return [{title: entry.data.title, href: entryPath(entry), search: `${entry.data.description} ${course} ${entry.data.tags.join(' ')}`}];
+}));
 type Tree={dirs:Map<string,Tree>;files:any[]};
 const root:Tree={dirs:new Map(),files:[]};
 for(const file of visibleFiles){const parts=file.relativePath.split('/');let node=root;for(const part of parts.slice(0,-1)){if(!node.dirs.has(part))node.dirs.set(part,{dirs:new Map(),files:[]});node=node.dirs.get(part)!;}node.files.push(file);}

@@ -1,19 +1,26 @@
+import {contentPublicationState, createContentPublicationIndex} from './content-publication.mjs';
+
 /** Public activity is a view of dated authoritative records, never an independent blog. */
 export const ACTIVITY_TYPES = {research:'New research project',log:'Research update',note:'Published note',chapter:'New course chapter',project:'Project update',figure:'New figure',package:'Published research package',milestone:'Academic milestone'};
 export function activityDate(value) {if(value instanceof Date){if(!Number.isFinite(+value))return null;value=value.toISOString().slice(0,10);}if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return null;const date=new Date(`${value}T00:00:00Z`);return Number.isFinite(+date)&&date.toISOString().slice(0,10)===value?value:null;}
 export function isPublishedActivitySource(node, {includeDemo = false} = {}) {
   const data = node?.metadata || node;
-  return Boolean(data && (node.visibility || data.visibility) === 'public'
-    && data.draft !== true && (includeDemo || data.demo !== true)
-    && ['published', 'public'].includes(String(data.publicationStatus || node.publicationStatus || '').toLowerCase()));
+  if (!data || (!includeDemo && data.demo === true)) return false;
+  const publicationStatus = data.publicationStatus !== undefined ? data.publicationStatus : node.publicationStatus;
+  return publicationStatus !== undefined && contentPublicationState({
+    publicationStatus,
+    draft: data.draft,
+    visibility: data.visibility !== undefined ? data.visibility : node.visibility,
+  }) === 'public';
 }
 function typeOf(node){if(node.type==='note'&&node.parent)return 'chapter';return node.type;}
 export function deriveActivity(nodes=[],{milestones=[]}={}) {
-  const events=new Map(),sources=new Map(nodes.map(node=>[node.id,node]));
-  for(const node of [...nodes,...milestones]){
+  const events=new Map(),sources=[...nodes,...milestones];
+  const states=createContentPublicationIndex(sources.map(node=>isPublishedActivitySource(node)?node:{...node,metadata:{...node.metadata,draft:true}}));
+  for(const node of sources){
     const data=node.metadata||node,type=typeOf(node);if(!ACTIVITY_TYPES[type]||!isPublishedActivitySource(node))continue;
-    // A public child must not advertise a draft, private, or demonstration parent.
-    if(node.parent&&!isPublishedActivitySource(sources.get(node.parent)))continue;
+    // Children inherit their ancestors' discovery rules, including examples.
+    if(states.get(node.id)!=='public')continue;
     const published=activityDate(data.publishedAt||data.date||data.createdAt);if(!published)continue;
     const updated=activityDate(data.updated||data.updatedAt),isUpdate=Boolean(updated&&updated>published&&['note','research','project','log','chapter'].includes(type));
     const eventType=isUpdate?`${type}-updated`:`${type}-published`,date=isUpdate?updated:published,id=`${node.id}:${eventType}`;

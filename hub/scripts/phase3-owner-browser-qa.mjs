@@ -79,5 +79,25 @@ try{
  await page.evaluate('Phase3Owner.open('+JSON.stringify(imported.path)+');true');await click(page,'Delete reading note');await page.until('document.querySelectorAll("dialog").length===2');await page.evaluate('document.querySelector("dialog:last-of-type input").value='+JSON.stringify(imported.title)+';true');await click(page,'Delete reading note from draft');await page.until('document.querySelector("dialog")===null');assert.equal((await page.evaluate('Phase3Owner.docs()')).some(item=>item.path===imported.path),false);assert((await page.evaluate('Phase3Owner.inspect()')).files.some(item=>item.path.endsWith(noteID+'.json')));
  results.push({name:'Exact-title chapter deletion retains the original Library record and bytes',passed:true});
 
+ await page.evaluate('Phase3Owner.open();true');
+ await fillLabel('Title','Draft physics chapter');
+ await fillLabel('Short description','A staged chapter fixture.');
+ await fillLabel('Internal reading filename (for example Lectures/01.md)','draft-physics.md');
+ await fillLabel('Page visibility','draft');
+ await click(page,'Save reading note to draft');
+ await page.until('document.querySelector("dialog")===null');
+ const staged = (await page.evaluate('Phase3Owner.docs()')).find(item=>item.title==='Draft physics chapter');
+ assert.equal(staged.metadata.publicationStatus,'draft');
+ assert(!((await page.evaluate('Phase3Owner.inspect()')).files.some(item=>item.path==='hub/public/uploads/notes/course/draft-physics.md')));
+ await page.evaluate('Phase3Owner.open('+JSON.stringify(staged.path)+');true');
+ assert.equal(await page.evaluate('document.querySelector("select[name=page-visibility]").value'),'draft');
+ await fillLabel('Page visibility','unlisted');
+ await click(page,'Save reading note to draft');
+ await page.until('document.querySelector("dialog")===null');
+ const reviewed = await page.evaluate('Phase3Owner.parsed('+JSON.stringify(staged.path)+')');
+ assert.equal(reviewed.metadata.publicationStatus,'published');
+ assert.equal(reviewed.metadata.visibility,'unlisted');
+ results.push({name:'A Draft chapter has no public upload copy and can be reviewed as Unlisted with the same URL',passed:true});
+
  assert.deepEqual(errors,[]);await writeFile(path.join(qa,'results.json'),JSON.stringify({passed:true,isolated:true,productionWrites:false,groups:results,consoleErrors:errors},null,2)+'\n');console.log(JSON.stringify({passed:true,groups:results.length,screenshot:path.join(qa,'relations-mobile.png')}));
 }finally{for(const socket of sockets)socket.close();child.kill();await new Promise(resolve=>server.close(resolve));}

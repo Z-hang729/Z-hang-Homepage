@@ -1,15 +1,14 @@
 ---
-import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import HomeSection from '../components/HomeSection.astro';
 import { homepageSections } from '../lib/site';
 import type { HomepageSection } from '../lib/site';
-import { sortLatest } from '../lib/content';
+import { getPublicEntries, getPublicLogs, sortLatest } from '../lib/content';
 import { readKnowledgeNodes } from '../../scripts/knowledge-source.mjs';
 import { selectHomepageEntries, selectHomepageLogs } from '../lib/public-discovery.mjs';
 const sources = new Map(readKnowledgeNodes().map(node => [node.id, node] as const));
 const [researchEntries, noteEntries, logEntries, projectEntries] = await Promise.all([
-  getCollection('research'), getCollection('notes'), getCollection('logs'), getCollection('projects'),
+  getPublicEntries('research'), getPublicEntries('notes'), getPublicLogs(), getPublicEntries('projects'),
 ]);
 const research = selectHomepageEntries(sortLatest(researchEntries), 'research', sources, { featured: true });
 const notes = selectHomepageEntries(sortLatest(noteEntries), 'note', sources);

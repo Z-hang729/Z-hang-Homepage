@@ -1,12 +1,11 @@
 ---
-import { getCollection } from 'astro:content';
+import { getPublicEntries, getPublications, sortLatest } from '../lib/content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { formatDate, url } from '../lib/site';
-import { sortLatest } from '../lib/content';
 
-const research = sortLatest(await getCollection('research'));
-const projects = sortLatest(await getCollection('projects'));
-const outputs = sortLatest(await getCollection('publications'));
+const research = sortLatest(await getPublicEntries('research'));
+const projects = sortLatest(await getPublicEntries('projects'));
+const outputs = sortLatest(await getPublications());
 const steps = [
   { number: '01', title: 'Observe', text: 'Start with a question, instrument, or documented observation.', href: '/research/', label: 'Research archive' },
   { number: '02', title: 'Organize', text: 'Keep source files in the File Library and retain their original names and provenance.', href: '/files/', label: 'File Library' },

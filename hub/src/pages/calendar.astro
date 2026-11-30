@@ -1,11 +1,11 @@
 ---
-import { getCollection } from 'astro:content';
+import { getPublicEntries, getPublicLogs } from '../lib/content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { researchCalendar } from '../lib/research-platform.mjs';
 import { formatDate, url } from '../lib/site';
 import '../styles/academic-publishing.css';
 
-const [research, notes, projects, logs] = await Promise.all([getCollection('research'), getCollection('notes'), getCollection('projects'), getCollection('logs')]);
+const [research, notes, projects, logs] = await Promise.all([getPublicEntries('research'), getPublicEntries('notes'), getPublicEntries('projects'), getPublicLogs()]);
 const events = researchCalendar({ research, notes, projects, logs });
 const months = [...new Set(events.map(event => event.date.slice(0, 7)))];
 const monthLabel = (month: string) => new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T00:00:00Z`));

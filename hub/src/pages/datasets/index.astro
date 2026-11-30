@@ -1,12 +1,14 @@
 ---
-import { getCollection } from 'astro:content';
+import { contentRouteState, getPublicEntries } from '../../lib/content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { url } from '../../lib/site';
 import { getFiles } from '../../lib/file-records';
 import { buildDatasetCatalog, datasetCatalogSummary, datasetFacets } from '../../lib/dataset-catalog.mjs';
 
-const entries = await getCollection('research');
-const catalog = buildDatasetCatalog(entries as any, { files: getFiles() as any });
+const entries = await getPublicEntries('research');
+const catalog = buildDatasetCatalog(entries as any, {
+  files: getFiles() as any, isDiscoverable: (id: string) => contentRouteState(id) === 'public',
+});
 const summary = datasetCatalogSummary(catalog);
 const facets = datasetFacets(catalog);
 const filePath = (id: string) => url(`/files/${String(id).replace(/^file:/, '')}/`);

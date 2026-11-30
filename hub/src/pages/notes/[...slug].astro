@@ -1,11 +1,16 @@
 ---
-import { getCollection, render } from 'astro:content';
+import { render } from 'astro:content';
 import Article from '../../components/Article.astro';
-import { getDocuments } from '../../lib/content';
+import { getDirectEntries, getDocuments } from '../../lib/content';
 interface Props { entry: import('astro:content').CollectionEntry<'notes'>; document?: ReturnType<typeof getDocuments>[number]; }
 export async function getStaticPaths() {
-  const entries = await getCollection('notes');
-  return [...entries.map((entry) => ({ params: { slug: entry.id }, props: { entry } })), ...getDocuments('notes').map((document) => ({ params: { slug: document.slug }, props: { entry: entries.find((entry) => entry.id === document.parentId)!, document } })).filter((page) => page.props.entry)];
+  const entries = await getDirectEntries('notes');
+  const byId = new Map(entries.map(entry => [entry.id, entry]));
+  const documents = getDocuments('notes', { direct: true }).flatMap(document => {
+    const entry = byId.get(document.parentId);
+    return entry ? [{ params: { slug: document.slug }, props: { entry, document } }] : [];
+  });
+  return [...entries.map(entry => ({ params: { slug: entry.id }, props: { entry } })), ...documents];
 }
 const { entry, document } = Astro.props;
 const rendered = document ? { Content: document.module.default, headings: document.module.getHeadings() } : await render(entry);

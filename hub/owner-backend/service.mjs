@@ -236,7 +236,9 @@ export class OwnerService {
     // Validate the resulting graph against every existing content record, not
     // only the changed records: parent pages and incoming links also matter.
     const snapshot = await this.snapshot(github, actualHead);
-    const normalized = validateChangeSet(params.changes, { snapshotFiles: new Map(snapshot.files.map(file => [file.path, file])), allowTrustedMdx: true });
+    const normalized = validateChangeSet(params.changes, {
+      snapshotFiles: snapshot.files, allowTrustedMdx: true, requirePublishableMarkdown: true,
+    });
     try{assertPublishableAcademicChanges(normalized.changes);}catch(error){throw new OwnerError('UNPUBLISHED_ACADEMIC_DRAFT',error.message,409);}
     await this.files.validateMetadataChanges(normalized.changes,{snapshotFiles:snapshot.files});
     await this.storage.put(key, { fingerprint, expectedHead: actualHead, expiresAt: this.now() + 86400000 });

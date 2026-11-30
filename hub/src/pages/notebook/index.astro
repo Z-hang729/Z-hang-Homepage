@@ -1,10 +1,9 @@
 ---
-import { getCollection } from 'astro:content';
+import { getPublicEntries, sortLatest } from '../../lib/content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { formatDate, url } from '../../lib/site';
-import { sortLatest } from '../../lib/content';
 
-const notes = sortLatest(await getCollection('notes'));
+const notes = sortLatest(await getPublicEntries('notes'));
 const courses = [...new Set(notes.map((note) => note.data.course).filter(Boolean))];
 const semesters = [...new Set(notes.map((note) => note.data.semester).filter(Boolean))];
 ---

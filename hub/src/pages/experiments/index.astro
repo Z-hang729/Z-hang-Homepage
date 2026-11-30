@@ -1,11 +1,11 @@
 ---
-import { getCollection } from 'astro:content';
+import { getPublicEntries } from '../../lib/content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { url, formatDate } from '../../lib/site';
 import { researchWorkspace } from '../../lib/research-workspace.mjs';
 import { experimentRuns, summarizeRuns } from '../../lib/research-runs.mjs';
 
-const entries = await getCollection('research');
+const entries = await getPublicEntries('research');
 const experiments = entries.flatMap(entry => researchWorkspace(entry).experiments.map(experiment => ({ ...experiment, researchId: `research:${entry.id}`, researchTitle: entry.data.title, researchPath: `/research/${entry.id}/workspace/`, runs: experimentRuns(experiment, { researchId: `research:${entry.id}` }) })));
 const runs = experiments.flatMap(experiment => experiment.runs);
 const summary = summarizeRuns(runs);
