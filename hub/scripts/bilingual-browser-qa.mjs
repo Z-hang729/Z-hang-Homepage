@@ -193,6 +193,7 @@ try {
   })`);
   assert.equal(owner.ready, true, `Built Owner sign-in module did not start: ${owner.status}`);
   assert.equal(owner.enabled, owner.configured, 'Owner sign-in should be enabled when the backend URL is configured.');
+  assert.match(owner.status, hasHan, 'Owner readiness status should follow the selected language.');
 
   await call('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await go('notes/electrodynamics/', 'zh-CN');
