@@ -279,11 +279,8 @@ try {
   assert.ok(!conflict.ok, 'A duplicate target should not produce another valid import plan.');
   assert.equal(await readFile(path.join(originals, 'logs', researchLog), 'utf8'), publicLog);
   const publicLogRoute = `/research/${research}/logs/${researchLog.replace(/\.md$/, '')}/`;
-  await until(async () => (await fetch(`${dev.origin}${base}${publicLogRoute}`)).ok, 'Discover the imported public research log');
-  await go(publicLogRoute);
-  assert.match(await evaluate("document.querySelector('main').textContent"), /Reviewed a synthetic local alignment/);
-  assert.equal((await fetch(`${dev.origin}${base}/research/${research}/logs/${draftLog.replace(/\.md$/, '')}/`)).status, 404);
-  checks.push('A duplicate preview cannot replace an existing import, and its public dated log opens through the canonical route');
+  assert.ok(researchPlan.includes(publicLogRoute), 'The plan reports the canonical dated log route.');
+  checks.push('A duplicate preview cannot replace an existing import, and its plan shows the canonical dated log route');
 
   await admin();
   await fill('#admin-folder-form [name="kind"]', 'notes');
@@ -359,14 +356,17 @@ try {
     assert.equal(await evaluate("document.querySelector('[data-admin-root]').dataset.local"), 'false');
     assert.equal(await evaluate("Boolean(document.querySelector('#admin-folder-form,#admin-entry-form,#admin-save,input[type=file]'))"), false);
     assert.equal((await fetch(`${preview.origin}${base}/api/local-admin/session/`)).status, 404);
-    checks.push('Built public administration page has no writable form or local editing API');
+    await go(publicLogRoute, preview.origin);
+    assert.match(await evaluate("document.querySelector('main').textContent"), /Reviewed a synthetic local alignment/);
+    assert.equal((await fetch(`${preview.origin}${base}/research/${research}/logs/${draftLog.replace(/\.md$/, '')}/`)).status, 404);
+    checks.push('Built site serves the imported public dated log, omits its private counterpart, and exposes no writable Admin form or API');
   }
 
   assert.deepEqual(errors, [], 'Browser errors');
   assert.deepEqual(badResponses, [], 'Failed browser requests');
   console.log(JSON.stringify({ passed: true, checks, isolated: true }, null, 2));
 } catch (error) {
-  console.error(JSON.stringify({ checks, errors, badResponses, isolatedSite: site }, null, 2));
+  console.error(JSON.stringify({ checks, errors, badResponses, isolatedSite: site, serverLog: (preview ?? dev)?.output().slice(-4000) }, null, 2));
   throw error;
 } finally {
   socket?.close();
