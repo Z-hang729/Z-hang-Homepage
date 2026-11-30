@@ -102,11 +102,18 @@ try {
     throw Error("Condition timed out: " + expression);
   };
   const go = async (route) => {
-    await call("Page.navigate", { url: origin + base + route });
+    const target = origin + base + route;
+    await call("Page.navigate", { url: target });
     await until(
-      "document.readyState==='complete' && !!document.querySelector('main')",
+      `location.href === ${JSON.stringify(target)} && document.readyState === 'complete'`,
     );
     await pause(200);
+    assert.equal(await evaluate("document.querySelectorAll('main, [role=main]').length"), 1, "Single main landmark at " + route);
+  };
+  const pressKey = async (key, windowsVirtualKeyCode) => {
+    for (const type of ["rawKeyDown", "keyUp"]) {
+      await call("Input.dispatchKeyEvent", {type, key, code: key, windowsVirtualKeyCode});
+    }
   };
   const screenshot = async (name, full = true) => {
     const result = await call("Page.captureScreenshot", {
@@ -254,6 +261,11 @@ try {
     "/notes/electrodynamics/",
     "/notes/space-plasma-physics/",
     "/research/tio-image-alignment/",
+    "/research/tio-image-alignment/plan/",
+    "/research/tio-image-alignment/workspace/",
+    "/research/health/",
+    "/experiments/",
+    "/provenance/",
     "/admin/",
   ]) {
     await go(route);
@@ -291,6 +303,11 @@ try {
       );
     }
   }
+  await go("/");
+  await pressKey("Tab", 9);
+  await until("document.activeElement?.matches('.skip-link') && document.activeElement.getBoundingClientRect().top >= 0");
+  await pressKey("Enter", 13);
+  await until("location.hash === '#main' && document.activeElement?.id === 'main'");
   if (process.env.QA_ADMIN_URL) {
     const adminOrigin = process.env.QA_ADMIN_URL;
     const request = async (route, body, token) => {
@@ -331,6 +348,7 @@ try {
       "mobile menu and collapsed TOC",
       "PDF access",
       "public admin read-only",
+      "single main landmark and keyboard skip link",
       "no console errors or failed requests",
     ],
     screenshots: root,

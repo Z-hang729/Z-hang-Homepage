@@ -235,7 +235,8 @@ npm run admin
 | `npm test` | 导入、管理、内容与链接的行为测试 |
 | `npm run build` | 内容检查 → SSG → Pagefind → 本地链接与锚点检查 |
 | `npm run preview` | 静态预览，包括搜索 |
-| `npm run test:browser` | 浏览器功能、desktop / mobile 检查，需 Playwright 与 Chromium |
+| `npm run test:browser` | 使用 Chrome、Edge 或 Chromium 检查桌面、移动端及键盘操作 |
+| `node scripts/performance-qa.mjs --baseline BASELINE_DIST --candidate dist --runs 3 --verify-language yes` | 用同一台浏览器对比两份静态构建的冷加载和资源请求 |
 
 链接检查覆盖生成 HTML 内的本地页面、PDF、图片、CSS / JS、`srcset` 和章节锚点，并检测仓库子路径丢失。不自动请求外部站点，不保证外部链接一直有效。浏览器检查的安装和执行方式以脚本输出为准。
 

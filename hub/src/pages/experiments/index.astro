@@ -11,7 +11,7 @@ const runs = experiments.flatMap(experiment => experiment.runs);
 const summary = summarizeRuns(runs);
 ---
 <BaseLayout title="Experiment runs" description="Explicit research experiment runs and their recorded provenance.">
-  <main class="container catalog-page experiment-catalog" data-experiment-catalog>
+  <div class="container catalog-page experiment-catalog" data-experiment-catalog>
     <header class="page-intro catalog-header"><p class="eyebrow">EXPERIMENT RUNS</p><h1>Evidence in motion.</h1><p class="intro-description">An experiment is a method; a run records one dated execution with its parameters, inputs, outputs and code version. Only explicit runs appear here.</p><nav class="catalog-nav" aria-label="Research catalog navigation"><a href={url('/research/')}>Research</a><a href={url('/datasets/')}>Datasets</a><a href={url('/provenance/')}>Provenance</a><a href={url('/packages/')}>Packages</a></nav></header>
     <dl class="catalog-stats" aria-label="Experiment run statistics"><div><dt>Experiments</dt><dd>{experiments.length}</dd></div><div><dt>Recorded runs</dt><dd>{summary.total}</dd></div><div><dt>Completed</dt><dd>{summary.completed}</dd></div><div><dt>Failed</dt><dd>{summary.failed}</dd></div><div><dt>Success rate</dt><dd>{summary.successRate == null ? '—' : `${Math.round(summary.successRate * 100)}%`}</dd></div></dl>
     {experiments.length ? <>
@@ -24,7 +24,7 @@ const summary = summarizeRuns(runs);
       </div>
       <p class="catalog-empty" data-experiment-empty hidden>No experiment matches those filters.</p>
     </> : <section class="catalog-empty"><h2>No experiments recorded yet.</h2><p>When you have a real method or analysis to track, add an Experiment to its Research workspace. A run will appear here only after you record it explicitly; the site will never infer a result from a task or log.</p><a class="button-secondary" href={url('/research/')}>Open Research →</a></section>}
-  </main>
+  </div>
 </BaseLayout>
 <script>
   const root = document.querySelector<HTMLElement>('[data-experiment-catalog]');

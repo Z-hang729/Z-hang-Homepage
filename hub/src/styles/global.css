@@ -2,11 +2,12 @@
   --bg: #f8f7f3;
   --surface: #fffefa;
   --ink: #1c343c;
-  --muted: #687779;
+  --muted: #5f6d6f;
   --line: #dbe0db;
   --accent: #286b70;
   --accent-soft: #edf3ef;
   --solar: #bf8054;
+  --solar-text: #8e542f;
   --font-sans: Inter, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-serif:
     "Iowan Old Style", "Palatino Linotype", Georgia, "Noto Serif SC", serif;
@@ -27,6 +28,7 @@
   --accent: #84c5c7;
   --accent-soft: #1b333b;
   --solar: #d8a074;
+  --solar-text: var(--solar);
   color-scheme: dark;
 }
 * {
@@ -422,7 +424,7 @@ img {
   margin: 0;
 }
 .section-number {
-  color: var(--solar);
+  color: var(--solar-text);
   margin-right: 10px;
   font: 10px var(--font-mono);
 }
@@ -534,7 +536,7 @@ img {
 .demo-tag {
   padding: 2px 5px;
   border: 1px solid var(--line);
-  color: var(--solar);
+  color: var(--solar-text);
   border-radius: 3px;
 }
 .card-content h3 {
@@ -617,7 +619,7 @@ img {
 }
 .demo-inline {
   font: 9px var(--font-mono);
-  color: var(--solar);
+  color: var(--solar-text);
   margin-right: 8px;
 }
 .timeline-home {
@@ -815,7 +817,7 @@ img {
 .archive-filter select,
 .archive-filter input {
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: 1px solid var(--muted);
   border-radius: 3px;
   color: var(--ink);
   padding: 9px 12px;
@@ -840,6 +842,9 @@ img {
   border: 0;
   font-size: 11px;
   padding: 8px 13px;
+}
+.view-toggle button:focus-visible {
+  outline-offset: -3px;
 }
 .view-toggle [aria-pressed="true"] {
   background: var(--accent-soft);

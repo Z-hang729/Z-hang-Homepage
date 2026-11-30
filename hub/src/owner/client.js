@@ -1,5 +1,6 @@
-import './owner.css';
-import './dashboard.css';
+import ownerStyles from './owner.css?inline';
+import dashboardStyles from './dashboard.css?inline';
+import { installFeatureStyles } from '../scripts/feature-styles.js';
 import {el,button,inputField,modal,formAction} from './dom.js';
 import {connectLocal,connectRemote} from './transport.js';
 import {readDraft,saveDraft} from './draft-store.js';
@@ -11,6 +12,8 @@ import {knowledgeNodesFromFiles} from '../lib/knowledge.mjs';
 import {setKnowledgePreview} from './markdown.js';
 import {assertPublishableAcademicChanges} from '../lib/academic-schema.mjs';
 import {dashboardCounts,dashboardHealthSummary} from '../lib/owner/dashboard.mjs';
+installFeatureStyles('owner-feature-styles', ownerStyles);
+installFeatureStyles('owner-dashboard-styles', dashboardStyles);
 const base=import.meta.env.BASE_URL.replace(/\/$/,'');
 let connection,snapshot,changes=[],undo=[],draftKey,publishKey,pendingPublication=null,confirmedPublication=null,needsRefresh=false,lock=false,editing=false,toast,toolbar,model;
 let homepageTemplate,homepageInitialLayout,homepageLastLayout;

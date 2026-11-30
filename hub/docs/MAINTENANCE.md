@@ -90,8 +90,20 @@ Git 保存网站源码和公开附件；原始科学数据、旧网站本地数�
 
 依赖升级在独立分支进行：检查官方 release / migration 文档，更新 package 与 lockfile，运行 check / test / build 与浏览器 QA。不要定期盲目使用 `npm audit fix --force`。README 的版本描述应与实际 lockfile 保持一致。
 
+## 核对页面的加载表现
+
+先完整构建当前版本，在 `.local/` 中保留一份基线 `dist`。使用相同的 `SITE_BASE_PATH` 构建候选版本后，在 `hub/` 中运行以下命令。
+
+```powershell
+node scripts/performance-qa.mjs --baseline .local/perf-baseline --candidate dist --runs 3 --verify-language yes
+```
+
+报告默认写入 `.local/performance-qa/results.json`。对比用同一台 Chrome 或 Edge、相同网络与 CPU 设置的三次冷加载中位数。需要复验时可用 `--routes /,/notes/` 缩短范围。把资源体积和布局偏移一起核对。实测中位数用于本机复现，真实访客 Core Web Vitals 使用现场数据。[Web Vitals 指标说明](https://web.dev/articles/vitals)
+
+浏览页的封面和头像可使用本地生成的 WebP 显示副本，原件下载继续使用其公开地址。英文首次访问只加载语言开关，选择中文时载入词库。Owner 编辑样式随编辑功能载入；支持数学正文的页面仍带公式样式。
+
 ## 未来扩展
 
-publications collection 已预留 Paper / Conference / Poster / Talk / Software / Dataset。真实成果出现后再填。第一版 reference list 使用明确标题和 URL，BibTeX 与双语路由是后续扩展；不要把预留开关描述成已经实现完整多语言切换或自动文献管理。
+publications collection 已预留 Paper / Conference / Poster / Talk / Software / Dataset。真实成果出现后再填。书目已支持 BibTeX 导出。中英文界面目前共用阅读网址，并通过浏览器保存选定语言。
 
 旧网站迁移应独立审查原始文件、来源、可公开范围、旧 URL 与新 metadata 的映射，保持历史数据与提供者文件名。新站不会自动下载旧 Sites 或原研究目录的全部资产。

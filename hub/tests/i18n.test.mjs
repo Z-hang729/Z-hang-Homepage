@@ -7,16 +7,21 @@ import ts from 'typescript';
 
 const root = path.resolve(import.meta.dirname, '..');
 const client = fs.readFileSync(path.join(root, 'src/scripts/i18n-client.ts'), 'utf8');
+const runtime = fs.readFileSync(path.join(root, 'src/scripts/i18n-runtime.ts'), 'utf8');
 const reading = fs.readFileSync(path.join(root, 'src/lib/i18n-reading.ts'), 'utf8').replace('export const', 'const');
 const extra = fs.readFileSync(path.join(root, 'src/lib/i18n-extra.ts'), 'utf8').replace('export const', 'const');
-const source = reading + '\n' + extra + '\n' + client.replace(/^import .*i18n-(reading|extra).*;\s*$/gm, '');
-const compiled = ts.transpileModule(source, {
+const source = reading + '\n' + extra + '\n' + runtime.replace(/^import .*i18n-(reading|extra).*;\s*$/gm, '').replace('export function applyLanguage', 'function applyLanguage');
+const compile = input => ts.transpileModule(input, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 },
 }).outputText;
+const compiled = compile(source);
+const bootstrap = compile(client
+  .replace("import('./i18n-runtime').catch", "mockRuntimeLoad().catch")
+  .replace("if (initial === 'zh-CN') void select(initial, false);", "initial === 'zh-CN' ? select(initial, false) : undefined;"));
 
 // Exercise the client without a browser dependency. The fixture implements only
 // the DOM operations used by this module and leaves translation decisions to it.
-function fixture({ stored = null, defaultLanguage = 'en', unavailableStorage = false } = {}) {
+async function fixture({ stored = null, defaultLanguage = 'en', unavailableStorage = false } = {}) {
   const events = [];
   const attributes = new Map([['aria-label', 'Search the website'], ['title', 'Search'], ['placeholder', 'Filter by title…']]);
   const searchable = {
@@ -41,12 +46,14 @@ function fixture({ stored = null, defaultLanguage = 'en', unavailableStorage = f
   const toggle = {
     querySelector: () => ({ set textContent(value) { toggleLabel.nodeValue = value; } }),
     setAttribute: (name, value) => toggleAttrs.set(name, value),
+    removeAttribute: (name) => toggleAttrs.delete(name),
     addEventListener: (name, listener) => listeners.set(name, listener),
   };
   const html = { dataset: { defaultLanguage }, lang: 'en' };
   const body = { querySelectorAll: () => [searchable] };
   let observerCallback;
   let saved = stored;
+  let loads = 0;
   const context = {
     document: {
       documentElement: html,
@@ -67,10 +74,17 @@ function fixture({ stored = null, defaultLanguage = 'en', unavailableStorage = f
       setItem: (_key, value) => { if (unavailableStorage) throw Error('Unavailable'); saved = value; },
     },
   };
-  vm.runInNewContext(compiled, context, { filename: 'i18n-client.js' });
+  const browser = vm.createContext(context);
+  context.mockRuntimeLoad = async () => {
+    loads++;
+    vm.runInContext(compiled, browser, { filename: 'i18n-runtime.js' });
+    return { applyLanguage: context.applyLanguage };
+  };
+  await vm.runInContext(bootstrap, browser, { filename: 'i18n-client.js' });
   return {
     nav, properName, noteName, protectedTitle, code, whitespace, toggleLabel, attributes, toggleAttrs, html, events,
     click: () => listeners.get('click')(),
+    loads: () => loads,
     saved: () => saved,
     addText: (value) => {
       const node = text(value);
@@ -98,10 +112,12 @@ function fixture({ stored = null, defaultLanguage = 'en', unavailableStorage = f
   };
 }
 
-test('Language toggle translates and restores UI while preserving proper names, note titles, and code', () => {
-  const page = fixture();
+test('Language toggle translates and restores UI while preserving proper names, note titles, and code', async () => {
+  const page = await fixture();
   assert.equal(page.nav.nodeValue, '  Home  ');
-  page.click();
+  assert.equal(page.loads(), 0);
+  await page.click();
+  assert.equal(page.loads(), 1);
   assert.equal(page.html.lang, 'zh-CN');
   assert.equal(page.html.dataset.language, 'zh-CN');
   assert.equal(page.nav.nodeValue, '  主页  ');
@@ -119,7 +135,7 @@ test('Language toggle translates and restores UI while preserving proper names, 
   assert.equal(page.events.at(-1).type, 'zh-language-change');
   assert.equal(page.events.at(-1).detail.language, 'zh-CN');
 
-  page.click();
+  await page.click();
   assert.equal(page.html.lang, 'en');
   assert.equal(page.nav.nodeValue, '  Home  ');
   assert.equal(page.attributes.get('aria-label'), 'Search the website');
@@ -128,29 +144,44 @@ test('Language toggle translates and restores UI while preserving proper names, 
   assert.equal(page.toggleAttrs.get('aria-pressed'), 'false');
 });
 
-test('Changed dynamic text and accessible labels retain their latest English source', () => {
-  const page = fixture({ stored: 'zh-CN' });
+test('Changed dynamic text and accessible labels retain their latest English source', async () => {
+  const page = await fixture({ stored: 'zh-CN' });
   page.mutateText(page.nav, 'All projects');
   assert.equal(page.nav.nodeValue, '全部项目');
   page.mutateAttribute('aria-label', 'Switch to light theme');
   assert.equal(page.attributes.get('aria-label'), '切换浅色主题');
-  page.click();
+  await page.click();
   assert.equal(page.nav.nodeValue, 'All projects');
   assert.equal(page.attributes.get('aria-label'), 'Switch to light theme');
 });
 
-test('Translated option labels retain the original filter value', () => {
-  const page = fixture({ stored: 'zh-CN' });
+test('a second click during the first translation load keeps the latest language choice', async () => {
+  const page = await fixture();
+  assert.equal(page.loads(), 0);
+  const chinese = page.click();
+  const english = page.click();
+  await Promise.all([chinese, english]);
+  assert.equal(page.html.lang, 'en');
+  assert.equal(page.nav.nodeValue, '  Home  ');
+  assert.equal(page.saved(), 'en');
+  assert.equal(page.loads(), 1);
+  await page.click();
+  assert.equal(page.html.lang, 'zh-CN');
+  assert.equal(page.loads(), 1);
+});
+
+test('Translated option labels retain the original filter value', async () => {
+  const page = await fixture({ stored: 'zh-CN' });
   const option = page.addOption('Research');
   assert.equal(option.node.nodeValue, '研究');
   assert.equal(option.attrs.get('value'), 'Research');
-  page.click();
+  await page.click();
   assert.equal(option.node.nodeValue, 'Research');
   assert.equal(option.attrs.get('value'), 'Research');
 });
 
-test('Counts and dates switch display language and restore their exact source text', () => {
-  const page = fixture({ stored: 'zh-CN' });
+test('Counts and dates switch display language and restore their exact source text', async () => {
+  const page = await fixture({ stored: 'zh-CN' });
   const samples = [
     ['3 entries', '3 条记录'],
     ['1 entry', '1 条记录'],
@@ -164,28 +195,28 @@ test('Counts and dates switch display language and restore their exact source te
     assert.equal(node.nodeValue, chinese);
     return node;
   });
-  page.click();
+  await page.click();
   samples.forEach(([english], index) => assert.equal(nodes[index].nodeValue, english));
 });
 
-test('Language preference survives navigation, and newly inserted UI follows the chosen language', () => {
-  const page = fixture({ stored: 'zh-CN' });
+test('Language preference survives navigation, and newly inserted UI follows the chosen language', async () => {
+  const page = await fixture({ stored: 'zh-CN' });
   assert.equal(page.nav.nodeValue, '  主页  ');
   const added = page.addText('All projects');
   assert.equal(added.nodeValue, '全部项目');
-  page.click();
+  await page.click();
   assert.equal(added.nodeValue, 'All projects');
 });
 
-test('Invalid or unavailable storage falls back to the configured language without blocking the toggle', () => {
-  const invalid = fixture({ stored: 'invalid', defaultLanguage: 'zh-CN' });
+test('Invalid or unavailable storage falls back to the configured language without blocking the toggle', async () => {
+  const invalid = await fixture({ stored: 'invalid', defaultLanguage: 'zh-CN' });
   assert.equal(invalid.html.lang, 'zh-CN');
-  const unavailable = fixture({ unavailableStorage: true });
-  unavailable.click();
+  const unavailable = await fixture({ unavailableStorage: true });
+  await unavailable.click();
   assert.equal(unavailable.nav.nodeValue, '  主页  ');
 });
 
-test('The shared layout provides the language control and Chinese pages select a KaiTi font', () => {
+test('The shared layout provides the language control and Chinese pages select a KaiTi font', async () => {
   const layout = fs.readFileSync(path.join(root, 'src/layouts/BaseLayout.astro'), 'utf8');
   const styles = fs.readFileSync(path.join(root, 'src/styles/global.css'), 'utf8');
   assert.match(layout, /data-language-toggle/);

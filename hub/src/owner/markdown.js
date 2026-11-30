@@ -1,11 +1,15 @@
 import {CODE_LANGUAGES} from './highlight.js';
-import '../styles/academic.css';
+import academicStyles from '../styles/academic.css?inline';
+import mathStyles from 'katex/dist/katex.min.css?inline';
+import {installFeatureStyles} from '../scripts/feature-styles.js';
 import {remarkKnowledgeLinks} from '../lib/knowledge.mjs';
 import {listCitationKeys} from '../lib/bibliography-model.mjs';
 let knowledgePreview=()=>[];
 export function setKnowledgePreview(provider){knowledgePreview=typeof provider==='function'?provider:()=>[];}
 
 export async function renderPreview(markdown,target,base) {
+  installFeatureStyles('markdown-preview-styles', academicStyles);
+  installFeatureStyles('markdown-math-styles', mathStyles);
   const [{unified},{default:parse},{default:gfm},{default:math},{default:academic},{default:rehype},{default:sanitize,defaultSchema},{default:katex},{default:stringify}]=await Promise.all([import('unified'),import('remark-parse'),import('remark-gfm'),import('remark-math'),import('../../scripts/remark-academic.mjs'),import('remark-rehype'),import('rehype-sanitize'),import('rehype-katex'),import('rehype-stringify')]);
   let diagramCount=0;const diagrams=[];
   function transform(){return tree=>{function walk(node){if(['link','image','definition'].includes(node.type)&&node.url?.startsWith('/')&&!node.url.startsWith('//'))node.url=base.replace(/\/$/,'')+node.url;if(node.type==='code'&&node.lang==='mermaid'){diagrams.push(node.value);node.value='Diagram preview '+(++diagramCount);node.lang='owner-mermaid';}node.children?.forEach(walk);}walk(tree);};}
