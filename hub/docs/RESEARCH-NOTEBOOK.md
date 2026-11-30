@@ -27,6 +27,8 @@ This is a schema example, not a research result. `status` accepts Planning, In P
 
 ## Owner workflow
 
+To start from an existing project directory, choose **Import research folder** in the Owner workspace or run `npm run import:research -- "D:/Research/TiO" --dry-run`. Public Markdown in `logs/` becomes dated updates when the filename starts with `YYYY-MM-DD` or its YAML specifies `date`. Confirm the preview before staging the folder. Imported original files retain their bytes and URLs. Each reading page links to its original, and drafts and other non-public log sources stay in the input folder.
+
 1. Sign in through the existing Owner account and open a Research project. Choose **Add research log** (some existing dashboard buttons say **Add update**).
 2. Enter title, date, updated date, optional summary/status/type/tags and Markdown content. The existing safe editor supports formula, table, code and diagram previews.
 3. Under **Attach existing files**, select Library originals. One file can be selected in several logs without another upload. **Related notes / chapters** and **Related projects** save direct references.

@@ -88,7 +88,9 @@ const projects = defineCollection({ loader: collectionLoader('projects'), schema
   status: z.enum(['Planning', 'In Progress', 'Completed', 'Paused']).default('Planning'),
   demoUrl: safeURL.optional(), documentation: safeURL.optional(),
 }).superRefine(orderedDates) });
-const logs = defineCollection({ loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/logs' }), schema: z.object({
+const logs = defineCollection({ loader: glob({
+  pattern: '*/*.{md,mdx}', base: './src/content/logs', generateId: ({ entry }) => entry.replace(/\.mdx?$/, ''),
+}), schema: z.object({
   ...publication,
   title: z.string().min(1), project: z.string().regex(/^[\p{L}\p{N}_-]+$/u), date,
   tags: z.array(z.string()).default([]), demo: z.boolean().default(false), description: z.string().optional(),

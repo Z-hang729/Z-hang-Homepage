@@ -94,12 +94,17 @@ try {
   await until(`document.querySelector('[data-owner-workspace]')?.hidden===false && Boolean(document.querySelector('.owner-toolbar'))`, 'Local sign in');
   assert.equal(await evaluate(`document.querySelector('.owner-mode-label').textContent`), 'LOCAL EDIT');
   await screenshot('phase2-owner-workspace'); results.checks.push('Local workspace explicitly identifies local mode');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXioAAAAASUVORK5CYII=', 'base64');
+  // The focused mode uses the same browser and normal save workflow.
+  if (!process.argv.includes('--research-folder')) {
   const dashboardStats = await evaluate(`Object.fromEntries([...document.querySelectorAll('.owner-stat')].map(node=>[node.querySelector('span').textContent,node.querySelector('strong').textContent]))`);
-  assert.equal(dashboardStats.Research,String(initialCounts.research));assert.equal(dashboardStats.Courses,String(initialCounts.notes));assert.equal(dashboardStats.Projects,String(initialCounts.projects));
-  assert.equal(dashboardStats['Repository size'],'Unavailable');assert.match(dashboardStats['Uploaded files'],/^\d/);
+  assert.equal(dashboardStats.Research, String(initialCounts.research));
+  assert.equal(dashboardStats['Course notes'], String(initialCounts.notes));
+  assert.equal(await evaluate(`[...document.querySelectorAll('.owner-stat')].find(node=>node.querySelector('span').textContent==='Active projects').querySelector('small').textContent`), `${initialCounts.projects} projects total`);
+  assert.equal(dashboardStats['Repository size'],'Unavailable');assert.match(dashboardStats['Uploaded assets'],/^\d/);
   assert.equal(await evaluate(`document.querySelector('[data-owner-pages-status]').textContent`),'Pages: Local development');
   assert.equal(await evaluate(`[...document.querySelectorAll('.owner-dashboard-publishing a')].some(node=>node.textContent==='View Actions'&&node.href==='https://github.com/Z-hang729/Z-hang-Homepage/actions')`),true);
-  const initialAssetSize=dashboardStats['Uploaded files'];
+  const initialAssetSize=dashboardStats['Uploaded assets'];
   results.checks.push('Dashboard counts match existing content; asset size is separate from unavailable GitHub repository size and deployment');
   await go('/'); await until(`Boolean(document.querySelector('.owner-inline-trigger'))`, 'Restore local edit session');
   await evaluate(`document.querySelector('[data-owner-field="heroFirstLine"] + .owner-inline-trigger').click()`);
@@ -130,7 +135,7 @@ try {
     await until(`Boolean(document.querySelector('dialog[open] .owner-markdown-preview .katex')) && Boolean(document.querySelector('dialog[open] .owner-markdown-preview table')) && Boolean(document.querySelector('dialog[open] .owner-markdown-preview pre code'))`, 'Live Markdown/math/table/code preview');
     await click('Save to draft', `document.querySelector('dialog[open]')`);
     await until(`!document.querySelector('dialog[open]') && [...document.querySelectorAll('.owner-entry-row h3')].some(node=>node.textContent==='QA ${kind}')`, 'Create ' + kind);
-  }
+    }
   await click('Homepage layout', `document.querySelector('[data-owner-workspace]')`);
   await until(`document.querySelector('dialog[open]')?.getAttribute('aria-label')==='Homepage sections'`);
   await evaluate(`(() => {const list=document.querySelector('dialog[open] .owner-section-order');const row=list.children[2];[...row.querySelectorAll('button')].find(node=>node.textContent==='Up').click();})()`);
@@ -160,8 +165,8 @@ try {
   await screenshot('phase2-owner-mobile'); results.checks.push('Owner workspace mobile has no page overflow');
   await width(1440);
   const fixtures = path.join(qa, 'upload-fixtures'); mkdirSync(fixtures, { recursive: true });
-  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXioAAAAASUVORK5CYII=', 'base64');
-  writeFileSync(path.join(fixtures, 'README.md'), '# Browser upload fixture\n\nOriginal file preserved.\n');
+  // The displayed dashboard size rounds to tenths of a MiB for the current archive.
+  writeFileSync(path.join(fixtures, 'README.md'), '# Browser upload fixture\n\nOriginal file preserved.\n\n' + 'Fixture padding.\n'.repeat(8192));
   writeFileSync(path.join(fixtures, 'qa-cover.png'), png);
   writeFileSync(path.join(fixtures, 'wrong-mime.txt'), png);
   cpSync(path.join(root, 'public/documents/demo-handout.pdf'), path.join(fixtures, 'qa-paper.pdf'));
@@ -172,7 +177,7 @@ try {
   await width(390); await assertModalFits('Upload'); await screenshot('phase2-owner-upload-mobile'); await width(1440);
   await click('Add to draft', activeDialog); await until(`!document.querySelector('dialog[open]')`);
   assert.equal(existsSync(path.join(isolated, 'public/uploads/files/qa-cover.png')), false, 'Upload draft wrote source before publish');
-  assert.notEqual(await evaluate(`[...document.querySelectorAll('.owner-stat')].find(node=>node.querySelector('span').textContent==='Uploaded files').querySelector('strong').textContent`),initialAssetSize,'Dashboard asset size includes unpublished uploads');
+  assert.notEqual(await evaluate(`[...document.querySelectorAll('.owner-stat')].find(node=>node.querySelector('span').textContent==='Uploaded assets').querySelector('strong').textContent`),initialAssetSize,'Dashboard asset size includes unpublished uploads');
   await click('Files', `document.querySelector('.owner-toolbar')`);
   await until(`document.querySelector('.owner-file-manager-list')?.innerText.includes('qa-cover.png')`);
   for (const name of ['README.md','qa-cover.png','qa-paper.pdf']) assert.equal(await evaluate(`[...document.querySelectorAll('.owner-file-manager-row strong')].some(node=>node.textContent===${JSON.stringify(name)})`),true,'Missing uploaded file '+name);
@@ -236,13 +241,14 @@ try {
   await click('Add to draft',activeDialog);await until(`!document.querySelector('dialog[open]') && [...document.querySelectorAll('.owner-entry-row h3')].some(node=>node.textContent==='QA folder course')`,'New course, files and readings join the draft');
   await width(1440);
   assert.equal(existsSync(path.join(isolated,'src/content/notes/qa-folder-course/index.md')),false,'Course import wrote a partial parent before publication');
-  assert.equal(await evaluate(`[...document.querySelectorAll('.owner-stat')].find(node=>node.querySelector('span').textContent==='Courses').querySelector('strong').textContent`),String(initialCounts.notes+2));
+  assert.equal(await evaluate(`[...document.querySelectorAll('.owner-stat')].find(node=>node.querySelector('span').textContent==='Course notes').querySelector('strong').textContent`),String(initialCounts.notes+2));
   await click('Review & save',`document.querySelector('.owner-toolbar')`);await until(`document.querySelectorAll('dialog[open] .owner-review-file').length===7`,'Parent, four originals and two reading copies are reviewed together');
   await click('Confirm local save',activeDialog);await until(`document.querySelector('[data-owner-change-count]')?.textContent==='0 changes' && Boolean(document.querySelector('[data-owner-last-saved="saved-local"]'))`,'One course import batch saves to the disposable copy',300);
   const savedCourse=readFileSync(path.join(isolated,'src/content/notes/qa-folder-course/index.md'),'utf8');assert.match(savedCourse,/semester: 2026 Fall/);assert.match(savedCourse,/category: Space Physics/);assert.match(savedCourse,/\/notes\/qa-folder-course\/files\/Lectures\/01\//);
   assert.equal(readFileSync(path.join(isolated,'public/uploads/notes/qa-folder-course/Lectures/01.md'),'utf8'),lecture);assert.equal(hash(path.join(isolated,'public/uploads/notes/qa-folder-course/HW01.pdf')),hash(path.join(courseFolder,'HW01.pdf')));
   assert.match(readFileSync(path.join(isolated,'src/content/notes/qa-folder-course/files/Lectures/01.md'),'utf8'),/\/uploads\/notes\/qa-folder-course\/Figures\/plot.png/);
   results.checks.push('A real folder picker creates a confirmed course, preserves originals, generates reading pages and saves one reviewed batch');
+
 
   await evaluate(`document.querySelector('dialog[open]')?.close()`);
   const qaProject=`[...document.querySelectorAll('.owner-entry-row')].find(node=>node.querySelector('h3')?.textContent==='QA projects')`;
@@ -276,6 +282,59 @@ try {
   await click('Undo',`document.querySelector('.owner-toolbar')`);await until(`document.querySelector('[data-owner-change-count]')?.textContent==='0 changes'`);
   assert.equal(hash(path.join(isolated,'src/data/profile.yaml')),baseline.get('src/data/profile.yaml'));
   results.checks.push('Direct avatar editing previews and stages a profile/image batch, then Undo restores the original profile without writing source');
+  }
+
+  await evaluate(`document.querySelector('dialog[open]')?.close()`);
+  await go('/owner/'); await until(`document.querySelector('[data-owner-workspace]')?.hidden===false && Boolean(document.querySelector('.owner-toolbar'))`, 'Ready for research folder import');
+  const researchFolder = path.join(qa, 'upload-fixtures', 'QA folder research');
+  const researchSlug = 'qa-folder-research';
+  const logName = '2026-09-10.md';
+  const withheldName = '2026-09-11-local.md';
+  const logTitle = 'QA folder observation log';
+  const logText = ['\uFEFF---', 'kind: result', 'status: Completed', '---', '# ' + logTitle, '', '## Frames', '', '![Original plot](../Figures/plot.png)', ''].join('\r\n');
+  const withheldText = '---\ndraft: true\n---\n# Withheld QA marker\n';
+  const publicLogPath = `/research/${researchSlug}/logs/2026-09-10/`;
+  const researchUploads = `/uploads/research/${researchSlug}`;
+  mkdirSync(path.join(researchFolder, 'logs'), { recursive: true });
+  mkdirSync(path.join(researchFolder, 'Figures'), { recursive: true });
+  writeFileSync(path.join(researchFolder, 'README.md'), `# QA materials\n\n[Go to frames](logs/${logName}#frames)\n`);
+  writeFileSync(path.join(researchFolder, 'logs', logName), logText);
+  writeFileSync(path.join(researchFolder, 'logs', withheldName), withheldText);
+  writeFileSync(path.join(researchFolder, 'Figures', 'plot.png'), png);
+  await click('Import research folder', `document.querySelector('[data-owner-workspace]')`);
+  await until(`${activeDialog}?.getAttribute('aria-label')==='Upload files or a folder'`);
+  await selectFiles('dialog[open] input[type="file"][webkitdirectory]', [researchFolder]);
+  await until(`${activeDialog}.innerText.includes('3 accepted · 1 excluded') && !${activeDialog}.querySelector('.owner-primary').disabled`, 'Folder picker previews accepted and withheld research logs');
+  const rows = await evaluate(`Object.fromEntries([...document.querySelectorAll('.owner-upload-file')].map(row=>[row.querySelector('code').textContent,row.textContent]))`);
+  assert.match(rows['logs/' + logName], /Timeline entry/);
+  assert.match(rows['logs/' + withheldName], /Non-public log kept on this device/);
+  await click('Add to draft', activeDialog);
+  await until(`!document.querySelector('dialog[open]') && [...document.querySelectorAll('.owner-log-row strong')].some(node=>node.textContent===${JSON.stringify(logTitle)})`, 'Imported log shown in unpublished Owner draft');
+  const canonicalSource = path.join(isolated, 'src/content/logs', researchSlug, logName);
+  const publicOriginal = path.join(isolated, 'public/uploads/research', researchSlug, 'logs', logName);
+  assert.equal(existsSync(canonicalSource), false, 'Draft must not create a source log before the save is confirmed');
+  assert.equal(existsSync(publicOriginal), false, 'Draft must not copy an original before the save is confirmed');
+  assert.equal(await evaluate(`[...document.querySelectorAll('.owner-log-row strong')].some(node=>node.textContent.includes('Withheld QA marker'))`), false);
+  await click('Review & save', `document.querySelector('.owner-toolbar')`);
+  await until(`[...document.querySelectorAll('dialog[open] .owner-review-file summary')].some(node=>node.textContent.includes(${JSON.stringify(`src/content/logs/${researchSlug}/${logName}`)}))`, 'Review includes the canonical research log');
+  assert.equal(await evaluate(`${activeDialog}.innerText.includes(${JSON.stringify(withheldName)})`), false);
+  await click('Confirm local save', activeDialog);
+  await until(`document.querySelector('[data-owner-change-count]')?.textContent==='0 changes' && Boolean(document.querySelector('[data-owner-last-saved="saved-local"]'))`, 'Research folder batch saved to the isolated site', 300);
+  assert.equal(readFileSync(path.join(researchFolder, 'logs', withheldName), 'utf8'), withheldText);
+  assert.equal(existsSync(path.join(path.dirname(publicOriginal), withheldName)), false);
+  assert.equal(existsSync(path.join(path.dirname(canonicalSource), withheldName)), false);
+  assert.equal(hash(publicOriginal), hash(path.join(researchFolder, 'logs', logName)));
+  const originalResponse = await fetch(origin + researchUploads + '/logs/' + logName);
+  assert.equal(originalResponse.status, 200);
+  assert.deepEqual(Buffer.from(await originalResponse.arrayBuffer()), Buffer.from(logText));
+  assert.equal((await fetch(origin + researchUploads + '/logs/' + withheldName)).status, 404);
+  await go(`/research/${researchSlug}/`);
+  await until(`document.querySelector('[data-research-timeline] [data-log-id="${researchSlug}/2026-09-10"]')?.dataset.logTitle===${JSON.stringify(logTitle)}`, 'Imported log is discoverable on the saved public project timeline');
+  assert.equal(await evaluate(`Boolean(document.querySelector('a[href="${publicLogPath}#frames"]')) && !document.querySelector('[data-research-timeline]').textContent.includes('Withheld QA marker')`), true);
+  await go(publicLogPath);
+  assert.equal(await evaluate(`Boolean(document.querySelector('#frames')) && Boolean(document.querySelector('img[src="${researchUploads}/Figures/plot.png"]')) && Boolean(document.querySelector('a[href="${researchUploads}/logs/${logName}"]'))`), true, 'Canonical log keeps its section anchor, figure and original link');
+  results.checks.push('A real Research folder picker stages one timeline entry, preserves original bytes, and keeps withheld logs out of the isolated public site');
+
   assert.equal(results.errors.length, 0, JSON.stringify(results.errors));
   assert.equal(results.badResponses.length, 0, JSON.stringify(results.badResponses));
   results.passed = true;

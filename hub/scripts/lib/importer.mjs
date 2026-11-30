@@ -6,6 +6,9 @@ import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkMath from 'remark-math';
 import { rejectSymlinkOutput } from './path-safety.mjs';
+import { readResearchLog } from './import-research-logs.mjs';
+import { contentPublicationState } from '../../src/lib/content-publication.mjs';
+import { isResearchLogSource } from '../../src/lib/research-log-import.mjs';
 import {STORAGE_LIMITS} from '../../src/lib/files.mjs';
 
 export const MAX_FILE_BYTES = STORAGE_LIMITS.repositoryBytes;
@@ -55,6 +58,7 @@ function encodePath(value) { return value.split('/').map(encodeURIComponent).joi
 function withBase(base, url) { return `${base === '/' ? '' : String(base || '').replace(/\/$/, '')}${url}`; }
 function documentUrl(kind, slug, relativePath, base) { return withBase(base, `/${kind}/${slug}/files/${encodePath(relativePath.replace(/\.(md|mdx)$/i, ''))}/`); }
 function assetUrl(kind, slug, relativePath, base) { return withBase(base, `/uploads/${kind}/${slug}/${encodePath(relativePath)}`); }
+function researchLogUrl(project, log, base) { return withBase(base, `/research/${project}/logs/${log}/`); }
 function escapeLabel(value) { return String(value).replace(/[\[\]\\]/g, '\\$&'); }
 function readingPath(value) { return value.replace(/\.(?:md|mdx)$/i, '.md'); }
 
@@ -75,7 +79,7 @@ export function inertImportedMarkdown(markdown) {
   return markdown;
 }
 
-export function rewriteRelativeLinks(markdown, relativePath, { kind, slug, base = '/', available }) {
+export function rewriteRelativeLinks(markdown, relativePath, { kind, slug, base = '/', available, logUrls = new Map(), withheld = new Set() }) {
   const rewrite = (value, image) => {
     if (/^(?:[a-z][a-z0-9+.-]*:|\/|#|\{)/i.test(value)) return value;
     const match = value.match(/^([^?#]*)([?#].*)?$/);
@@ -83,18 +87,45 @@ export function rewriteRelativeLinks(markdown, relativePath, { kind, slug, base 
     let decoded;
     try { decoded = decodeURIComponent(match[1]); } catch { return value; }
     const target = path.posix.normalize(path.posix.join(path.posix.dirname(relativePath), decoded.replaceAll('\\', '/')));
+    if (withheld.has(target)) return undefined;
     if (target.startsWith('../') || !available.has(target)) return value;
-    const url = !image && /\.(md|mdx)$/i.test(target) ? documentUrl(kind, slug, target, base) : assetUrl(kind, slug, target, base);
+    const url = !image && /\.(md|mdx)$/i.test(target)
+      ? logUrls.get(target) || documentUrl(kind, slug, target, base)
+      : assetUrl(kind, slug, target, base);
     return `${url}${match[2] || ''}`;
   };
-  return markdown.replace(/(!?\[[^\]\n]*\]\()(<[^>]+>|[^\s)]+)([^\n]*?\))/g, (_, prefix, value, suffix) => `${prefix}${value.startsWith('<') ? `<${rewrite(value.slice(1, -1), prefix.startsWith('!'))}>` : rewrite(value, prefix.startsWith('!'))}${suffix}`)
-    .replace(/^(\s*\[[^\]]+\]:\s*)(<[^>\n]+>|\S+)/gm, (_, prefix, value) => `${prefix}${value.startsWith('<') ? `<${rewrite(value.slice(1, -1), false)}>` : rewrite(value, false)}`)
-    .replace(/(<(?:img|a|source)\b[^>]*?\b(?:src|href)=)(["'])([^"']+)\2/gi, (_, prefix, quote, value) => `${prefix}${quote}${rewrite(value, /<img|<source/i.test(prefix))}${quote}`);
+  const rewriteDestination = (value, image = false) => {
+    if (!value.startsWith('<')) return rewrite(value, image);
+    const url = rewrite(value.slice(1, -1), image);
+    return url === undefined ? undefined : `<${url}>`;
+  };
+  return markdown.replace(/(!?\[[^\]\n]*\]\()(<[^>]+>|[^\s)]+)([^\n]*?\))/g, (_, prefix, value, suffix) => {
+    const url = rewriteDestination(value, prefix.startsWith('!'));
+    return url === undefined ? 'Local log' : `${prefix}${url}${suffix}`;
+  }).replace(/^(\s*\[[^\]]+\]:\s*)(<[^>\n]+>|\S+)([^\S\n]*[^\n]*)/gm, (_, prefix, value, suffix) => {
+    const url = rewriteDestination(value);
+    return url === undefined ? '' : `${prefix}${url}${suffix}`;
+  }).replace(/(<(?:img|a|source)\b[^>]*?\b(?:src|href)=)(["'])([^"']+)\2/gi, (_, prefix, quote, value) => {
+    return `${prefix}${quote}${rewrite(value, /<img|<source/i.test(prefix)) ?? ''}${quote}`;
+  });
 }
 
-function extractBody(text) {
-  if (text.startsWith('---\n') || text.startsWith('---\r\n')) {
-    const match = text.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+function parseMetadataMapping(text, label) {
+  let data;
+  try { data = parse(text, { uniqueKeys: true }); }
+  catch { throw new Error(`Invalid YAML in ${label}.`); }
+  if (data !== null && (typeof data !== 'object' || Array.isArray(data))) throw new Error(`${label} must contain a YAML mapping.`);
+  return data || {};
+}
+
+function extractBody(text, strictLabel) {
+  text = text.replace(/^\uFEFF/, '');
+  if (/^---[ \t]*\r?\n/.test(text)) {
+    const match = text.match(/^---[ \t]*\r?\n([\s\S]*?)^---[ \t]*(?:\r?\n|$)/m);
+    if (strictLabel) {
+      if (!match) throw new Error(`Unclosed YAML frontmatter in ${strictLabel}.`);
+      return { body: text.slice(match[0].length), metadata: parseMetadataMapping(match[1], strictLabel) };
+    }
     if (match) { try { return { body: text.slice(match[0].length), metadata: parse(match[1]) || {} }; } catch { /* Preserve malformed supplied metadata as body. */ } }
   }
   return { body: text, metadata: {} };
@@ -155,31 +186,81 @@ async function planFolderImport({ source, root = process.cwd(), kind, metadata =
   const base = '/';
   await rejectSymlinkOutput(root, root);
   const collected = await collectFolder(source);
-  const files = collected.files, omitted = [...collected.omitted, ...priorOmitted];
-  const readingPaths = new Set();
-  for (const file of files.filter((file) => classifyFile(file.path) === 'markdown')) {
+  const omitted = [...collected.omitted, ...priorOmitted];
+  const research = kind === 'research';
+  const readmeFile = collected.files.find((file) => /^readme\.(md|mdx)$/i.test(file.path))
+    || (research ? collected.files.find((file) => /^index\.(md|mdx)$/i.test(file.path)) : undefined)
+    || collected.files.find((file) => /(^|\/)readme\.(md|mdx)$/i.test(file.path) && !(research && isResearchLogSource(file.path)));
+  const sourceSnapshots = new Map();
+  let readme = { body: '', metadata: {} };
+  if (readmeFile) {
+    const bytes = await fs.readFile(readmeFile.source);
+    sourceSnapshots.set(readmeFile.path, bytes);
+    readme = extractBody(bytes.toString('utf8'), research ? readmeFile.path : undefined);
+  }
+  const metadataFiles = research ? collected.files.filter((file) => /^metadata\.ya?ml$/i.test(file.path)) : [];
+  if (metadataFiles.length > 1) throw new Error('Choose one root metadata.yaml or metadata.yml for this Research folder.');
+  const metadataFile = metadataFiles[0];
+  let sourceMetadata = {};
+  if (metadataFile) {
+    const bytes = await fs.readFile(metadataFile.source);
+    sourceSnapshots.set(metadataFile.path, bytes);
+    sourceMetadata = parseMetadataMapping(bytes.toString('utf8'), metadataFile.path);
+  }
+  if (research && [readme.metadata, sourceMetadata, metadata].some((value) => contentPublicationState(value) !== 'public')) {
+    throw new Error('This Research folder has non-public project metadata. Its original files were kept local.');
+  }
+  const supplied = { ...readme.metadata, ...sourceMetadata, ...metadata };
+  const data = normalizeMetadata(kind, supplied, path.basename(sourceLabel || source), readme.body);
+  const slug = safeSlug((research ? supplied.slug : metadata.slug) || data.title);
+  const targetContent = path.join(root, 'src', 'content', kind, slug), targetAssets = path.join(root, 'public', 'uploads', kind, slug);
+  const targetLogs = research ? path.join(root, 'src', 'content', 'logs', slug) : undefined;
+  const targets = [targetContent, targetAssets, ...(targetLogs ? [targetLogs] : [])];
+  for (const target of targets) {
+    await rejectSymlinkOutput(root, target);
+    await ensureAbsent(target);
+  }
+
+  const readingPaths = new Set(), logSlugs = new Set(), withheld = new Set(), logUrls = new Map(), logs = [];
+  const logOptions = { project: slug, fallbackTags: data.tags };
+  for (const file of collected.files) {
+    if (classifyFile(file.path) !== 'markdown') continue;
+    const log = research ? await readResearchLog(file, logOptions) : null;
+    if (log?.kind === 'omit') {
+      withheld.add(file.path);
+      continue;
+    }
+    if (log?.kind === 'log') {
+      if (logSlugs.has(log.slug)) throw new Error(`Imported research logs have colliding slugs: ${log.slug}. Rename one of the source logs before importing.`);
+      logSlugs.add(log.slug);
+      const url = researchLogUrl(slug, log.slug, base);
+      logUrls.set(file.path, url);
+      logs.push({ path: file.path, slug: log.slug, url });
+      continue;
+    }
     const canonical = readingPath(file.path).normalize('NFKC').toLowerCase();
     if (readingPaths.has(canonical)) throw new Error('Markdown and MDX files have colliding reading paths. Rename one of the source documents before importing.');
     readingPaths.add(canonical);
   }
-  const readmeFile = files.find((file) => /^readme\.(md|mdx)$/i.test(file.path))
-    || files.find((file) => /(^|\/)readme\.(md|mdx)$/i.test(file.path));
-  const readme = readmeFile ? extractBody(await fs.readFile(readmeFile.source, 'utf8')) : { body: '', metadata: {} };
-  const data = normalizeMetadata(kind, { ...readme.metadata, ...metadata }, path.basename(sourceLabel || source), readme.body);
-  const slug = safeSlug(metadata.slug || data.title);
-  const targetContent = path.join(root, 'src', 'content', kind, slug), targetAssets = path.join(root, 'public', 'uploads', kind, slug);
-  await rejectSymlinkOutput(root, targetContent); await rejectSymlinkOutput(root, targetAssets);
-  await ensureAbsent(targetContent); await ensureAbsent(targetAssets);
+  const files = collected.files.filter((file) => !withheld.has(file.path));
   const available = new Set(files.map((file) => file.path));
-  const manifestFiles = files.map((file) => ({ path: file.path, bytes: file.bytes, type: classifyFile(file.path), url: assetUrl(kind, slug, file.path, base), ...(classifyFile(file.path) === 'markdown' ? { readingUrl: documentUrl(kind, slug, file.path, base) } : {}) }));
+  const linkOptions = { kind, slug, base, available, logUrls, withheld };
+  const overview = readme.body ? rewriteRelativeLinks(readme.body, readmeFile.path, linkOptions) : '';
+  if (!supplied.description && withheld.size) data.description = descriptionFrom(overview);
+  const manifestFiles = files.map((file) => {
+    const type = classifyFile(file.path);
+    return { path: file.path, bytes: sourceSnapshots.get(file.path)?.length ?? file.bytes, type, url: assetUrl(kind, slug, file.path, base),
+      ...(type === 'markdown' ? { readingUrl: logUrls.get(file.path) || documentUrl(kind, slug, file.path, base) } : {}) };
+  });
   const cover = manifestFiles.find((file) => file.type === 'image' && /(^|\/)(cover|thumbnail|poster)\./i.test(file.path)) || manifestFiles.find((file) => file.type === 'image');
-  const papers = kind === 'research' ? manifestFiles.filter(file => /(^|\/)paper\.pdf$/i.test(file.path)) : [];
+  const papers = research ? manifestFiles.filter(file => /(^|\/)paper\.pdf$/i.test(file.path)) : [];
   const rootPapers = papers.filter(file => !file.path.includes('/'));
   // A conventional root paper takes priority. Two equally plausible files
   // remain PDF attachments until the owner explicitly selects a paper.
   const candidates = rootPapers.length ? rootPapers : papers;
   const paper = candidates.length === 1 ? candidates[0] : undefined;
-  return { source, root, base, files, omitted, readmeFile, readme, data, slug, targetContent, targetAssets, available, manifestFiles, cover, paper };
+  return { source, root, base, files, omitted, readmeFile, overview, metadataFile, sourceSnapshots, data, slug, targetContent, targetAssets, targetLogs, targets,
+    manifestFiles, cover, paper, logs, logOptions, logUrls, withheld, linkOptions };
 }
 
 /** Evaluate the same source and destinations as a real import without creating any files. */
@@ -187,47 +268,96 @@ export async function previewFolderImport(options) {
   const plan = await planFolderImport(options);
   return {
     kind: options.kind, slug: plan.slug, contentPath: plan.targetContent, assetPath: plan.targetAssets,
-    metadata: plan.data, readme: plan.readmeFile?.path, cover: plan.cover?.path, paper: plan.paper?.path,
-    files: plan.manifestFiles, omitted: plan.omitted,
+    metadata: plan.data, readme: plan.readmeFile?.path, metadataSource: plan.metadataFile?.path, cover: plan.cover?.path, paper: plan.paper?.path,
+    files: plan.manifestFiles, omitted: plan.omitted, logs: plan.logs, withheldLogs: plan.withheld.size,
   };
 }
 
 export async function importFolder(options) {
   const { kind, sourceLabel } = options;
-  const { source, root, base, files, omitted, readmeFile, readme, data, slug, targetContent, targetAssets, available, manifestFiles, cover, paper } = await planFolderImport(options);
+  const { source, root, base, files, omitted, overview, sourceSnapshots, data, slug, targetContent, targetAssets, targetLogs, targets,
+    manifestFiles, cover, paper, logs, logOptions, logUrls, withheld, linkOptions } = await planFolderImport(options);
   const attachments = manifestFiles.filter((file) => !/(^|\/)readme\.(md|mdx)$/i.test(file.path)).map((file) => ({ title: file.path, url: file.type === 'markdown' ? file.readingUrl : file.url, type: file.type }));
-  const documents = manifestFiles.filter((file) => file.type === 'markdown').map((file) => ({ title: path.basename(file.path).replace(/\.(md|mdx)$/i, ''), path: readingPath(file.path), url: file.readingUrl }));
+  const documents = manifestFiles.filter((file) => file.type === 'markdown' && !logUrls.has(file.path)).map((file) => ({ title: path.basename(file.path).replace(/\.(md|mdx)$/i, ''), path: readingPath(file.path), url: file.readingUrl }));
   const selectedAssets = { ...(cover && { cover: cover.url }), ...(paper && { paper: paper.url }) };
   const frontmatter = { ...data, ...selectedAssets, attachments, documents };
   const listing = manifestFiles.map((file) => `- [${escapeLabel(file.path)}](${file.readingUrl || file.url}) · ${file.type}`).join('\n');
-  let body = readme.body ? rewriteRelativeLinks(readme.body, readmeFile.path, { kind, slug, base, available }) : `# ${data.title}\n\n${data.description}\n`;
+  let body = overview || `# ${data.title}\n\n${data.description}\n`;
   body += `\n\n## Imported files\n\n${listing || 'No publishable files were found.'}\n`;
   if (omitted.length) body += `\n## Files kept outside this website\n\n${omitted.length} file(s) were excluded. The local metadata.yaml records their names and reasons. Raw data should stay in its research archive; add an external dataset link when ready.\n`;
-  const manifest = { ...data, ...selectedAssets, slug, importedAt: new Date().toISOString(), source: sourceLabel || path.basename(source), files: manifestFiles, omitted };
+  const manifest = { ...data, ...selectedAssets, slug, importedAt: new Date().toISOString(), source: sourceLabel || path.basename(source), files: manifestFiles, omitted,
+    ...(logs.length ? { logs } : {}), ...(withheld.size ? { withheldLogs: withheld.size } : {}) };
   const stagingRoot = path.join(root, `.import-${crypto.randomUUID()}`), stagingContent = path.join(stagingRoot, 'content'), stagingAssets = path.join(stagingRoot, 'assets');
+  const stagingLogs = path.join(stagingRoot, 'logs');
   const lockPath = path.join(root, `.import-lock-${kind}-${slug}`);
   try { await fs.mkdir(lockPath); } catch (error) { if (error.code === 'EEXIST') throw new Error('This project is already being imported; existing files were preserved.'); throw error; }
-  let publishedAssets = false;
+  const published = [];
+  let createdStaging = false;
   try {
-    await fs.mkdir(stagingContent, { recursive: true }); await fs.mkdir(stagingAssets, { recursive: true });
+    await fs.mkdir(stagingRoot);
+    createdStaging = true;
+    await fs.mkdir(stagingContent); await fs.mkdir(stagingAssets);
+    if (logs.length) await fs.mkdir(stagingLogs);
     for (const file of files) {
-      const destination = path.join(stagingAssets, ...file.path.split('/')); await fs.mkdir(path.dirname(destination), { recursive: true }); await fs.copyFile(file.source, destination, constants.COPYFILE_EXCL);
-      if (classifyFile(file.path) === 'markdown') {
-        const original = extractBody(await fs.readFile(file.source, 'utf8'));
+      const logInput = kind === 'research' && isResearchLogSource(file.path);
+      const snapshot = sourceSnapshots.get(file.path) ?? (logInput ? await fs.readFile(file.source) : undefined);
+      const log = logInput ? await readResearchLog({ ...file, content: snapshot }, logOptions) : null;
+      // A source edited after planning must never add a newly non-public log or
+      // change a target URL. Write the very bytes whose metadata we checked.
+      const logUrl = log?.kind === 'log' ? researchLogUrl(slug, log.slug, base) : undefined;
+      if (log?.kind === 'omit' || logUrl !== logUrls.get(file.path) || (logInput && snapshot.length !== file.bytes)) {
+        throw new Error('A research log changed during import. Review the source and run the import again.');
+      }
+      const destination = path.join(stagingAssets, ...file.path.split('/'));
+      await fs.mkdir(path.dirname(destination), { recursive: true });
+      if (snapshot) await fs.writeFile(destination, snapshot, { flag: 'wx' });
+      else await fs.copyFile(file.source, destination, constants.COPYFILE_EXCL);
+      if (log?.kind === 'log') {
+        const logData = { ...log.data, attachments: [...(log.data.attachments || []), {
+          title: 'Original source', type: 'markdown', url: assetUrl(kind, slug, file.path, base),
+        }] };
+        const rendered = inertImportedMarkdown(rewriteRelativeLinks(log.body, file.path, linkOptions));
+        await fs.writeFile(path.join(stagingLogs, `${log.slug}.md`), `---\n${stringify(logData)}---\n\n${rendered}`, { encoding: 'utf8', flag: 'wx' });
+      } else if (classifyFile(file.path) === 'markdown') {
+        const original = extractBody(await fs.readFile(destination, 'utf8'));
         const documentTitle = original.metadata.title || original.body.match(/^#\s+(.+)$/m)?.[1] || path.basename(file.path).replace(/\.(md|mdx)$/i, '');
-        const documentData = { title: String(documentTitle), description: descriptionFrom(original.body), date: data.date, updated: data.updated, tags: data.tags, demo: false };
+        const rendered = rewriteRelativeLinks(original.body, file.path, linkOptions);
+        const documentData = { title: String(documentTitle), description: descriptionFrom(withheld.size ? rendered : original.body), date: data.date, updated: data.updated, tags: data.tags, demo: false };
         const documentPath = path.join(stagingContent, 'files', ...readingPath(file.path).split('/')); await fs.mkdir(path.dirname(documentPath), { recursive: true });
-        await fs.writeFile(documentPath, `---\n${stringify(documentData)}---\n\n${inertImportedMarkdown(rewriteRelativeLinks(original.body, file.path, { kind, slug, base, available }))}`, 'utf8');
+        await fs.writeFile(documentPath, `---\n${stringify(documentData)}---\n\n${inertImportedMarkdown(rendered)}`, 'utf8');
       }
     }
     await fs.writeFile(path.join(stagingContent, 'index.md'), `---\n${stringify(frontmatter)}---\n\n${inertImportedMarkdown(body)}`, 'utf8');
     await fs.writeFile(path.join(stagingContent, 'metadata.yaml'), stringify(manifest), 'utf8');
-    await fs.mkdir(path.dirname(targetContent), { recursive: true }); await fs.mkdir(path.dirname(targetAssets), { recursive: true });
-    await rejectSymlinkOutput(root, targetContent); await rejectSymlinkOutput(root, targetAssets);
-    await ensureAbsent(targetContent); await ensureAbsent(targetAssets); await fs.rename(stagingAssets, targetAssets); publishedAssets = true; await fs.rename(stagingContent, targetContent);
-    return { slug, kind, contentPath: targetContent, copied: manifestFiles, omitted };
-  } catch (error) { if (publishedAssets) await fs.rm(targetAssets, { recursive: true, force: true }); throw error; }
-  finally { await fs.rm(stagingRoot, { recursive: true, force: true }); await fs.rmdir(lockPath); }
+    for (const target of targets) {
+      await rejectSymlinkOutput(root, target);
+      await ensureAbsent(target);
+    }
+    const directories = [[stagingAssets, targetAssets], ...(logs.length ? [[stagingLogs, targetLogs]] : []), [stagingContent, targetContent]];
+    for (const [staging, target] of directories) {
+      await fs.mkdir(path.dirname(target), { recursive: true });
+      await rejectSymlinkOutput(root, target);
+      await ensureAbsent(target);
+      await fs.rename(staging, target);
+      published.push(target);
+    }
+    return { slug, kind, contentPath: targetContent, copied: manifestFiles, omitted, logs, withheldLogs: withheld.size };
+  } catch (error) {
+    const cleanup = await Promise.allSettled(published.map(async (target) => {
+      await rejectSymlinkOutput(root, target);
+      await fs.rm(target, { recursive: true, force: true });
+    }));
+    const failures = cleanup.filter((result) => result.status === 'rejected').map((result) => result.reason);
+    if (failures.length) throw new AggregateError([error, ...failures], `Import failed and could not remove all new output: ${error.message}`);
+    throw error;
+  } finally {
+    try {
+      if (createdStaging) {
+        await rejectSymlinkOutput(root, stagingRoot);
+        await fs.rm(stagingRoot, { recursive: true, force: true });
+      }
+    } finally { await fs.rmdir(lockPath); }
+  }
 }
 
 export async function validateUploadFiles(files) {

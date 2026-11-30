@@ -177,23 +177,28 @@ export async function validateContent(rootDir = process.cwd()) {
     for (const key of ['researchInterests', 'currently', 'education', 'timeline', 'skills', 'tools', 'links', 'publications', 'honors', 'presentations', 'futureInterests']) if (profile[key] !== undefined && !Array.isArray(profile[key])) report(profileFile, `${key} must be an array`);
   } catch (error) { report(profileFile, error.message); }
 
-  const logFiles = [
-    ...await walk(path.join(root, 'src', 'content', 'logs')),
-    ...await walk(path.join(root, 'src', 'content', 'research')),
-  ].filter(file => /\.mdx?$/i.test(file) && !/index\.mdx?$/i.test(file) && (/[/\\]logs[/\\]/.test(file))
-    && !path.relative(path.join(root, 'src', 'content'), file).split(path.sep).slice(2, -1).includes('files'));
+  const logsRoot = path.join(root, 'src', 'content', 'logs');
+  const logFiles = (await walk(logsRoot)).filter(file => /\.mdx?$/.test(file));
   const logIds = new Set();
   for (const file of logFiles) {
     try {
+      const segments = path.relative(logsRoot, file).split(path.sep);
+      if (segments.length !== 2) {
+        report(file, 'research logs must use src/content/logs/<project>/<slug>.md(x)');
+        continue;
+      }
+      const [project, filename] = segments;
       const { data, body } = parseFrontmatter(await readFile(file, 'utf8'), relative(file));
       requireText(data, 'title', file);
       if (!validDate(data.date)) report(file, 'log date must be a valid YYYY-MM-DD date');
-      const project = data.project || path.basename(path.dirname(path.dirname(file)));
+      if (data.updated !== undefined && (!validDate(data.updated) || data.updated < data.date)) report(file, 'log updated date must be on or after its date');
+      if (data.project !== project) report(file, 'log project must match its containing project slug');
       if (!entries.some(entry => entry.collection === 'research' && entry.slug === project)) report(file, `log project "${project}" does not exist`);
-      const id = `${project}/${path.basename(file).replace(/\.mdx?$/, '')}`;
+      const slug = filename.replace(/\.mdx?$/, '');
+      const id = `${project}/${slug}`;
       if (logIds.has(id)) report(file, `duplicate research log "${id}"`);
       logIds.add(id);
-      routes.add(`/research/${project}/logs/${path.basename(file).replace(/\.mdx?$/, '')}`);
+      routes.add(`/research/${project}/logs/${slug}`);
       entries.push({ collection: 'logs', slug: id, file, data, body });
     } catch (error) { errors.push(error.message); }
   }

@@ -30,6 +30,8 @@ export const EXTRA_UI_TRANSLATIONS: Record<string, string> = {
   Authors: '作者', Author: '作者', License: '许可协议', Tags: '标签', Contact: '联系',
   Library: '文件库', 'File Library': '文件库', 'Research archive': '研究档案', 'Academic system': '学术系统',
   'Owner workspace': '所有者工作区', 'Owner workspace →': '所有者工作区 →', 'Owner only': '仅限所有者',
+  'Import research folder': '导入科研文件夹', 'Timeline entry': '时间轴条目',
+  'Non-public log kept on this device': '非公开日志保留在此设备',
   'Page visibility': '页面可见性',
   'Public · listed and searchable': '公开 · 可在站内浏览与搜索',
   'Unlisted · accessible by direct link': '未列出 · 可凭链接访问',
