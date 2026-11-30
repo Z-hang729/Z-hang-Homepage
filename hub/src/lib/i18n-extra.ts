@@ -11,6 +11,7 @@ export const EXTRA_UI_TRANSLATIONS: Record<string, string> = {
   'Browse project demos': '查看项目示例',
   // Shared controls, filters and metadata.
   Grid: '网格', Timeline: '时间线', List: '列表', Folders: '文件夹', View: '视图', Sort: '排序',
+  'Most recent start dates first.': '按开始日期从新到旧排列。',
   Title: '标题', Category: '分类', Tag: '标签', Year: '年份', Type: '类型', Date: '日期', Status: '状态',
   Planning: '规划中', Planned: '已计划', 'In Progress': '进行中', Completed: '已完成', Paused: '已暂停',
   Todo: '待办', Archived: '已归档', Running: '运行中', Failed: '失败', Cancelled: '已取消',
@@ -277,6 +278,8 @@ export const EXTRA_UI_TRANSLATIONS: Record<string, string> = {
   'Referenced by': '被以下内容引用', 'Shared tags': '共有标签',
   'Course files': '课程文件', Attachments: '附件', 'Reading progress': '阅读进度', 'Course notes archive progress': '课程笔记归档进度',
   'Research workspace ↗': '研究工作台 ↗', 'Paper ↗': '论文 ↗', 'Dataset ↗': '数据集 ↗', 'Documentation ↗': '文档 ↗',
+  'Research plan ↗': '研究计划 ↗', 'Research log ↓': '研究日志 ↓', 'Notes ↗': '笔记 ↗',
+  'Research resources': '研究资料', Started: '开始于', Collaborators: '合作者',
   'Copy page link ↗': '复制页面链接 ↗', 'Demonstration content.': '示例内容。',
   "This page illustrates the archive structure and reading tools. Methods and examples are educational; it does not report Z-hang's research results, publications, or completed work.": '此页展示档案结构与阅读工具。方法和示例用于教学，不代表 Z-hang 的研究成果、发表成果或已完成工作。',
   'Browse the original folder structure. Markdown opens in the reader; the original files are available under Attachments.': '浏览原始文件夹结构。Markdown 在阅读器中打开，原始文件可在附件中获取。',

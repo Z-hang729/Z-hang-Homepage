@@ -11,6 +11,7 @@ import {connectionsFor} from '../lib/knowledge.mjs';
 import {getCourseChapters,getChapterNeighbors,chapterIdentity} from '../lib/notes.mjs';
 import { getFiles } from '../lib/file-records';
 import { originalDownloadURL } from '../lib/files.mjs';
+import { researchDatasetPath } from '../lib/research-discovery.mjs';
 import { url, siteConfig, profile } from '../lib/site';
 import { allEntries, contentRouteState, dateLabel, entryPath, escapeXML, getDocuments, getPublicLogs, isDiscoverableContentLink, readingMinutes, tagSlug } from '../lib/content';
 import type { Heading, HubEntry } from '../lib/content';
@@ -69,7 +70,11 @@ const repo = siteConfig.repo;
 const sourceFile = documentPath ? documentPath.replace('/src/content/', 'src/content/') : `src/content/${entry.collection}/${entry.id}/index.${entry.filePath?.endsWith('.mdx') ? 'mdx' : 'md'}`;
 const sourceURL = repo ? `${repo.replace(/\/$/, '')}/blob/main/hub/${sourceFile.split('/').map(encodeURIComponent).join('/')}` : undefined;
 const editURL = sourceURL?.replace('/blob/', '/edit/');
-const workspaceURL = entry.collection === 'research' && !documentPath && !noindex ? url(`/research/${entry.id}/workspace/`) : undefined;
+const workspacePath = researchData && !documentPath && !noindex ? `/research/${entry.id}/workspace/` : undefined;
+const planPath = workspacePath && researchData && (
+  researchData.researchQuestion.trim() || researchData.hypothesis.trim() || researchData.tasks.length || researchData.experiments.length
+) ? `/research/${entry.id}/plan/` : undefined;
+const datasetPath = researchDatasetPath({data: data.data, datasets: !documentPath ? researchData?.datasets : undefined}, workspacePath, isDiscoverableContentLink);
 const schemaType = entry.collection === 'research' ? 'ResearchProject' : entry.collection === 'projects' ? 'CreativeWork' : 'LearningResource';
 const structuredData = noindex ? undefined : {
   '@context': 'https://schema.org', '@type': schemaType, name: title, description: data.description,
@@ -108,10 +113,12 @@ function treeHTML(tree: Tree): string {
       </div>}
       <div class="article-tags">{data.tags.map(tag => !noindex && publicTags.has(tagSlug(tag)) ? <a class="tag" href={url(`/tags/${tagSlug(tag)}/`)} data-pagefind-filter="tag">{tag}</a> : <span class="tag">{tag}</span>)}</div>
       <div class="article-resources" data-pagefind-ignore>
-        {workspaceURL && <a href={workspaceURL}>Research workspace ↗</a>}
+        {workspacePath && <a href={url(workspacePath)}>Research workspace ↗</a>}
+        {planPath && <a href={url(planPath)}>Research plan ↗</a>}
+        {logs.length > 0 && <a href="#research-log">Research log ↓</a>}
         {data.github && isDiscoverableContentLink(data.github) && <a href={url(data.github)} rel="noopener noreferrer">GitHub ↗</a>}
         {data.paper && isDiscoverableContentLink(data.paper) && <a href={url(data.paper)}>Paper ↗</a>}
-        {data.data && isDiscoverableContentLink(data.data) && <a href={url(data.data)}>Dataset ↗</a>}
+        {datasetPath && <a href={url(datasetPath)}>Dataset ↗</a>}
         {projectData?.demoUrl && isDiscoverableContentLink(projectData.demoUrl) && <a href={url(projectData.demoUrl)}>Demo ↗</a>}
         {projectData?.documentation && isDiscoverableContentLink(projectData.documentation) && <a href={url(projectData.documentation)}>Documentation ↗</a>}
         {links.map(link => <a href={url(link.url)}>{link.title} ↗</a>)}

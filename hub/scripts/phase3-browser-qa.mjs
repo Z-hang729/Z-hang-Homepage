@@ -6,6 +6,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { parse as parseYAML } from 'yaml';
 import { normalizeFileMetadata } from '../src/lib/files.mjs';
+import { logAnchor } from '../src/lib/research.mjs';
 
 const root = process.cwd();
 assert.ok(existsSync(path.join(root, 'astro.config.mjs')), 'Run this script from the hub directory.');
@@ -168,8 +169,9 @@ try {
     throw new Error(`Timed out: ${label}`);
   };
   const navigate = async relative => {
-    await call('Page.navigate', { url: origin + base + relative });
-    await until(`location.pathname===${JSON.stringify(base + relative.split('?')[0])}&&document.readyState==='complete'&&Boolean(document.querySelector('.site-header'))`, relative);
+    const url = new URL(origin + base + relative);
+    await call('Page.navigate', { url: url.href });
+    await until(`location.pathname===${JSON.stringify(url.pathname)}&&location.search===${JSON.stringify(url.search)}&&location.hash===${JSON.stringify(url.hash)}&&document.readyState==='complete'&&Boolean(document.querySelector('.site-header'))`, relative);
   };
   const check = async (name, work) => { await work(); results.checks.push(name); console.log(`PASS ${name}`); };
   await call('Page.enable'); await call('Runtime.enable');
@@ -237,6 +239,40 @@ try {
     await navigate('/research/qa-phase3-research/logs/qa-log-latest/');
     assert.equal(await evaluate(`document.querySelector('h1').textContent`), 'QA Latest Result');
     assert.equal(await evaluate(`Boolean(document.querySelector('.katex'))`), true);
+    const metadata = await evaluate(`[...document.querySelectorAll('script[type="application/ld+json"]')].map(script=>JSON.parse(script.textContent)).find(record=>record['@type']==='Article')`);
+    assert.equal(metadata.headline, 'QA Latest Result');
+    assert.equal(metadata.datePublished, '2026-10-08');
+    assert.equal(metadata.dateModified, '2026-10-08');
+    assert.equal(metadata.genre, 'Demonstration');
+    assert.equal(new URL(metadata.isPartOf.url).pathname, base + '/research/qa-phase3-research/');
+    assert.equal(await evaluate(`document.querySelector('.log-back a').hash`), '#' + logAnchor('qa-phase3-research/qa-log-latest'));
+  });
+
+  await check('Research Timeline restores searchable filters and opens compatible and conflicting permalinks', async () => {
+    const project = '/research/qa-phase3-research/';
+    const deepLink = project + '?log-kind=result&log-status=Completed&log-tag=Result+QA&log-q=chronological+result&keep=1#log-2026-10-02';
+    await navigate(deepLink);
+    await until(`!document.querySelector('[data-research-filters]').hidden`, 'Timeline filters ready');
+    const showing = await evaluate(`[...document.querySelectorAll('[data-research-log]:not([hidden])')].map(row=>row.dataset.logId.split('/').at(-1))`);
+    assert.deepEqual(showing, ['qa-log-latest', 'qa-log-earlier']);
+    assert.equal(await evaluate(`document.querySelector('#log-2026-10-02').closest('li').querySelector('details').open`), true);
+    assert.equal(await evaluate(`document.querySelector('[data-research-link-context]').hidden`), false);
+    assert.equal(await evaluate(`document.querySelector('[data-research-count]').textContent`), '1 log');
+    assert.equal(await evaluate(`document.querySelector('[data-research-query]').value`), 'chronological result');
+    assert.equal(await evaluate(`document.querySelector('[data-research-kind]').value`), 'result');
+    await evaluate(`(() => { const kind = document.querySelector('[data-research-kind]'); kind.value = 'experiment'; kind.dispatchEvent(new Event('change')); })()`);
+    assert.equal(await evaluate('location.hash'), '#research-log');
+    assert.equal(await evaluate(`document.querySelector('[data-research-empty]').hidden`), false);
+    await evaluate('history.back()');
+    await until(`location.hash==='#log-2026-10-02' && document.querySelector('[data-research-kind]').value==='result'`, 'History restores filters and log');
+    assert.equal(await evaluate(`document.querySelector('[data-research-link-context]').hidden`), false);
+    await evaluate(`document.querySelector('[data-research-reset]').click()`);
+    assert.equal(await evaluate('location.search'), '?keep=1');
+    assert.equal(await evaluate(`document.querySelector('[data-research-kind]').value`), '');
+    assert.equal(await evaluate(`document.querySelector('[data-research-link-context]').hidden`), true);
+    await navigate(project + '?log-q=latest#broken%ZZ');
+    await until(`!document.querySelector('[data-research-filters]').hidden`, 'Malformed hashes leave filters operational');
+    assert.deepEqual(await evaluate(`[...document.querySelectorAll('[data-research-log]:not([hidden])')].map(row=>row.dataset.logId.split('/').at(-1))`), ['qa-log-latest']);
   });
 
   await check('Wiki links and Knowledge Connections resolve explicit links and backlinks', async () => {

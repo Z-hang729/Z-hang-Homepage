@@ -2,17 +2,31 @@
 import Icon from './Icon.astro';
 import { url, tagSlug, formatDate } from '../lib/site';
 import { displayImagePath, displayImages } from '../lib/display-images';
+import { contentRouteState, isDiscoverableContentLink } from '../lib/content';
+import { publicResearchNotePaths, researchDatasetPath } from '../lib/research-discovery.mjs';
 interface Props { entry:any; compact?:boolean; }
 const { entry, compact = false } = Astro.props;
 const d=entry.data;
 const kind=entry.collection;
+const research = kind === 'research';
+const researchStart = research ? new Date(d.date).toISOString().slice(0, 10) : undefined;
+const researchURL = '/research/' + entry.id + '/';
+const workspacePath = research && contentRouteState('research:' + entry.id) === 'public' ? researchURL + 'workspace/' : undefined;
+const notes = workspacePath ? publicResearchNotePaths(d, id => contentRouteState(id) === 'public') : [];
+const collaborators = research ? [...new Set<string>((d.collaborators || []).map((name: string) => name.trim()).filter(Boolean))] : [];
+const resourceLinks = workspacePath ? [
+  { label: 'GitHub ↗', href: d.github },
+  { label: 'Dataset ↗', href: researchDatasetPath(d, workspacePath, isDiscoverableContentLink) },
+  { label: 'Paper ↗', href: d.paper },
+  { label: 'Notes ↗', href: notes.length > 1 ? researchURL + '#related-content' : notes[0] },
+].filter((item): item is { label: string; href: string } => Boolean(item.href && isDiscoverableContentLink(item.href))) : [];
 const covers = d.cover && !compact ? await displayImages(d.cover, 'cover') : [];
 const cover = covers.at(-1);
 const coverCandidates = covers.length > 1
   ? covers.map(image => `${url(displayImagePath(image.digest))} ${image.width}w`).join(', ')
   : undefined;
 ---
-<article class:list={['content-card', 'card', {compact}]} data-card data-owner-entry data-owner-kind={kind} data-owner-slug={entry.id} data-category={d.category || kind} data-semester={d.semester || ''} data-year={String(d.year || (d.updated instanceof Date ? d.updated.getUTCFullYear() : d.updated)).slice(0,4)} data-subject={d.category || ''} data-course={d.course || ''} data-status={d.status || ''} data-tags={d.tags.join('|')} data-title={d.title.toLowerCase()}>
+<article class:list={['content-card', 'card', {compact}]} data-card data-owner-entry data-owner-kind={kind} data-owner-slug={entry.id} data-research-start={researchStart} data-category={d.category || kind} data-semester={d.semester || ''} data-year={String(d.year || (d.updated instanceof Date ? d.updated.getUTCFullYear() : d.updated)).slice(0,4)} data-subject={d.category || ''} data-course={d.course || ''} data-status={d.status || ''} data-tags={d.tags.join('|')} data-title={d.title.toLowerCase()}>
   {!compact && <a class="card-cover" data-owner-image="cover" data-owner-image-url={d.cover||''} href={url(`/${kind}/${entry.id}/`)} tabindex="-1" aria-hidden="true">
     {d.cover ? <img
       src={url(cover ? displayImagePath(cover.digest) : d.cover)}
@@ -24,7 +38,22 @@ const coverCandidates = covers.length > 1
   </a>}
   <div class="card-content"><div class="card-eyebrow">{d.demo && <span class="demo-tag">Demo</span>}<span>{d.status || d.semester || d.techStack?.slice(0,2).join(' / ') || kind}</span><Icon name="diagonal" size={16}/></div>
     <h3 data-i18n-skip><a href={url(`/${kind}/${entry.id}/`)}>{d.title}</a></h3><p>{d.description}</p>
+    {collaborators.length > 0 && <div class="card-collaborators"><span>Collaborators</span> <span data-i18n-skip>{collaborators.join(', ')}</span></div>}
     <div class="card-tags">{d.tags.slice(0,3).map((tag:string)=><a class="tag" href={url(`/tags/${tagSlug(tag)}/`)}>{tag}</a>)}</div>
-    <div class="card-meta"><span>{d.course || (d.authors?.length ? d.authors.join(', ') : 'Z-hang')}</span><time datetime={new Date(d.updated).toISOString()}>{formatDate(d.updated)}</time></div>
+    {resourceLinks.length > 0 && <ul class="card-research-links" aria-label="Research resources" data-pagefind-ignore>
+      {resourceLinks.map(({ label, href }) => <li><a href={url(href)}>{label}</a></li>)}
+    </ul>}
+    {research ? <dl class="card-meta card-research-dates">
+      <div><dt>Started</dt><dd><time datetime={researchStart}>{formatDate(d.date)}</time></dd></div>
+      <div><dt>Updated</dt><dd><time datetime={new Date(d.updated).toISOString()}>{formatDate(d.updated)}</time></dd></div>
+    </dl> : <div class="card-meta"><span>{d.course || (d.authors?.length ? d.authors.join(', ') : 'Z-hang')}</span><time datetime={new Date(d.updated).toISOString()}>{formatDate(d.updated)}</time></div>}
   </div>
 </article>
+<style>
+  .card-collaborators{display:flex;flex-wrap:wrap;gap:.2rem .5rem;color:var(--muted);font-size:.75rem;margin:0 0 .7rem;overflow-wrap:anywhere}
+  .card-research-links{display:flex;flex-wrap:wrap;gap:.35rem .8rem;margin:.7rem 0 0;padding:0;list-style:none;color:var(--accent);font-size:.75rem}
+  .card-research-links a{padding-block:.15rem;text-decoration:underline;text-underline-offset:.18em}
+  .card-research-dates{flex-wrap:wrap;margin-bottom:0;font-size:.69rem}
+  .card-research-dates>div{display:flex;flex-wrap:wrap;gap:.15rem .4rem}
+  .card-research-dates dd{margin:0}
+</style>
