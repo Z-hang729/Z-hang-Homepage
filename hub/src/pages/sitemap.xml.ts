@@ -31,7 +31,9 @@ export const GET: APIRoute = async ({ site }) => {
       pages.set(`/${kind}/${record.id.split(':')[1]}/`, latestPublicationDay(record.updated, record.date));
     }
   }
-  for (const file of getFiles()) pages.set(stableFilePath(file.id), latestPublicationDay(file.updatedAt, file.uploadedAt));
+  for (const file of getFiles()) {
+    if (!file.isFolderBundle) pages.set(stableFilePath(file.id), latestPublicationDay(file.updatedAt, file.uploadedAt));
+  }
   for (const log of logs) {
     const dates = [log.data.updated, log.data.date];
     pages.set(logPath(log), latestPublicationDay(...dates));

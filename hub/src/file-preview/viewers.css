@@ -1,5 +1,6 @@
 /* File detail only: these rules never change the Homepage. */
-.file-detail .file-viewer-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;padding:.85rem;border-bottom:1px solid var(--line);font: .8rem/1.5 var(--font-sans,inherit);color:var(--muted)}
+.file-detail .file-viewer-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;padding:.85rem;border-bottom:1px solid var(--line);font: .93rem/1.4 var(--font-sans,inherit);color:var(--secondary)}
+.file-detail .file-viewer-toolbar :is(button,select,input,a){min-height:38px;max-width:100%}
 .file-detail .file-viewer-toolbar button,.file-detail .file-viewer-toolbar select,.file-detail .file-viewer-toolbar input,.file-detail .file-viewer-download,.file-detail [data-preview-host]>button{font:inherit;color:var(--ink);border:1px solid var(--line);border-radius:6px;background:var(--surface);padding:.4rem .65rem;max-width:100%;min-height:36px}
 .file-detail .file-viewer-toolbar button,.file-detail .file-viewer-toolbar select,.file-detail .file-viewer-download,.file-detail [data-preview-host]>button{cursor:pointer}
 .file-detail .file-viewer-toolbar button:hover,.file-detail .file-viewer-download:hover{border-color:var(--accent);color:var(--accent)}
@@ -14,7 +15,7 @@
 .file-detail .file-visual-surface.is-panning{cursor:grabbing}
 .file-detail .file-visual-surface:fullscreen{width:100%;height:100%;max-height:none;background:var(--surface);padding:1rem}
 .file-detail .file-image-canvas img,.file-detail .file-fits-surface canvas{display:block;max-width:none;object-fit:contain;user-select:none;margin:0}
-.file-detail .file-pdf-surface{background:#d7d8d5;padding:.7rem;min-height:200px}
+.file-detail .file-pdf-surface{background:var(--quiet,#d7d8d5);padding:.7rem;min-height:200px}
 .file-detail .file-pdf-surface canvas{display:block;margin:0 auto;background:white;box-shadow:0 2px 12px #0002;max-width:none}
 .file-detail .file-preview pre.file-code-viewer{margin:0;padding:1rem 0;border-radius:0;overflow:auto;max-height:70vh;white-space:pre;overflow-wrap:normal;font: .78rem/1.7 var(--font-mono,monospace);background:var(--surface);color:var(--ink)}
 .file-detail .file-code-viewer>code{display:block;counter-reset:file-line;min-width:max-content}

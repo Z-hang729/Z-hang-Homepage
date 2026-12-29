@@ -25,7 +25,7 @@ for name in kai["RANGES"]:
         stem = f"optics-{name}"
         kai["webfont"](source, stem, matched)
         face = kai["face"](stem, [kai["css_range"](p, p) for p in sorted(matched)])
-        faces.append(face.replace('.woff2"', '.woff2?inline"'))
+        faces.append(face.replace('.woff2"', '.woff2?no-inline"'))
         needed.difference_update(matched)
 if needed:
     raise ValueError(f"Missing glyphs {needed}")

@@ -1,8 +1,52 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import {allEntries,tagSlug} from '../../lib/content';
-import {url} from '../../lib/site';
-const entries=await allEntries();
-const tags=[...new Set(entries.flatMap(entry=>entry.data.tags))].sort();
+import { allEntries, tagSlug } from '../../lib/content';
+import { url } from '../../lib/site';
+import '../../styles/tags.css';
+const entries = await allEntries();
+const tags = new Map<string, { title: string; published: number; examples: number }>();
+for (const entry of entries) {
+  const unique = new Map(entry.data.tags.map(tag => [tagSlug(tag), tag]));
+  for (const [slug, title] of unique) {
+    const counts = tags.get(slug) || { title, published: 0, examples: 0 };
+    if (entry.data.demo) counts.examples++;
+    else counts.published++;
+    tags.set(slug, counts);
+  }
+}
+const sorted = [...tags].sort(([, a], [, b]) => a.title.localeCompare(b.title, 'en'));
 ---
-<BaseLayout title="Tags"><div class="container"><header class="page-intro"><p class="eyebrow">CONNECTED IDEAS</p><h1>Follow a thread.</h1><p class="intro-description">Topics that connect research, course notes, and projects.</p></header><div class="interests" style="padding:20px 0 80px">{tags.map(tag=><a class="interest" href={url(`/tags/${tagSlug(tag)}/`)}>{tag} · {entries.filter(entry=>entry.data.tags.includes(tag)).length}</a>)}</div></div></BaseLayout>
+<BaseLayout title="Tags">
+  <div class="container tag-page">
+    <header class="page-intro">
+      <p class="eyebrow">CONNECTED IDEAS</p><h1>Follow a thread.</h1>
+      <p class="intro-description">Topics that connect research, course notes, and projects.</p>
+    </header>
+    {sorted.length > 0 && <label class="tag-filter" hidden data-pagefind-ignore>
+      <span>Filter tags</span><input type="search" data-tag-filter aria-controls="tag-directory"/>
+    </label>}
+    <div class="tag-directory" id="tag-directory">
+      {sorted.map(([slug, { title, published, examples }]) =>
+        <a href={url('/tags/' + slug + '/')} class="tag-topic" data-tag-topic={title}>
+          <strong>{title}</strong>
+          {published > 0 && <span>{published} non-demo {published === 1 ? 'entry' : 'entries'}</span>}
+          {examples > 0 && <span class="tag-demo-count">{examples} {examples === 1 ? 'example' : 'examples'}</span>}
+        </a>)}
+    </div>
+    <p class="empty-state" data-tag-empty role="status" hidden={sorted.length > 0} data-pagefind-ignore>No tags match.</p>
+  </div>
+</BaseLayout>
+<script>
+  const field = document.querySelector<HTMLInputElement>('[data-tag-filter]');
+  if (field) {
+    const items = [...document.querySelectorAll<HTMLElement>('[data-tag-topic]')];
+    const empty = document.querySelector<HTMLElement>('[data-tag-empty]')!;
+    field.closest('label')!.hidden = false;
+    field.addEventListener('input', () => {
+      const term = field.value.trim().normalize('NFKC').toLowerCase();
+      for (const item of items) item.hidden = !item.querySelector('strong')?.textContent?.normalize('NFKC').toLowerCase().includes(term)
+        && !item.dataset.tagTopic?.normalize('NFKC').toLowerCase().includes(term);
+      empty.hidden = items.some(item => !item.hidden);
+    });
+  }
+</script>

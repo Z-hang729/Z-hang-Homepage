@@ -92,6 +92,8 @@ function translate(value: string, selected: Language): string {
   if (match) return `${match[1]} 分钟阅读`;
   match = text.match(/^(\d+) nodes · (\d+) connections available$/);
   if (match) return `${match[1]} 个节点 · ${match[2]} 条关联`;
+  match = text.match(/^(\d+) of (\d+) nodes · (\d+) connections$/);
+  if (match) return `${match[1]} / ${match[2]} 个节点 · ${match[3]} 条关联`;
   match = text.match(/^(\d+) (?:finding|findings)$/);
   if (match) return `${match[1]} 项发现`;
   match = text.match(/^Archive progress (\d+)%$/);

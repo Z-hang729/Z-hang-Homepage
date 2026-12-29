@@ -18,119 +18,263 @@ const { endpoint, base, nodeCount, edgeCount } = Astro.props;
   <div class="knowledge-map-toolbar" data-knowledge-controls hidden>
     <label>Find a node<input type="search" data-knowledge-query placeholder="Title or ID" autocomplete="off" /></label>
     <label>Type<select data-knowledge-type><option value="">All types</option><option value="research">Research</option><option value="note">Notes</option><option value="project">Projects</option><option value="log">Research logs</option><option value="file">Files</option><option value="figure">Figures</option><option value="reference">References</option><option value="package">Research packages</option></select></label>
+    <label class="knowledge-toggle"><input type="checkbox" data-knowledge-examples /> Include teaching examples</label>
     <label class="knowledge-toggle"><input type="checkbox" data-knowledge-list /> List view</label>
     <button type="button" class="button-secondary" data-knowledge-clear>Clear filters</button>
   </div>
   <div class="knowledge-map-stage" data-knowledge-stage hidden>
-    <div class="knowledge-map-graph" data-knowledge-graph role="img" aria-label="Interactive knowledge graph"></div>
+    <div data-graph-pane>
+      <div class="knowledge-zoom">
+        <button class="icon-button" type="button" data-zoom-out aria-label="Zoom out">−</button>
+        <output data-zoom-level>100%</output>
+        <button class="icon-button" type="button" data-zoom-in aria-label="Zoom in">+</button>
+      </div>
+      <div class="knowledge-map-graph" data-knowledge-graph role="group" aria-label="Interactive knowledge graph"></div>
+    </div>
     <div class="knowledge-map-list" data-knowledge-list-view hidden aria-label="Knowledge map list"></div>
     <aside class="knowledge-map-details" data-knowledge-details hidden aria-live="polite"></aside>
   </div>
 </section>
 
 <script>
-  type KnowledgeNode = { id: string; type: string; title: string; path?: string; description?: string; tags?: string[]; };
+  type KnowledgeNode = { id: string; type: string; title: string; path?: string; description?: string; tags?: string[]; demo?: boolean; };
   type KnowledgeEdge = { source: string; target: string; type?: string; };
   type KnowledgeGraphData = { nodes: KnowledgeNode[]; edges: KnowledgeEdge[]; };
   type Position = { x: number; y: number; };
   const root = document.querySelector<HTMLElement>('[data-knowledge-map]');
   if (root) {
-    const endpoint = root.dataset.endpoint || '';
-    const base = root.dataset.base || '/';
-    const loadButton = root.querySelector<HTMLButtonElement>('[data-knowledge-load]');
-    const resetButton = root.querySelector<HTMLButtonElement>('[data-knowledge-reset]');
-    const controls = root.querySelector<HTMLElement>('[data-knowledge-controls]');
-    const stage = root.querySelector<HTMLElement>('[data-knowledge-stage]');
-    const graphHost = root.querySelector<HTMLElement>('[data-knowledge-graph]');
-    const listHost = root.querySelector<HTMLElement>('[data-knowledge-list-view]');
-    const details = root.querySelector<HTMLElement>('[data-knowledge-details]');
-    const status = root.querySelector<HTMLElement>('[data-knowledge-status]');
-    const summary = root.querySelector<HTMLElement>('[data-knowledge-summary]');
-    const query = root.querySelector<HTMLInputElement>('[data-knowledge-query]');
-    const type = root.querySelector<HTMLSelectElement>('[data-knowledge-type]');
-    const listToggle = root.querySelector<HTMLInputElement>('[data-knowledge-list]');
-    const clearButton = root.querySelector<HTMLButtonElement>('[data-knowledge-clear]');
-    let graph: KnowledgeGraphData | null = null;
-    let filtered: KnowledgeNode[] = [];
-    let selected: KnowledgeNode | null = null;
-    let zoom = 1;
-    let pan: Position = { x: 0, y: 0 };
-    let dragging = false;
-    let dragStart: Position = { x: 0, y: 0 };
-    let panStart: Position = { x: 0, y: 0 };
+    const endpoint = root.dataset.endpoint!;
+    const base = (root.dataset.base || '/').replace(/\/$/, '');
+    const load = root.querySelector<HTMLButtonElement>('[data-knowledge-load]')!;
+    const reset = root.querySelector<HTMLButtonElement>('[data-knowledge-reset]')!;
+    const controls = root.querySelector<HTMLElement>('[data-knowledge-controls]')!;
+    const stage = root.querySelector<HTMLElement>('[data-knowledge-stage]')!;
+    const pane = root.querySelector<HTMLElement>('[data-graph-pane]')!;
+    const host = root.querySelector<HTMLElement>('[data-knowledge-graph]')!;
+    const list = root.querySelector<HTMLElement>('[data-knowledge-list-view]')!;
+    const details = root.querySelector<HTMLElement>('[data-knowledge-details]')!;
+    const status = root.querySelector<HTMLElement>('[data-knowledge-status]')!;
+    const summary = root.querySelector<HTMLElement>('[data-knowledge-summary]')!;
+    const query = root.querySelector<HTMLInputElement>('[data-knowledge-query]')!;
+    const type = root.querySelector<HTMLSelectElement>('[data-knowledge-type]')!;
+    const examples = root.querySelector<HTMLInputElement>('[data-knowledge-examples]')!;
+    const listMode = root.querySelector<HTMLInputElement>('[data-knowledge-list]')!;
+    const clear = root.querySelector<HTMLButtonElement>('[data-knowledge-clear]')!;
+    const zoomIn = root.querySelector<HTMLButtonElement>('[data-zoom-in]')!;
+    const zoomOut = root.querySelector<HTMLButtonElement>('[data-zoom-out]')!;
+    const zoomLabel = root.querySelector<HTMLOutputElement>('[data-zoom-level]')!;
     const labels: Record<string, string> = { research: 'Research', note: 'Notes', project: 'Projects', log: 'Research log', file: 'File', figure: 'Figure', reference: 'Reference', package: 'Research package' };
-    const escapeHTML = (value: unknown): string => String(value ?? '').replace(/[&<>"']/g, (char: string) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] || char);
-    const pathFor = (path: string | undefined): string => path && path.startsWith('/') && !/^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(path) ? `${base.replace(/\/$/, '')}/${String(path).replace(/^\//, '')}` : '';
-    const setStatus = (message: string): void => { if (status) status.textContent = message; };
-    const nodePosition = (_node: KnowledgeNode, index: number, total: number): Position => {
-      const columns = Math.max(1, Math.ceil(Math.sqrt(total)));
-      const col = index % columns, row = Math.floor(index / columns);
-      return { x: 120 + col * 190, y: 90 + row * 128 };
+    let graph: KnowledgeGraphData | undefined;
+    let selection: SVGGElement | undefined;
+    let plane: SVGGElement | undefined;
+    let zoom = 1, pan = { x: 0, y: 0 }, center = { x: 0, y: 0 };
+    let drag: {id:number; x:number; y:number; origin: Position; scale:number} | undefined;
+    let drawing = 0;
+    const element = <T extends keyof HTMLElementTagNameMap>(tag: T, text: string, className = '') => {
+      const item = document.createElement(tag);
+      item.textContent = text;
+      if (className) item.className = className;
+      return item;
     };
-    function visibleNodes(): KnowledgeNode[] {
-      if (!graph) return [];
-      const needle = String(query?.value || '').trim().toLocaleLowerCase();
-      const kind = String(type?.value || '');
-      return graph.nodes.filter(node => (!kind || node.type === kind) && (!needle || `${node.title} ${node.id} ${node.description || ''} ${(node.tags || []).join(' ')}`.toLocaleLowerCase().includes(needle)));
+    const svg = <T extends keyof SVGElementTagNameMap>(tag: T, attributes: Record<string, string | number> = {}) => {
+      const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, String(value));
+      return node;
+    };
+    function link(node: KnowledgeNode, title: string) {
+      if (!node.path || !/^\/(?![\/\\])/.test(node.path)) return element('span', title);
+      const a = element('a', title, 'text-link');
+      a.href = base + node.path;
+      return a;
     }
-    function showDetails(node: KnowledgeNode): void {
-      selected = node;
-      if (!details) return;
-      const href = pathFor(node.path);
+    function dismiss(focus = false) {
+      details.hidden = true;
+      selection?.setAttribute('aria-pressed', 'false');
+      if (focus) selection?.focus();
+      selection = undefined;
+    }
+    function show(node: KnowledgeNode, target: SVGGElement, focus: boolean) {
+      dismiss();
+      selection = target;
+      selection.setAttribute('aria-pressed', 'true');
+      const close = element('button', '×', 'icon-button knowledge-details-close');
+      close.type = 'button';
+      close.dataset.knowledgeClose = '';
+      close.setAttribute('aria-label','Close details');
+      close.onclick = () => dismiss(true);
+      const name = element('h3', node.title);
+      name.dataset.i18nSkip = '';
+      details.replaceChildren(close, element('span', labels[node.type], 'eyebrow'));
+      if (node.demo) details.append(element('span', 'Demo', 'demo-label'));
+      details.append(name, element('p', node.description || 'No public description.'));
+      if (node.tags?.length) details.append(element('p', node.tags.join(' · '), 'knowledge-node-tags'));
+      details.append(link(node, 'Open source →'));
       details.hidden = false;
-      details.innerHTML = `<button type="button" class="knowledge-details-close" data-knowledge-close aria-label="Close details">×</button><span class="knowledge-node-type">${escapeHTML(labels[node.type] || node.type)}</span><h3>${escapeHTML(node.title)}</h3><p>${escapeHTML(node.description || 'No public description.')}</p>${node.tags?.length ? `<p class="knowledge-node-tags">${node.tags.map(escapeHTML).join(' · ')}</p>` : ''}${href ? `<a class="text-link" href="${escapeHTML(href)}">Open source →</a>` : ''}`;
-      details.querySelector('[data-knowledge-close]')?.addEventListener('click', () => { details.hidden = true; selected = null; });
+      if (focus) close.focus();
     }
-    function renderList(): void {
-      if (!listHost) return;
-      listHost.replaceChildren();
-      if (!filtered.length) { listHost.innerHTML = '<p class="knowledge-empty">No published nodes match these filters.</p>'; return; }
+    function drawList(nodes: KnowledgeNode[]) {
       const fragment = document.createDocumentFragment();
-      filtered.forEach((node: KnowledgeNode) => {
-        const item = document.createElement('article'); item.className = 'knowledge-list-item';
-        const heading = document.createElement(node.path ? 'a' : 'h3'); if (node.path) (heading as HTMLAnchorElement).href = pathFor(node.path); heading.textContent = node.title;
-        item.append(heading);
-        const meta = document.createElement('p'); meta.className = 'knowledge-list-meta'; meta.textContent = `${labels[node.type] || node.type} · ${node.id}`; item.append(meta);
-        if (node.description) { const text = document.createElement('p'); text.textContent = node.description; item.append(text); }
-        fragment.append(item);
+      for (const node of nodes) {
+        const row = element('article', '', 'knowledge-list-item');
+        const title = link(node, node.title);
+        title.dataset.i18nSkip = '';
+        const id = element('code', node.id);
+        row.append(element('span', labels[node.type], 'eyebrow'), title);
+        if (node.demo) row.append(element('span','Demo','demo-label'));
+        row.append(id);
+        if (node.description) row.append(element('p', node.description));
+        fragment.append(row);
+      }
+      list.replaceChildren(fragment);
+    }
+    function transform() {
+      drawing = 0;
+      if (!plane) return;
+      const x = pan.x + center.x * (1 - zoom), y = pan.y + center.y * (1 - zoom);
+      plane.setAttribute('transform', `translate(${x} ${y}) scale(${zoom})`);
+      zoomLabel.value = Math.round(zoom * 100) + '%';
+      zoomIn.disabled = zoom >= 2.5;
+      zoomOut.disabled = zoom <= .5;
+    }
+    function scale(by: number) {
+      zoom = Math.max(.5, Math.min(2.5, zoom + by));
+      transform();
+    }
+    function drawMap(nodes: KnowledgeNode[], edges: KnowledgeEdge[]) {
+      const columns = Math.max(1, Math.ceil(Math.sqrt(nodes.length * 1.3)));
+      const rows = Math.ceil(nodes.length / columns);
+      const width = Math.max(600, columns * 248);
+      const height = Math.max(350, rows * 166);
+      center = { x: width / 2, y: height / 2 };
+      const view = svg('svg', { viewBox: `0 0 ${width} ${height}`, role: 'group', 'aria-label': 'Published knowledge graph' });
+      view.style.minWidth = Math.min(1650, width * .85) + 'px';
+      const positions = new Map<string, Position>();
+      // Small collections fit on a single ellipse. Use a grid for denser graphs.
+      nodes.forEach((node, i) => {
+        const angle = (2 * Math.PI * i / nodes.length) - Math.PI / 2;
+        positions.set(node.id, nodes.length > 1 && nodes.length <= 6 ? {
+          x: center.x + (center.x - 120) * Math.cos(angle),
+          y: center.y + (center.y - 68) * Math.sin(angle),
+        } : { x: (i % columns + .5) * width / columns, y: (Math.floor(i / columns) + .5) * height / rows });
       });
-      listHost.append(fragment);
+      plane = svg('g', { 'data-knowledge-viewport': '' });
+      const connections = svg('g', { class: 'knowledge-edges' });
+      for (const edge of edges) {
+        const a = positions.get(edge.source)!, b = positions.get(edge.target)!;
+        connections.append(svg('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, 'data-relation': edge.type || 'related' }));
+      }
+      const group = svg('g', { class: 'knowledge-nodes' });
+      for (const node of nodes) {
+        const { x, y } = positions.get(node.id)!;
+        const item = svg('g', {
+          class: 'knowledge-node', tabindex: 0, role: 'button', 'aria-pressed': 'false',
+          transform: `translate(${x} ${y})`, 'data-type': node.type,
+          'aria-label': `${node.demo ? 'Demo · ' : ''}${labels[node.type]} · ${node.title}`,
+        });
+        if (node.demo) item.dataset.demo = '';
+        const name = svg('text', { y: 42, 'text-anchor': 'middle', 'data-i18n-skip': '' });
+        const chars = Array.from(node.title);
+        name.textContent = chars.length > 22 ? chars.slice(0, 20).join('') + '…' : node.title;
+        const typeLabel = svg('text', { y: -33, 'text-anchor': 'middle', class: 'node-label' });
+        typeLabel.textContent = (node.demo ? 'Demo · ' : '') + labels[node.type];
+        const title = svg('title', { 'data-i18n-skip': '' });
+        title.textContent = node.title;
+        item.append(title, svg('circle', { r: 24, class: 'node-ring' }), svg('circle', { r: 12 }), name, typeLabel);
+        item.addEventListener('click', () => show(node, item, false));
+        item.addEventListener('keydown', event => {
+          if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); show(node, item, true); }
+        });
+        group.append(item);
+      }
+      plane.append(connections, group);
+      view.append(plane);
+      host.replaceChildren(view);
+      transform();
     }
-    function renderGraph(): void {
-      if (!graphHost || !graph) return;
-      filtered = visibleNodes();
-      const selectedIds = new Set(filtered.map(node => node.id));
-      const positions = new Map<string, Position>(filtered.map((node: KnowledgeNode, index: number) => [node.id, nodePosition(node, index, filtered.length)]));
-      const width = Math.max(680, Math.min(1200, Math.ceil(Math.sqrt(Math.max(filtered.length, 1))) * 210));
-      const height = Math.max(360, Math.ceil(filtered.length / Math.max(1, Math.ceil(Math.sqrt(Math.max(filtered.length, 1))))) * 148);
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', `0 0 ${width} ${height}`); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Published knowledge graph');
-      const viewport = document.createElementNS('http://www.w3.org/2000/svg', 'g'); viewport.setAttribute('data-knowledge-viewport', ''); viewport.setAttribute('transform', `translate(${pan.x} ${pan.y}) scale(${zoom})`); svg.append(viewport);
-      const edgeGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g'); edgeGroup.classList.add('knowledge-edges');
-      graph.edges.filter((edge: KnowledgeEdge) => selectedIds.has(edge.source) && selectedIds.has(edge.target)).forEach((edge: KnowledgeEdge) => { const source = positions.get(edge.source), target = positions.get(edge.target); if (!source || !target) return; const line = document.createElementNS('http://www.w3.org/2000/svg', 'line'); line.setAttribute('x1', String(source.x)); line.setAttribute('y1', String(source.y)); line.setAttribute('x2', String(target.x)); line.setAttribute('y2', String(target.y)); line.setAttribute('data-relation', edge.type || 'related'); edgeGroup.append(line); });
-      viewport.append(edgeGroup);
-      const nodeGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g'); nodeGroup.classList.add('knowledge-nodes');
-      filtered.forEach((node: KnowledgeNode) => { const position = positions.get(node.id); if (!position) return; const group = document.createElementNS('http://www.w3.org/2000/svg', 'g'); group.classList.add('knowledge-node'); group.setAttribute('tabindex', '0'); group.setAttribute('role', 'button'); group.setAttribute('aria-label', `${labels[node.type] || node.type}: ${node.title}`); group.setAttribute('transform', `translate(${position.x} ${position.y})`); const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); circle.setAttribute('r', selected?.id === node.id ? '16' : '12'); circle.dataset.type = node.type; const text = document.createElementNS('http://www.w3.org/2000/svg', 'text'); text.textContent = node.title.length > 24 ? `${node.title.slice(0, 22)}…` : node.title; text.setAttribute('y', '34'); text.setAttribute('text-anchor', 'middle'); group.append(circle, text); group.addEventListener('click', () => showDetails(node)); group.addEventListener('keydown', (event: KeyboardEvent) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); showDetails(node); } }); nodeGroup.append(group); });
-      viewport.append(nodeGroup); graphHost.replaceChildren(svg); renderList();
-      if (summary) summary.textContent = `${filtered.length} of ${graph.nodes.length} nodes · ${graph.edges.filter(edge => selectedIds.has(edge.source) && selectedIds.has(edge.target)).length} connections`;
+    function resetViewport() {
+      pan = { x: 0, y: 0 };
+      zoom = 1;
+      drag = undefined;
+      host.scrollTo(0, 0);
+      transform();
     }
-    function resetView(): void { zoom = 1; pan = { x: 0, y: 0 }; if (query) query.value = ''; if (type) type.value = ''; renderGraph(); }
-    async function loadGraph(): Promise<void> {
-      if (graph) { renderGraph(); return; }
-      if (loadButton) loadButton.disabled = true;
-      setStatus('Loading the published graph…');
+    function renderGraph() {
+      if (!graph) return;
+      dismiss();
+      resetViewport();
+      const term = query.value.normalize('NFKC').trim().toLocaleLowerCase();
+      const scope = graph.nodes.filter(node => examples.checked || !node.demo);
+      const nodes = scope.filter(node => (!type.value || node.type === type.value) &&
+        (!term || [node.title, node.id, node.description, ...(node.tags || [])].join(' ').normalize('NFKC').toLocaleLowerCase().includes(term)));
+      const ids = new Set(nodes.map(node => node.id));
+      const edges = graph.edges.filter(edge => ids.has(edge.source) && ids.has(edge.target));
+      summary.textContent = `${nodes.length} of ${scope.length} nodes · ${edges.length} connections`;
+      status.textContent = !nodes.length ? 'No published nodes match these filters.' : listMode.checked
+        ? 'Open a record to read its source.' : 'Select a node for details. Drag the map to pan.';
+      pane.hidden = listMode.checked || !nodes.length;
+      list.hidden = !listMode.checked || !nodes.length;
+      stage.hidden = !nodes.length;
+      reset.hidden = pane.hidden;
+      host.replaceChildren();
+      list.replaceChildren();
+      plane = undefined;
+      if (!pane.hidden) drawMap(nodes, edges);
+      if (!list.hidden) drawList(nodes);
+    }
+    async function loadGraph() {
+      if (graph || load.disabled) return;
+      load.disabled = true;
+      status.textContent = 'Loading the published graph…';
       try {
         const response = await fetch(endpoint, { headers: { accept: 'application/json' }, credentials: 'omit' });
-        if (!response.ok) throw new Error(`Knowledge map request failed (${response.status}).`);
+        if (!response.ok) throw Error();
         const value = await response.json();
-        if (!value || !Array.isArray(value.nodes) || !Array.isArray(value.edges)) throw new Error('The published graph has an invalid shape.');
-        graph = value as KnowledgeGraphData; if (controls) controls.hidden = false; if (stage) stage.hidden = false; if (resetButton) resetButton.hidden = false; if (loadButton) loadButton.hidden = true; setStatus('Published nodes only. Use the filter or open a node for its source.'); renderGraph();
-      } catch (error: unknown) { setStatus(error instanceof Error ? error.message : 'The knowledge map could not be loaded.'); if (loadButton) loadButton.disabled = false; }
+        if (!Array.isArray(value?.nodes) || !Array.isArray(value?.edges)) throw Error();
+        graph = value;
+        listMode.checked = matchMedia('(max-width: 680px)').matches;
+        controls.hidden = false;
+        renderGraph();
+        load.hidden = true;
+        query.focus({ preventScroll: true });
+        if (stage.getBoundingClientRect().top > innerHeight * .6) {
+          controls.scrollIntoView({ block: 'start' });
+        }
+      } catch {
+        graph = undefined;
+        status.textContent = 'The map is temporarily unavailable. Try again.';
+        load.disabled = false;
+      }
     }
-    loadButton?.addEventListener('click', loadGraph); resetButton?.addEventListener('click', resetView); query?.addEventListener('input', renderGraph); type?.addEventListener('change', renderGraph); clearButton?.addEventListener('click', resetView);
-    listToggle?.addEventListener('change', (event: Event) => { const list = (event.currentTarget as HTMLInputElement).checked; graphHost?.toggleAttribute('hidden', list); listHost?.toggleAttribute('hidden', !list); if (list) renderList(); });
-    graphHost?.addEventListener('wheel', (event: WheelEvent) => { if (!graph) return; event.preventDefault(); zoom = Math.max(.45, Math.min(2.8, zoom * (event.deltaY > 0 ? .9 : 1.1))); renderGraph(); }, { passive: false });
-    graphHost?.addEventListener('pointerdown', (event: PointerEvent) => { dragging = true; dragStart = { x: event.clientX, y: event.clientY }; panStart = { ...pan }; graphHost.setPointerCapture?.(event.pointerId); });
-    graphHost?.addEventListener('pointermove', (event: PointerEvent) => { if (!dragging) return; pan = { x: panStart.x + (event.clientX - dragStart.x), y: panStart.y + (event.clientY - dragStart.y) }; renderGraph(); });
-    graphHost?.addEventListener('pointerup', () => { dragging = false; }); graphHost?.addEventListener('pointercancel', () => { dragging = false; });
+    load.addEventListener('click', loadGraph);
+    reset.addEventListener('click', resetViewport);
+    clear.addEventListener('click', () => {
+      query.value = type.value = '';
+      examples.checked = false;
+      renderGraph();
+      query.focus();
+    });
+    let filterFrame = 0;
+    query.addEventListener('input', () => {
+      cancelAnimationFrame(filterFrame);
+      filterFrame = requestAnimationFrame(renderGraph);
+    });
+    for (const control of [type, examples, listMode]) control.addEventListener('change', renderGraph);
+    zoomIn.onclick = () => scale(.25);
+    zoomOut.onclick = () => scale(-.25);
+    stage.addEventListener('keydown', event => {
+      if (event.key === 'Escape') dismiss(true);
+    });
+    host.addEventListener('pointerdown', event => {
+      if (!event.isPrimary || event.button !== 0 || (event.target as Element).closest('.knowledge-node')) return;
+      const matrix = plane?.ownerSVGElement?.getScreenCTM();
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, origin: pan, scale: matrix?.a || 1 };
+      host.setPointerCapture(event.pointerId);
+    });
+    host.addEventListener('pointermove', event => {
+      if (!drag || drag.id !== event.pointerId) return;
+      pan = { x: drag.origin.x + (event.clientX - drag.x) / drag.scale, y: drag.origin.y + (event.clientY - drag.y) / drag.scale };
+      if (!drawing) drawing = requestAnimationFrame(transform);
+    });
+    host.addEventListener('lostpointercapture', () => { drag = undefined; });
   }
 </script>

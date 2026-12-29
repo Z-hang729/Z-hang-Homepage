@@ -2,7 +2,7 @@
 
 @font-face {
   font-family: "Site Kai";
-  src: url("../assets/kai/optics-han-1.woff2?inline") format("woff2");
+  src: url("../assets/kai/optics-han-1.woff2?no-inline") format("woff2");
   font-style: normal;
   font-weight: 400;
   font-display: swap;
@@ -11,7 +11,7 @@
 
 @font-face {
   font-family: "Site Kai";
-  src: url("../assets/kai/optics-han-2.woff2?inline") format("woff2");
+  src: url("../assets/kai/optics-han-2.woff2?no-inline") format("woff2");
   font-style: normal;
   font-weight: 400;
   font-display: swap;
@@ -20,7 +20,7 @@
 
 @font-face {
   font-family: "Site Kai";
-  src: url("../assets/kai/optics-han-3.woff2?inline") format("woff2");
+  src: url("../assets/kai/optics-han-3.woff2?no-inline") format("woff2");
   font-style: normal;
   font-weight: 400;
   font-display: swap;

@@ -1,5 +1,3 @@
-@import "./optics-font.css";
-
 .hero-animation-library {
   --frame-edge: color-mix(in srgb, var(--edge) 70%, var(--line));
   position: relative;

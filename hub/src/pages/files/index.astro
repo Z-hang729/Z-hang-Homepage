@@ -1,4 +1,5 @@
 ---
+import '../../styles/library.css';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import FileResources from '../../components/FileResources.astro';
 import {readKnowledgeNodes} from '../../../scripts/knowledge-source.mjs';
@@ -21,7 +22,7 @@ const stats=[['Files',files.length],['Documents',files.filter(file=>['documents'
      aria-label={`${shortcut.course} · ${shortcut.file.displayName}`} aria-describedby="course-shortcut-hint">{shortcut.file.displayName}</a>
    <span class="sr-only" id="course-shortcut-hint">Filters and sorting apply to the list below.</span>
   </div>}
-  <div class="library-controls" data-pagefind-ignore>
+  <div class="library-controls" role="search" aria-label="Search files" data-pagefind-ignore>
    <label class="file-search"><span>Search files</span><input type="search" data-file-search placeholder="Filename, course, research, tag or folder…" autocomplete="off" aria-controls="file-resources"/></label>
    <details data-library-advanced>
     <summary data-library-advanced-toggle><span>Filters</span> (<span data-library-active-count aria-live="polite">0</span>)</summary>
@@ -40,6 +41,3 @@ const stats=[['Files',files.length],['Documents',files.filter(file=>['documents'
   <p class="library-footnote">File pages keep a stable address. Downloads preserve the original file; previews load only when opened.</p>
  </div>
 </BaseLayout>
-<style>
- .library-page{padding-top:3.2rem;padding-bottom:4rem}.library-header h1{font-size:clamp(2.8rem,5vw,4.3rem);letter-spacing:-.055em;line-height:1.1;margin:.7rem 0 1rem}.library-header h1 span{color:var(--solar)}.library-header .section-description{max-width:660px;font-size:1rem;line-height:1.7;color:var(--muted)}.library-stats{display:flex;flex-wrap:wrap;gap:1.5rem 3rem;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:1.2rem 0;margin:2rem 0}.library-stats div{display:flex;flex-direction:column-reverse;gap:.2rem}.library-stats dt{font-size:.7rem;color:var(--muted)}.library-stats dd{font:500 1.2rem var(--font-mono);margin:0}.library-controls{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:1.2rem}.file-search{display:flex;flex-direction:column;gap:.45rem}.library-controls label>span{font-size:.7rem;color:var(--muted)}.library-controls input,.library-controls select{padding:.65rem .75rem;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font:inherit;min-width:0;width:100%}.file-search input{font-size:.95rem}.library-filters{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.8rem;margin:1rem 0}.library-filters label{display:flex;flex-direction:column;gap:.35rem;min-width:0}.library-filters select{font-size:.78rem}.library-view-row{display:flex;flex-wrap:wrap;gap:.8rem;align-items:center;border-top:1px solid var(--line);padding-top:1rem}.library-views{display:flex;gap:.2rem;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:3px}.library-views button{font-size:.76rem;padding:.4rem .8rem;border:0;border-radius:5px;background:transparent;color:var(--muted)}.library-views button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}.library-sort{display:flex;align-items:center;gap:.5rem;margin-left:auto}.library-sort select{font-size:.76rem;min-width:160px;padding:.45rem .65rem}.library-reset{border:0;background:none;padding:.45rem 0;font-size:.72rem;color:var(--accent);text-decoration:underline;text-underline-offset:3px}.library-footnote,.library-publish-empty{font-size:.75rem;color:var(--muted);margin-top:2rem;max-width:760px}@media(max-width:900px){.library-filters{grid-template-columns:repeat(3,minmax(0,1fr))}.library-stats{gap:1rem 2rem}}@media(max-width:600px){.library-page{padding-top:2rem}.library-header h1{font-size:2.7rem}.library-header .section-description{font-size:.9rem}.library-stats{gap:1rem 1.5rem;margin:1.5rem 0}.library-stats dd{font-size:1rem}.library-controls{padding:.9rem}.library-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem}.library-sort{margin-left:0;flex:1}.library-sort select{min-width:0}.library-sort>span{display:none}.library-reset{width:100%;text-align:left;padding:0}.library-views button{padding:.4rem .65rem}}
-</style>

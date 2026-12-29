@@ -1,4 +1,5 @@
 ---
+import ResearchNav from '../../components/ResearchNav.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import {readAcademicRecords} from '../../lib/academic-records.mjs';
 import {formatCitation,authorLabel,REFERENCE_TYPE_LABELS} from '../../lib/bibliography.mjs';
@@ -11,6 +12,7 @@ const types=[...new Set(references.map(record=>record.type))].sort();
 ---
 <BaseLayout title="Academic bibliography" description="A shared reference library for research, notes, projects, and reproducibility packages.">
   <div class="pub-shell" data-reference-catalog>
+    <ResearchNav/>
     <header class="pub-header"><p class="eyebrow">SCHOLARLY SOURCES</p><h1>Academic bibliography</h1><p>A shared literature library for research, notes, projects, and reproducibility packages.</p><p class="pub-meta">References are literature records. Personal publications are maintained separately.</p></header>
     <nav class="pub-nav" aria-label="Academic publishing"><a href={url('/figures/')}>Figures</a><a href={url('/references/')} aria-current="page">References</a><a href={url('/packages/')}>Research packages</a><a href={url('/activity/')}>Activity</a><a href={url('/cv/')}>CV</a></nav>
     {references.length>0?<>
@@ -25,7 +27,7 @@ const types=[...new Set(references.map(record=>record.type))].sort();
       </form>
       <div class="reference-results" data-reference-results>{references.map(record=><article class="pub-card reference-card" data-reference-card data-title={(record.title||'').toLocaleLowerCase()} data-author={(record.authors||[]).map(authorLabel).join(' ').toLocaleLowerCase()} data-year={record.year||''} data-type={record.type} data-tags={JSON.stringify(record.tags||[])} data-search={[record.title,record.citationKey,record.doi,...(record.tags||[]),...(record.authors||[]).map(authorLabel)].join(' ').toLocaleLowerCase()}>
         <div class="pub-meta"><span>{REFERENCE_TYPE_LABELS[record.type]||'Other'}</span><span>{record.year||'Year not supplied'}</span><code>{record.citationKey}</code></div>
-        <h2><a href={url('/references/'+record.id.slice('reference:'.length)+'/')}>{record.title||'Title not supplied'}</a></h2>
+        <h2 data-i18n-skip><a href={url('/references/'+record.id.slice('reference:'.length)+'/')}>{record.title||'Title not supplied'}</a></h2>
         <p class="reference-citation" data-citation-style="apa">{formatCitation(record,{style:'apa'})}</p><p class="reference-citation" data-citation-style="ieee" hidden>{formatCitation(record,{style:'ieee'})}</p>
         {(record.tags||[]).length>0&&<p class="pub-meta">{record.tags.map((tag:string)=><span class="pub-badge">{tag}</span>)}</p>}
         <div class="pub-actions"><a href={url('/references/'+record.id.slice('reference:'.length)+'/')}>Reference details & connections →</a><a href={url('/references/'+record.id.slice('reference:'.length)+'.bib')} download={record.citationKey+'.bib'}>BibTeX ↓</a>{record.doi&&<a href={'https://doi.org/'+encodeURIComponent(record.doi)} target="_blank" rel="noopener noreferrer">DOI ↗</a>}</div>

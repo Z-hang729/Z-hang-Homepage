@@ -1,4 +1,6 @@
 ---
+import '../../styles/notebook.css';
+import ResearchNav from '../../components/ResearchNav.astro';
 import { getPublicEntries, sortLatest } from '../../lib/content';
 import { getFiles } from '../../lib/file-records';
 import BaseLayout from '../../layouts/BaseLayout.astro';
@@ -16,6 +18,7 @@ const linkedFileCount = (slug: string) =>
 
 <BaseLayout title="Research notebook" description="A read-only index of course notes, methods, and connected research questions.">
   <div class="container notebook-page">
+    <ResearchNav/>
     <header class="page-intro">
       <p class="eyebrow">READING ROOM</p>
       <h1>Research notebook.</h1>
@@ -90,17 +93,3 @@ const linkedFileCount = (slug: string) =>
     </> : <section class="empty-state" aria-labelledby="notebook-empty-heading"><p class="eyebrow">READING ROOM</p><h2 id="notebook-empty-heading">No published notes yet.</h2><p>When a note is ready to share, it will appear here without changing the original source file.</p></section>}
   </div>
 </BaseLayout>
-
-<style>
-  .lang-zh{display:none}:global(html[data-language="zh-CN"]) .lang-en{display:none}:global(html[data-language="zh-CN"]) .lang-zh{display:inline}
-  .notebook-page{padding-bottom:4.5rem}.notebook-page .page-intro{padding:2rem 0 1.15rem;margin-bottom:1rem}.notebook-page .page-intro>.eyebrow{margin-bottom:.35rem}.notebook-page .page-intro h1{font-size:clamp(1.7rem,4vw,2.75rem);line-height:1.12;margin:0 0 .5rem}.notebook-page .page-intro .intro-description{font-size:.9rem;line-height:1.55;margin:0}
-  .notebook-links{display:flex;flex-wrap:wrap;gap:.45rem .55rem;margin-top:.85rem}.notebook-links a{padding:.5rem .85rem;font-size:.82rem;line-height:1.3}
-  .notebook-summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:.3rem 1.25rem;padding:.6rem 0;margin-bottom:1.1rem;border-block:1px solid var(--line)}.notebook-summary div{display:inline-flex;align-items:baseline;gap:.35rem}.notebook-summary strong{font:700 .95rem var(--font-mono);color:var(--accent)}.notebook-summary>div>span{font-size:.78rem;color:var(--muted)}
-  .notebook-heading{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.25rem 1rem;margin-bottom:.75rem}.notebook-heading h2{font:1.55rem/1.2 var(--font-serif);margin:0}.notebook-heading>.muted{margin:0;font-size:.84rem;line-height:1.5}
-  .notebook-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem}.notebook-list-single{grid-template-columns:minmax(0,44rem)}
-  .notebook-entry{display:flex;flex-direction:column;gap:.45rem;padding:1.1rem;border:1px solid var(--line);background:var(--surface);border-radius:8px;min-width:0}.notebook-entry:hover,.notebook-entry:focus-visible{border-color:var(--accent)}.notebook-entry-real{border-top:2px solid var(--accent)}.notebook-entry-demo{border-style:dashed;border-color:color-mix(in srgb,var(--solar) 44%,var(--line));background:color-mix(in srgb,var(--surface) 74%,var(--bg))}.notebook-entry-demo:hover,.notebook-entry-demo:focus-visible{border-style:solid;border-color:var(--accent)}
-  .notebook-entry-meta,.notebook-entry-footer{display:flex;flex-wrap:wrap;gap:.4rem .85rem;color:var(--muted);font:11px/1.4 var(--font-mono)}.notebook-entry-meta{justify-content:space-between;align-items:center}.notebook-meta-badges{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.4rem}.notebook-demo-badge{padding:1px 6px;border:1px solid color-mix(in srgb,var(--solar) 55%,var(--line));border-radius:3px;background:color-mix(in srgb,var(--solar) 12%,var(--surface));color:var(--solar-text);font-weight:600}
-  .notebook-entry h3{font:1.35rem/1.28 var(--font-serif);margin:.15rem 0 0;overflow-wrap:break-word}.notebook-entry p{font-size:.88rem;line-height:1.55;color:var(--muted);margin:0;overflow-wrap:anywhere}.notebook-entry-footer{margin-top:auto;padding-top:.7rem;border-top:1px solid var(--line);color:var(--accent);overflow-wrap:anywhere}.notebook-file-count{color:var(--ink)}.notebook-entry-footer>span:last-child{margin-left:auto}
-  .notebook-real-empty{padding:1rem;text-align:left;border-radius:6px;margin:0;font-size:.88rem}.notebook-demos{margin-top:1.75rem;padding-top:1.35rem;border-top:1px solid var(--line)}.notebook-next{display:flex;flex-wrap:wrap;gap:.5rem 1.25rem;margin:1.35rem 0 0;font-size:.84rem}.notebook-next a{color:var(--accent);font-weight:500;text-decoration:underline;text-underline-offset:3px}.notebook-next a:hover{color:var(--ink)}
-  @media(max-width:650px){.notebook-page .page-intro{padding:.9rem 0 .75rem;margin-bottom:.75rem}.notebook-page .page-intro .intro-description{font-size:.83rem;line-height:1.45}.notebook-links{margin-top:.65rem;gap:.4rem}.notebook-links a{padding:.42rem .72rem;font-size:.78rem}.notebook-summary{padding:.45rem 0;margin-bottom:.75rem;gap:.2rem .85rem}.notebook-heading{margin-bottom:.55rem}.notebook-heading h2{font-size:1.3rem}.notebook-heading>.muted{font-size:.8rem}.notebook-list,.notebook-list-single{grid-template-columns:1fr}.notebook-entry{padding:.9rem}.notebook-demos{margin-top:1.35rem;padding-top:1.1rem}}
-</style>

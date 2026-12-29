@@ -18,6 +18,19 @@ export function contentPublicationState(metadata = {}) {
 }
 
 /**
+ * Check raw flags before normalizing files. Legacy direct links can stay
+ * unindexed. Explicit derivatives have never had standalone routes.
+ * @param {Record<string, unknown>} source
+ * @returns {PublicationState}
+ */
+export function fileDiscoveryState(source) {
+  const state = contentPublicationState(source);
+  if (state === 'hidden' || source.isDerivative) return 'hidden';
+  if (source.demo || source.derivativeOf || source.parentFileId) return 'unlisted';
+  return state;
+}
+
+/**
  * Apply the more restrictive state of a record and its ancestors. Missing
  * ancestors and cycles never produce routes. Walk iteratively for deep trees.
  * @param {Iterable<PublicationNode>} nodes

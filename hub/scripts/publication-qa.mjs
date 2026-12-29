@@ -4,6 +4,7 @@ import {cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, unlink, writeFile} f
 import path from 'node:path';
 import {gunzipSync} from 'node:zlib';
 import {stringify} from 'yaml';
+import {normalizeFileMetadata} from '../src/lib/files.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const artifacts = path.join(root, '.local');
@@ -44,6 +45,12 @@ const logURL = slug => publicResearch(visible) + `logs/${slug}/`;
 
 const forbidden = [draft, privateSlug, archived, hiddenChapter, hiddenLog];
 const unlistedOnly = [unlisted, unlistedChapter, unlistedLog];
+const fileCases = [
+  ['draft', { draft: true }, false], ['archived', { publicationStatus: 'archived' }, false],
+  ['derivative', { isDerivative: true }, false], ['example', { demo: true }, true],
+  ['unlisted', { visibility: 'unlisted' }, true], ['child', { parentFileId: 'source' }, true],
+  ['derived', { derivativeOf: 'source' }, true],
+];
 const routeIndex = route => path.join(fixture, 'dist', route.slice(1), 'index.html');
 
 try {
@@ -51,6 +58,14 @@ try {
     await cp(path.join(root, name), path.join(fixture, name), {recursive: true});
   }
   await symlink(path.join(root, 'node_modules'), modules, process.platform === 'win32' ? 'junction' : 'dir');
+
+  for (const [kind, flags, directOnly] of fileCases) {
+    const id = 'visibilityqa-file-' + kind;
+    const metadata = normalizeFileMetadata({id, name: id + '.txt', storageProvider: 'external-url',
+      downloadUrl: 'https://example.org/' + id, uploadedAt: day, updatedAt: day, size: 4});
+    await writeFile(path.join(fixture, 'src/data/files', id + '.json'), JSON.stringify({...metadata, ...flags}));
+    (directOnly ? unlistedOnly : forbidden).push(id);
+  }
 
   await put(`notes/${visible}/index.md`, record(visible, {...note, searchAliases: ['visibilityqapublicsearch'],
     documents: [{title: 'Hidden chapter marker', path: hiddenChapter + '.md', url: chapterURL(hiddenChapter)}]},
@@ -84,6 +99,11 @@ try {
   });
   assert.equal(run.status, 0, [run.error?.message, run.stdout, run.stderr].filter(Boolean).join('\n'));
   const toRead = async name => readFile(path.join(fixture, 'dist', name), 'utf8');
+  for (const [kind, , directOnly] of fileCases) {
+    const page = toRead('files/visibilityqa-file-' + kind + '/index.html');
+    if (directOnly) assert.match(await page, /data-pagefind-ignore="all"/, kind);
+    else await assert.rejects(page, {code: 'ENOENT'}, kind);
+  }
 
   for (const route of [publicNote(draft), publicNote(draft) + 'files/child/', publicResearch(draft),
     publicResearch(draft) + 'logs/child/', publicResearch(draft) + 'workspace/', publicResearch(draft) + 'plan/',

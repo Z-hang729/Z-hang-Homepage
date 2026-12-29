@@ -1,6 +1,6 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 import { readKnowledgeNodes } from '../../scripts/knowledge-source.mjs';
-import { contentPublicationState } from './content-publication.mjs';
+import { contentPublicationState, fileDiscoveryState } from './content-publication.mjs';
 import { knowledgePublicationIndex } from './knowledge.mjs';
 import { logIdentity } from './research.mjs';
 
@@ -27,6 +27,10 @@ function readPublicationRegistry() {
   const byId = knowledgePublicationIndex(nodes);
   const byRoute = new Map<string, PublicationState>();
   for (const node of nodes) {
+    if (node.type === 'file' && byId.get(node.id) === 'public') {
+      const source: Record<string, unknown> = node.metadata;
+      byId.set(node.id, source.isFolderBundle ? 'unlisted' : fileDiscoveryState(source));
+    }
     const route = normalizedRoute(node.path);
     if (!route) continue;
     const state = byId.get(node.id) ?? 'hidden';

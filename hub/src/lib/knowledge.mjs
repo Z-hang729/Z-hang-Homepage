@@ -2,7 +2,7 @@ import YAML from 'yaml';
 import {parseAcademicMarkdown} from './parse-academic-markdown.mjs';
 import {fileRelations} from './files.mjs';
 import {listCitationKeys} from './bibliography-model.mjs';
-import {createContentPublicationIndex} from './content-publication.mjs';
+import {createContentPublicationIndex, fileDiscoveryState} from './content-publication.mjs';
 
 export const RELATION_TYPES = ['related', 'references', 'uses', 'derivedFrom', 'attachment'];
 const aliases = {research:'research', researches:'research', note:'note', notes:'note', project:'project', projects:'project', file:'file', files:'file', log:'log', logs:'log',figure:'figure',figures:'figure',reference:'reference',references:'reference',package:'package',packages:'package'};
@@ -201,6 +201,19 @@ export function knowledgePublicationIndex(nodes) {
 
 export function publicKnowledgeGraph(graph) {
   const states = knowledgePublicationIndex(graph.nodes);
-  const publicNodes=graph.nodes.filter(node=>states.get(node.id)==='public'),ids=new Set(publicNodes.map(node=>node.id));
-  return {nodes:publicNodes.map(({id,type,path,title,description,tags,parent})=>({id,type,path,title,description,tags,parent})),edges:graph.edges.filter(edge=>edge.public!==false&&ids.has(edge.source)&&ids.has(edge.target)).map(({public:publication,...edge})=>edge)};
+  const publicNodes = graph.nodes.filter(node => states.get(node.id) === 'public' &&
+    (node.type !== 'file' || (!node.metadata?.isFolderBundle && fileDiscoveryState(node.metadata || node) === 'public')));
+  const ids = new Set(publicNodes.map(node => node.id));
+  // Use the same iterative parent walk for demo logs and nested chapters. Do
+  // not export raw metadata or bodies to the public graph.
+  const nonDemo = knowledgePublicationIndex(publicNodes.map(node => node.metadata?.demo
+    ? { ...node, metadata: { ...node.metadata, draft: true } } : node));
+  return {
+    nodes: publicNodes.map(({id,type,path,title,description,tags,parent}) => ({
+      id, type, path, title, description, tags, parent,
+      ...(nonDemo.get(id) === 'public' ? {} : { demo: true }),
+    })),
+    edges: graph.edges.filter(edge => edge.public !== false && ids.has(edge.source) && ids.has(edge.target))
+      .map(({public:publication,...edge}) => edge),
+  };
 }

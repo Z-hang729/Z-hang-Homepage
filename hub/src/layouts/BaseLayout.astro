@@ -12,6 +12,11 @@ const socialTitle = [title, titleSuffix, profile.displayName].filter(Boolean).jo
 const socialImage = new URL(url(ogImage), Astro.site).href;
 const socialAlt = `${profile.displayName} · ${profile.degree} · ${profile.secondDegreeShort}`;
 const current = Astro.url.pathname.replace(import.meta.env.BASE_URL.replace(/\/$/, ''), '') || '/';
+// Subtle, static optics only on section covers. Keep the article and viewer
+// surfaces clear for formulas, figures and published originals.
+const sky = /^\/(research|projects|research-studio|experiments|datasets|research\/health|provenance|figures|academic)\/$/.test(current)
+  ? 'corona' : /^\/(notes|about|activity|packages|references|calendar|publications|search|notebook|workflow|knowledge|export|tags|changelog)\/$/.test(current)
+  ? 'orbit' : undefined;
 const structured = { '@context': 'https://schema.org', '@type': 'Person', name: profile.displayName, description: profile.bio,
   affiliation: { '@type': 'CollegeOrUniversity', name: profile.university }, url: new URL(url('/'), Astro.site).href };
 const ownerBackend = import.meta.env.PUBLIC_OWNER_BACKEND_URL || '';
@@ -57,7 +62,7 @@ const searchType=/^\/research\/[^/]+\/logs\//.test(current)?'Research log':curre
       </style>
     </noscript>
   </head>
-  <body>
+  <body data-sky={sky}>
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header" data-pagefind-ignore>
       <div class="header-inner">

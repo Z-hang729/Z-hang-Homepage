@@ -1,4 +1,5 @@
 ---
+import ResearchNav from '../components/ResearchNav.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import KnowledgeGraph from '../components/KnowledgeGraph.astro';
 import { readKnowledgeGraph } from '../../scripts/knowledge-source.mjs';
@@ -7,11 +8,17 @@ import '../styles/knowledge.css';
 
 // Keep the public graph out of the initial HTML.  The count is useful context,
 // while the actual nodes are fetched only after the visitor asks to open the map.
-const graph = readKnowledgeGraph(process.cwd(), { publicOnly: true });
+const graph: {
+  nodes: { id: string; demo?: boolean }[];
+  edges: { source: string; target: string }[];
+} = readKnowledgeGraph(process.cwd(), { publicOnly: true });
+const ids = new Set(graph.nodes.filter(node => !node.demo).map(node => node.id));
+const edges = graph.edges.filter(edge => ids.has(edge.source) && ids.has(edge.target));
 ---
 
 <BaseLayout title="Knowledge map" description="A navigable map of published research, notes, files, and scholarly connections.">
   <div class="container knowledge-page">
+    <ResearchNav/>
     <header class="page-intro knowledge-header">
       <p class="eyebrow">THE KNOWLEDGE MAP</p>
       <h1>How the work connects.</h1>
@@ -23,6 +30,6 @@ const graph = readKnowledgeGraph(process.cwd(), { publicOnly: true });
         <a href={url('/academic/')}>Academic publishing</a>
       </nav>
     </header>
-    <KnowledgeGraph endpoint={url('/knowledge.json')} base={import.meta.env.BASE_URL} nodeCount={graph.nodes.length} edgeCount={graph.edges.length} />
+    <KnowledgeGraph endpoint={url('/knowledge.json')} base={import.meta.env.BASE_URL} nodeCount={ids.size} edgeCount={edges.length} />
   </div>
 </BaseLayout>

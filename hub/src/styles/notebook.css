@@ -1,0 +1,28 @@
+.notebook-page { padding-block: 1.2rem 3rem; }
+.notebook-page .lang-zh, [data-language="zh-CN"] .notebook-page .lang-en { display: none; }
+[data-language="zh-CN"] .notebook-page .lang-zh { display: inline; }
+.notebook-page .page-intro { padding-top: 1rem; margin-bottom: 0; }
+.notebook-links, .notebook-heading, .notebook-summary, .notebook-entry-meta, .notebook-entry-footer, .notebook-meta-badges {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: .6rem 1.2rem;
+}
+.notebook-links { margin-top: 1rem; gap: .65rem; }
+.notebook-summary { gap: .9rem 2.4rem; padding: 1.1rem 0; border-bottom: 1px solid var(--line); margin: 0 0 1.8rem; }
+.notebook-summary div { display: flex; align-items: baseline; gap: .6rem; font-size: .94rem; color: var(--muted); }
+.notebook-summary strong { color: var(--accent); font: 400 1.6rem/1.1 var(--font-serif); }
+.notebook-heading, .notebook-entry-meta { justify-content: space-between; margin-bottom: .85rem; }
+.notebook-heading :is(h2,p) { margin: 0; }
+.notebook-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,330px),1fr)); gap: 1rem; }
+.notebook-entry {
+  display: block; border-radius: 0 12px 12px 0; border: 1px solid var(--line); border-left: 3px solid var(--accent);
+  background: var(--surface); box-shadow: var(--shadow); padding: clamp(1rem, 2.1vw, 1.6rem);
+}
+.notebook-entry:hover { border-color: var(--accent); }
+.notebook-entry h3 { font: 600 1.55rem/1.25 var(--font-serif); margin: .45rem 0; }
+.notebook-entry p { color: var(--secondary); font: 1.02rem/1.6 var(--font-serif); }
+.notebook-entry-meta, .notebook-entry-footer { font-size: .92rem; color: var(--muted); }
+.notebook-entry-footer { padding-top: .75rem; border-top: 1px solid var(--line); }
+.notebook-file-count, .notebook-next { color: var(--accent); }
+.notebook-demos { margin-top: 2.2rem; }
+.notebook-entry-demo { border-left-color: var(--solar); border-style: dashed; }
+.notebook-demo-badge { color: var(--demo); font-weight: 600; }
+.notebook-next { margin-top: 1.2rem; }

@@ -1,0 +1,71 @@
+---
+import { url } from '../lib/site';
+
+const groups = [
+  { title: 'Find and read', links: [
+    ['Unified search', '/search/'], ['Research archive', '/research/'], ['Notebook', '/notebook/'],
+    ['File Library', '/files/'], ['Knowledge map', '/knowledge/'],
+  ] },
+  { title: 'Plans, runs and checks', links: [
+    ['Research workflow', '/workflow/'], ['Academic calendar', '/calendar/'], ['Research health', '/research/health/'],
+    ['Dataset catalog', '/datasets/'], ['Experiment runs', '/experiments/'], ['Code & figure provenance', '/provenance/'],
+  ] },
+  { title: 'Evidence, reproducibility and exports', links: [
+    ['Academic publishing', '/academic/'], ['Activity', '/activity/'], ['Figures', '/figures/'],
+    ['References', '/references/'], ['Research packages', '/packages/'], ['Exports', '/export/'], ['Publications', '/publications/'],
+  ] },
+];
+const active = groups.find(group => group.links.some(([, path]) => url(path) === Astro.url.pathname));
+---
+<nav class="research-nav" aria-label="Research studio navigation" data-pagefind-ignore>
+  <div>
+    <a href={url('/research-studio/')}>Research studio</a>
+    {active && <><span aria-hidden="true">/</span><span>{active.title}</span></>}
+  </div>
+  <details>
+    <summary>Browse tools</summary>
+    <div class="tool-directory">
+      {groups.map(({ title, links }) => <div>
+        <p>{title}</p>
+        {links.map(([label, path]) => <a href={url(path)} aria-current={url(path) === Astro.url.pathname ? 'page' : undefined}>{label}</a>)}
+      </div>)}
+    </div>
+  </details>
+</nav>
+<script>
+  const tools = document.querySelector<HTMLDetailsElement>('.research-nav details');
+  tools?.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && tools.open) {
+      tools.open = false;
+      tools.querySelector('summary')?.focus();
+    }
+  });
+</script>
+<style>
+  .research-nav {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+    column-gap: 1rem; font-size: .94rem; border-bottom: 1px solid var(--line); margin-bottom: 1.65rem;
+  }
+  .research-nav > div { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem .85rem; color: var(--muted); }
+  .research-nav > div a { color: var(--accent); }
+  .research-nav details { display: contents; }
+  .research-nav details::details-content { grid-column: 1 / -1; }
+  .research-nav summary, .research-nav > div a { padding-block: .55rem; min-height: 40px; }
+  .research-nav summary { color: var(--ink); }
+  .research-nav summary::marker { color: var(--solar); }
+  .research-nav a:hover, .research-nav summary:hover { color: var(--accent); text-decoration: underline; text-underline-offset: .25em; }
+  .tool-directory {
+    grid-column: 1/-1; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .8rem;
+    padding: 1.15rem; margin: .3rem 0 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  }
+  .tool-directory p { margin: 0 0 .4rem .55rem; color: var(--solar-text); font-weight: 600; }
+  .tool-directory a { display: block; width: fit-content; padding: .45rem .55rem; min-height: 38px; border-radius: 5px; color: var(--secondary); }
+  .tool-directory a[aria-current] { background: var(--accent-soft); color: var(--accent); }
+  @media (max-width: 780px) {
+    .research-nav > div span { display: none; }
+    .research-nav { margin-bottom: 1rem; }
+    .tool-directory { grid-template-columns: 1fr; padding: .75rem; }
+    .tool-directory > div { display: flex; flex-wrap: wrap; }
+    .tool-directory p { flex: 1 1 100%; }
+  }
+</style>

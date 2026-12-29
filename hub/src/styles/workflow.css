@@ -1,0 +1,35 @@
+.workflow-page { padding: 1.2rem 0 3rem; }
+.workflow-page .page-intro { padding-top: 1rem; }
+.workflow-links, .workflow-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.workflow-links { margin-top: 1.4rem; }
+.workflow-heading { justify-content: space-between; margin-bottom: 1.3rem; }
+.workflow-heading :is(.eyebrow, h2, p) { margin-bottom: .3rem; }
+.workflow-steps { list-style: none; padding: 0; margin: 0 0 3rem; }
+.workflow-steps li {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: start; gap: .35rem 1.5rem;
+  position: relative; padding-block: .75rem; border-top: 1px solid var(--line);
+}
+.workflow-steps summary { display: flex; align-items: center; gap: 1.2rem; color: var(--ink); }
+.workflow-steps summary strong { font: 600 1.25rem var(--font-serif); }
+.workflow-steps summary::after { content: "+"; color: var(--accent); font: 1.3rem var(--font-sans); }
+.workflow-steps details[open] summary::after { content: "−"; }
+.workflow-number {
+  flex: none; display: grid; place-items: center; width: 40px; height: 40px;
+  background: var(--surface); border: 1px solid var(--edge); border-radius: 50%; color: var(--muted); font: .92rem var(--font-mono);
+}
+.workflow-steps summary:hover .workflow-number, .workflow-steps details[open] .workflow-number {
+  background: var(--accent-soft); border-color: var(--accent); color: var(--accent);
+}
+.workflow-steps p { color: var(--secondary); margin: .65rem 0 .8rem 3.7rem; max-width: 62ch; font: 1.05rem/1.55 var(--font-serif); }
+.workflow-steps a { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; color: var(--accent); min-height: 40px; }
+.workflow-columns { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1.25rem; }
+.workflow-columns > div { min-width: 0; padding: 1.15rem; border-top: 2px solid var(--edge); background: var(--surface); border-radius: 0 0 9px 9px; }
+.workflow-columns ul { list-style: none; padding: 0; margin: 0; }
+.workflow-columns li { display: flex; align-items: baseline; flex-wrap: wrap; gap: .4rem; margin-bottom: .75rem; }
+.workflow-columns a { color: var(--accent); }
+.workflow-columns li span:last-child { font-size: .86rem; color: var(--muted); }
+.workflow-page a:not([class]):hover { text-decoration: underline; text-underline-offset: .25em; }
+@media (max-width: 790px) {
+  .workflow-columns, .workflow-steps li { grid-template-columns: minmax(0,1fr); }
+  .workflow-steps li > a { margin-left: 3.7rem; }
+}

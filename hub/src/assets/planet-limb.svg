@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 650 320" fill="none">
+  <defs>
+    <radialGradient id="rim">
+      <stop stop-color="#169cca" stop-opacity="0" offset=".22"/>
+      <stop stop-color="#3bb5ea" stop-opacity=".26" offset=".63"/>
+      <stop stop-color="#83e8eb" stop-opacity=".52" offset=".73"/>
+      <stop stop-color="#99f6ff" offset=".75"/>
+      <stop stop-color="#36bdd2" stop-opacity=".38" offset=".76"/>
+      <stop stop-color="#1390db" stop-opacity="0" offset="1"/>
+    </radialGradient>
+    <linearGradient id="field">
+      <stop stop-color="#129dbe" stop-opacity="0"/><stop stop-color="#37c9da" offset=".4"/>
+      <stop stop-color="#6fdef7" offset=".87"/><stop stop-color="#54c1f8" stop-opacity="0" offset="1"/>
+    </linearGradient>
+    <linearGradient id="sun">
+      <stop stop-color="#ee682e" stop-opacity="0"/><stop stop-color="#ff9356" offset=".5"/><stop stop-color="#d66217" stop-opacity="0" offset="1"/>
+    </linearGradient>
+    <clipPath id="surface"><circle cx="437" cy="362" r="234"/></clipPath>
+    <path id="field-line" d="M86 166C188 25 322 22 405 156M405 156C433 35 532 -38 649 43"/>
+    <path id="trail" d="M128 230C287 263 544 97 618 11"/>
+  </defs>
+  <circle cx="437" cy="362" r="312" fill="url(#rim)"/>
+  <g clip-path="url(#surface)" stroke="#00a7cf" stroke-opacity=".67">
+    <ellipse cx="429" cy="187" rx="113" ry="17" transform="rotate(-14 429 187)"/>
+    <ellipse cx="433" cy="193" rx="126" ry="24" transform="rotate(-14 433 193)"/>
+    <ellipse cx="450" cy="224" rx="161" ry="34" transform="rotate(-14 450 224)"/>
+    <ellipse cx="448" cy="264" rx="207" ry="54" transform="rotate(-14 448 264)"/>
+    <path d="M413 165Q336 188 281 345M413 165Q399 209 397 383M413 165Q476 178 530 318M413 165Q514 127 588 140M413 165Q348 122 275 191"/>
+  </g>
+  <g stroke="url(#field)">
+    <use href="#field-line"/>
+    <use href="#field-line" transform="translate(405 156) scale(.8 .77) translate(-405 -156)" opacity=".78"/>
+    <use href="#field-line" transform="translate(405 156) scale(.57 .56) translate(-405 -156)" opacity=".65"/>
+    <path d="M12 180Q200 -70 405 157Q445 -42 649 -12" stroke-dasharray="4 7"/>
+    <path d="M18 197Q244 4 650 179" stroke-dasharray="1 6"/>
+  </g>
+  <use href="#trail" stroke="url(#sun)" stroke-width="1.8"/>
+  <circle cx="551" cy="72" r="5.5" fill="#ff9b58"/>
+  <circle cx="551" cy="72" r="12" stroke="#ff9b58" opacity=".8"/>
+</svg>

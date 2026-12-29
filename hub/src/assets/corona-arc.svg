@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 610 300" fill="none">
+  <defs>
+    <radialGradient id="a">
+      <stop stop-color="#ff9951" offset=".43" stop-opacity=".03"/>
+      <stop stop-color="#ff743c" offset=".56" stop-opacity=".18"/>
+      <stop stop-color="#ff8b42" offset=".58"/>
+      <stop stop-color="#fb502b" offset=".62" stop-opacity=".45"/>
+      <stop stop-color="#fa421d" offset=".8" stop-opacity=".1"/>
+      <stop stop-color="#fa421d" offset="1" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="b">
+      <stop stop-color="#fff9bb"/>
+      <stop stop-color="#ffbb4b" offset=".21"/>
+      <stop stop-color="#ff671a" offset=".47" stop-opacity=".72"/>
+      <stop stop-color="#de2617" offset="1" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="c" x2="1" y2=".4">
+      <stop stop-color="#ff7c39" stop-opacity="0"/><stop stop-color="#ffaf5e" offset=".48"/>
+      <stop stop-color="#ffeec2" offset=".68"/><stop stop-color="#fa6425" offset="1"/>
+    </linearGradient>
+    <path id="s" d="M246 122C148 105 193 246 298 178M242 98C161 97 191 205 272 167M264 163Q172 159 142 216T26 264"/>
+    <path id="l" d="M362 204C329 252 457 270 443 184M355 205Q371 281 440 183M430 185Q405 249 379 197"/>
+    <path id="w" d="M610 2Q550 32 514 87T448 181M610 66Q571 59 510 119T409 207"/>
+  </defs>
+  <circle cx="368" cy="78" r="224" fill="url(#a)"/>
+  <circle cx="368" cy="78" r="130" stroke="url(#c)" stroke-width="2"/>
+  <circle cx="368" cy="78" r="134" stroke="#ffb34b" stroke-width="4" stroke-dasharray="1 3 1 6" stroke-opacity=".48"/>
+  <g stroke="url(#c)" stroke-width="1.2">
+    <use href="#s"/><use href="#s" transform="rotate(-3 231 134)" opacity=".44"/>
+    <use href="#s" transform="rotate(3 222 139)" opacity=".41"/>
+    <use href="#l"/><use href="#l" transform="translate(-2 -3)" opacity=".6"/>
+    <use href="#w"/><use href="#w" transform="translate(7 3)" opacity=".51"/>
+    <path d="M240 40Q138 90 69 8M247 31Q190 62 126 7M240 93Q121 62 85 125M312 192C277 218 274 287 100 304M318 196C289 221 273 298 114 314"/>
+  </g>
+  <circle cx="270" cy="164" r="42" fill="url(#b)"/>
+  <circle cx="443" cy="183" r="24" fill="url(#b)"/>
+  <circle cx="240" cy="97" r="15" fill="url(#b)"/>
+  <path d="M610 227C310 266 98 60 10 148M5 148H613M368 11V291" stroke="#5bb0c3" stroke-dasharray="1 6" opacity=".7"/>
+</svg>

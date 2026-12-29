@@ -1,4 +1,5 @@
 ---
+import ResearchNav from '../../components/ResearchNav.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import {readAcademicRecords} from '../../lib/academic-records.mjs';
 import {normalizePackage,packagePath,PACKAGE_FILE_ROLES,REPRODUCIBILITY_STATUSES} from '../../lib/research-packages.mjs';
@@ -18,11 +19,20 @@ const demoResearch=sortLatest(allResearch).filter(e=>e.data.demo),demoProjects=s
 const figures=readAcademicRecords('figures',{publicOnly:true}),references=readAcademicRecords('references',{publicOnly:true});
 ---
 <BaseLayout title="Research Reproducibility Packages" description="Research inputs, source code, environment, procedures and outputs linked in versioned documentation.">
- <div class="pub-shell" data-owner-packages data-packages-index><header class="pub-header"><p class="eyebrow">RESEARCH REPRODUCIBILITY</p><h1>Research packages</h1><p>Versioned records connecting input data, source code, environment, procedures and results. Reproducibility claims include their actual verification evidence.</p><nav class="pub-nav" aria-label="Academic publishing"><a href={url('/research/')}>Research</a><a href={url('/files/')}>File Library</a><a href={url('/figures/')}>Figures</a><a href={url('/references/')}>Bibliography</a></nav></header>
+ <div class="pub-shell" data-owner-packages data-packages-index>
+    <ResearchNav/><header class="pub-header"><p class="eyebrow">RESEARCH REPRODUCIBILITY</p><h1>Research packages</h1><p>Versioned records connecting input data, source code, environment, procedures and results. Reproducibility claims include their actual verification evidence.</p><nav class="pub-nav" aria-label="Academic publishing"><a href={url('/research/')}>Research</a><a href={url('/files/')}>File Library</a><a href={url('/figures/')}>Figures</a><a href={url('/references/')}>Bibliography</a></nav></header>
   {packages.length===0?<section class="pub-empty pkg-empty">
    <h2>Experiment records as research progresses</h2>
    <p>Published research packages will appear here when real experiments are ready to share.</p>
    <p>Packages document existing files and procedures. They do not run experiments or automatically claim reproducibility.</p>
+   <details class="package-guide" data-pagefind-ignore>
+     <summary>How to read a package</summary>
+     <ol>
+       <li><a href={url('/files/')}>Original files</a><span>Compare the recorded file ID, size and checksum with the original.</span></li>
+       <li><a href={url('/experiments/')}>Experiment runs</a><span>Check the code version, environment, parameters and steps.</span></li>
+       <li><a href={url('/provenance/')}>Provenance</a><span>Trace each output to its inputs and read the verification record.</span></li>
+     </ol>
+   </details>
    <p class="pkg-boundary">
     <span class="lang-en" data-i18n-skip><strong>Pending:</strong> real experiment inputs/outputs (by File ID &amp; checksum), pinned code, and verification evidence ({packages.length} packages · {publications.length} papers · {figures.length} figures · {references.length} references). Labeled demos in Research ({demoResearch.length}) and Projects ({demoProjects.length}) are teaching templates — not reproducible outputs.</span>
     <span class="lang-zh" lang="zh-CN" data-i18n-skip><strong>待公开：</strong>真实实验输入/输出（关联文件库 ID 与校验和）、固定代码版本及核验证据（复现包 {packages.length} · 论文 {publications.length} · 图表 {figures.length} · 文献 {references.length}）。研究（{demoResearch.length} 条示例）与项目（{demoProjects.length} 条示例）中的教学示例不作可复现成果。</span>
@@ -41,7 +51,7 @@ const figures=readAcademicRecords('figures',{publicOnly:true}),references=readAc
      <span class="pkg-items">{[...demoProjects, ...demoResearch].map(entry => <a href={url(entryPath(entry))} data-i18n-skip>{entry.data.title}</a>)}<a href={url('/academic/')}><span class="lang-en" data-i18n-skip>Reader guide →</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>读者导览 →</span></a></span>
     </div>}
    </div>
-  </section>:<><form class="pub-filters" role="search" onsubmit="return false"><label>Search <input type="search" name="query" placeholder="Title, description or tag"/></label><label>Status <select name="status"><option value="">All statuses</option>{REPRODUCIBILITY_STATUSES.map(status=><option value={status}>{status}</option>)}</select></label></form><p class="pub-count" data-package-count role="status" aria-live="polite">{packages.length} packages</p><div class="pub-grid">{packages.map(record=><article class="pub-card" data-package-card data-package-status={record.status} data-package-search={[record.title,record.description,...record.tags].join(' ').toLocaleLowerCase()}><p class="pub-meta"><time datetime={record.date}>{formatDate(record.date)}</time> · v{record.version}</p><h2><a href={url(packagePath(record))}>{record.title}</a></h2><p>{record.description}</p><p><span class="pub-badge">{record.status}</span></p><p class="pub-meta">{PACKAGE_FILE_ROLES.reduce((count,role)=>count+record[role].length,0)} referenced files · {record.figures.length} figures</p><a href={url(packagePath(record))}>Open package →</a></article>)}</div><p class="pub-empty" data-package-no-results hidden>No research packages match your search.</p></>}
+  </section>:<><form class="pub-filters" role="search" onsubmit="return false"><label>Search <input type="search" name="query" placeholder="Title, description or tag"/></label><label>Status <select name="status"><option value="">All statuses</option>{REPRODUCIBILITY_STATUSES.map(status=><option value={status}>{status}</option>)}</select></label></form><p class="pub-count" data-package-count role="status" aria-live="polite">{packages.length} packages</p><div class="pub-grid">{packages.map(record=><article class="pub-card" data-package-card data-package-status={record.status} data-package-search={[record.title,record.description,...record.tags].join(' ').toLocaleLowerCase()}><p class="pub-meta"><time datetime={record.date}>{formatDate(record.date)}</time> · v{record.version}</p><h2 data-i18n-skip><a href={url(packagePath(record))}>{record.title}</a></h2><p>{record.description}</p><p><span class="pub-badge">{record.status}</span></p><p class="pub-meta">{PACKAGE_FILE_ROLES.reduce((count,role)=>count+record[role].length,0)} referenced files · {record.figures.length} figures</p><a href={url(packagePath(record))}>Open package →</a></article>)}</div><p class="pub-empty" data-package-no-results hidden>No research packages match your search.</p></>}
  </div>
 </BaseLayout>
 <script>

@@ -1,4 +1,5 @@
 ---
+import ResearchNav from '../components/ResearchNav.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import '../styles/academic-publishing.css';
 import { url } from '../lib/site';
@@ -23,6 +24,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 ---
 <BaseLayout title="Academic publishing" description="Research context, scholarly sources and reproducible work.">
  <div class="pub-shell academic-shell">
+    <ResearchNav/>
   <header class="pub-header">
    <p class="pub-kicker">THE RESEARCH PUBLISHING SYSTEM</p>
    <h1>Academic publishing</h1>
