@@ -36,8 +36,8 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
    <div class="reader-head">
     <h2 id="reader-guide-heading"><span class="lang-en" data-i18n-skip>What is public now</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>当前可直接阅读</span></h2>
     <p class="reader-counts" role="note">
-     <span class="lang-en" data-i18n-skip>{plural(realNotes.length, 'course note')} · {plural(files.length, 'file')} · {realResearch.length} research / {realProjects.length} projects ({plural(totalDemos, 'demo')}) · {publications.length} papers · {packages.length} packages</span>
-     <span class="lang-zh" lang="zh-CN" data-i18n-skip>{realNotes.length} 篇课程笔记 · {files.length} 份文件 · 真实研究 {realResearch.length} / 项目 {realProjects.length}（{totalDemos} 条示例）· 论文 {publications.length} · 复现包 {packages.length}</span>
+     <span class="lang-en" data-i18n-skip>{plural(realNotes.length, 'course note')} · {plural(files.length, 'file')} · non-demo research {realResearch.length} / projects {realProjects.length} · {plural(totalDemos, 'teaching demo')} overall · {publications.length} papers · {packages.length} packages</span>
+     <span class="lang-zh" lang="zh-CN" data-i18n-skip>{realNotes.length} 篇课程笔记 · {files.length} 份文件 · 非示例研究 {realResearch.length} / 项目 {realProjects.length} · 教学示例共 {totalDemos} 条 · 论文 {publications.length} · 复现包 {packages.length}</span>
     </p>
    </div>
    <div class="reader-rows">
