@@ -159,6 +159,10 @@
   display: none;
 }
 
+.hero-animation-library [data-hero-motion-toggle][inert] {
+  visibility: hidden;
+}
+
 .hero-animation-options + [data-hero-motion-toggle],
 .hero-animation-status + [data-hero-motion-toggle],
 .hero-animation-note + [data-hero-motion-toggle],
@@ -354,6 +358,14 @@
 }
 
 @media (max-width: 720px) {
+  .hero-animation-library:not(:has([data-hero-motion-toggle]:not([inert]))) .magnetosphere-visual .wind-particles,
+  .hero-animation-library:not(:has([data-hero-motion-toggle]:not([inert]))) .wind-particles,
+  .hero-animation-library:not(:has([data-hero-motion-toggle]:not([inert]))) .scene-animated,
+  .hero-animation-library:not(:has([data-hero-motion-toggle]:not([inert]))) .scene-cme-cloud {
+    animation: none;
+    animation-play-state: paused;
+  }
+
   .hero-animation-stage {
     min-height: clamp(200px, 64vw, 430px);
   }
