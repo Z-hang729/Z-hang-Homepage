@@ -11,7 +11,7 @@ const pulses = (d, color = blue, width = 2) =>
 const caption = (x, y, value) => `<text x="${x}" y="${y}" class="optical-mark" text-anchor="middle">${value}</text>`;
 const arrow = (d, warm = false) => path(d, warm ? gold : blue, 1.8, 1,
   `marker-end="url(#obs-${warm ? 'ion' : 'flow'})"`);
-const sun = (x, y, scale) => `<use href="#obs-sun" transform="translate(${x} ${y}) scale(${scale})"/>`;
+const sun = (x, y, scale) => `<g transform="translate(${x} ${y}) scale(${scale})"><g class="scene-animated sun-rotate"><use href="#obs-sun"/></g></g>`;
 const globe = (x, y, scale) => `<use href="#obs-earth" transform="translate(${x} ${y}) scale(${scale})"/>`;
 const pulse = (x, y, r, color) => `<g class="scene-animated pulse">${halo(x, y, r, color)}</g>`;
 
@@ -29,9 +29,9 @@ function corona() {
   return frame('solar-corona', 'Solar corona', 'Coronal loops and plasma rising above the surface of the Sun.',
     halo(315, 279, 344, 'warm', .42) +
     series(14, i => path(plume(i), arc, i % 2 ? 3 : 1, .4 - i * .023)) +
-    pulses(plume(1), '#ffe69d') +
+    pulses(plume(1), '#ffe69d') + pulses(plume(5), '#ffb86b', 1.8) +
     series(17, i => path(arch(i), arc, i % 4 ? .9 : 3.3, .38 + (i % 5) * .1)) +
-    pulses(arch(6), '#fffbd6', 3) +
+    pulses(arch(6), '#fffbd6', 3) + pulses(arch(11), '#ffcf82', 2.2) +
     path('M393 275C432 59 656 82 580 331', arc, 9, .17) +
     series(9, i => path(`M${387 + 7*i} 288C423 ${63 + i*13} ${662-i*6} ${73+i*16} ${577-i*5} 322`, arc, 1.6, .82)) +
     sun(351, 733, 4.9) + pulse(438, 252, 84) + pulse(175, 278, 68) +
@@ -48,7 +48,7 @@ function flare() {
     path('M378 82V161', '#fff5bc', 3) + sun(380, 906, 6.25) +
     path('M91 390Q138 334 305 312T344 332M451 303C515 336 607 306 680 381', '#ff6a1a', 18, .82) +
     path('M91 390Q138 334 305 312T344 332M451 303C515 336 607 306 680 381', '#fff8b1', 4.3) +
-    series(12, i => path(loop(i), arc, 1.8, .8)) + pulses(loop(1), '#fffbd1') +
+    series(12, i => path(loop(i), arc, 1.8, .8)) + pulses(loop(1), '#fffbd1') + pulses(loop(5), '#ffcf80', 2) +
     series(14, i => path(`M378 124L${195 + 21*i} ${310+i%3*9}`, gold, 1, .33)) +
     pulses('M378 126Q222 198 209 337M378 126Q545 187 588 334', '#fff') +
     pulse(378, 125, 87) + halo(378, 125, 38) +
@@ -61,17 +61,20 @@ function cme() {
   const twist = i => `M144 ${189-i*4}C${302+i*15} ${46+i*9} 563 ${141-i*6} ${532+i*4} 230S${414-i*12} ${384-i*4} 138 ${245+i*4}`;
   return frame('cme', 'Coronal mass ejection', 'A coronal mass ejection leaves the Sun and expands into space.',
     halo(408, 218, 275, 'warm', .33) +
+    `<g class="scene-animated scene-cme-cloud">` +
     series(9, i => path(shell(i), field, i === 2 ? 4 : 1, i === 2 ? 1 : .28)) +
     path(shell(10), blue, 1.1, .84, 'stroke-dasharray="6 9"') +
     series(12, i => path(twist(i), arc, i % 3 ? 1 : 2.3, .78)) +
     series(20, i => `<ellipse cx="${375 + 109*Math.cos(i*.17-1.6)}" cy="${218+83*Math.sin(i*.17-1.6)}" rx="53" ry="23" transform="rotate(${i*9-74} ${375+109*Math.cos(i*.17-1.6)} ${218+83*Math.sin(i*.17-1.6)})" fill="none" stroke="#ffe5a1" opacity=".5"/>`) +
-    pulses(twist(3), '#ffdd93', 3) + pulse(397, 205, 102) + sun(42, 217, 1.47) +
+    pulses(twist(3), '#ffdd93', 3) + pulses(shell(2), '#96f6ff', 2.2) +
+    `</g>` +
+    pulse(397, 205, 102) + sun(42, 217, 1.47) +
     arrow('M591 219H725', true) + caption(624, 196, 'OUTFLOW') + caption(358, 405, 'FLUX ROPE'));
 }
 
 function reconnect() {
   const flux = i => `M-5 ${33+i*12}C218 ${38+i*12} 312 ${108+i*11} 380 ${108+i*11}S530 ${38+i*12} 765 ${33+i*12}`;
-  const half = series(9, i => path(flux(i), field, i % 3 ? 1 : 2.2, .62)) + pulses(flux(2));
+  const half = series(9, i => path(flux(i), field, i % 3 ? 1 : 2.2, .62)) + pulses(flux(2)) + pulses(flux(6), '#9bf8ff', 1.6);
   const jet = `<path d="M381 217Q317 149 106 104L43 217L139 329Q322 282 381 217" fill="url(#obs-stream)" opacity=".22"/>` +
     series(7, i => path(`M0 ${149+i*7}C${165-i*21} ${149+i*7} ${304-i*38} 190 ${337-i*36} 217C${304-i*38} 244 ${165-i*21} ${285-i*7} 0 ${285-i*7}`, arc, 1.3, .8)) +
     arrow('M355 217H111', true) + pulses('M365 207L66 161M365 227L66 274', '#ffc379');
@@ -94,6 +97,7 @@ function belts() {
     side + `<g transform="translate(760 0) scale(-1 1)">${side}</g>` +
     path('M52 217H709', blue, 1, .3, 'stroke-dasharray="4 7"') + globe(380,217,2.36) +
     path('M278 133C129 80 90 336 278 301', '#fff3c2', 1.8) + pulses('M278 133C129 80 90 336 278 301', '#ffffff', 3) +
+    pulses('M482 133C631 80 670 336 482 301', '#8df6ff', 2.4) +
     arrow('M111 194L113 245',true) + arrow('M141 235L140 190',true) +
     `</g>` + caption(182,52,'VAN ALLEN BELTS'));
 }
@@ -102,7 +106,7 @@ function polarimetry() {
   const channel = (i, label, axes) => `<g transform="translate(${152 + i*228} 218)">
     ${halo(0,0,116,'cool',.28)}
     <circle r="95" fill="#0e233a" fill-opacity=".45" stroke="#58869c"/>
-    <circle r="84" fill="none" stroke="#9de9ff" stroke-width="5" stroke-dasharray="1 10" opacity=".58"/>
+    <circle r="84" fill="none" stroke="#9de9ff" stroke-width="5" stroke-dasharray="1 10" opacity=".58" class="scene-animated corona-ring"/>
     ${axes}
     ${caption(0,-120,label)}
   </g>`;
@@ -126,9 +130,9 @@ function waves() {
     halo(382,213,227,'cool',.2) +
     series(9, i => path(`M42 ${101+29*i}H710`, field, 1, .32)) +
     series(7, i => `<ellipse cx="${94+i*95}" cy="218" rx="26" ry="121" fill="none" stroke="#78ccec" stroke-opacity=".24"/>`) +
-    path(profile(() => 1), gold, 1.6, .9, 'stroke-dasharray="6 6"') +
-    path(profile(() => -1), gold, 1.6, .9, 'stroke-dasharray="6 6"') +
-    path(carrier, blue, 9, .1) + path(carrier, blue, 2.3) + pulse(394,137,32,'cool') +
+    path(profile(() => 1), gold, 1.6, .65, 'stroke-dasharray="6 6"') +
+    path(profile(() => -1), gold, 1.6, .65, 'stroke-dasharray="6 6"') +
+    path(carrier, blue, 9, .08) + path(carrier, blue, 1.6, .45) + pulse(394,137,32,'cool') +
     arrow('M117 68H635') + caption(81,72,'B₀') +
     arrow('M302 373H465',true) + pulses('M302 373H460', '#ffe0af') + caption(384,403,'PROPAGATION'));
 }
@@ -170,6 +174,7 @@ function workflow() {
   const points = [[113,130],[380,130],[647,130],[513,298],[246,298]];
   return frame('research-workflow', 'Research workflow', 'Observation becomes data, code, analysis, and shared scientific knowledge.',
     path('M113 130H647L513 298H246Z',field,1) +
+    pulses('M113 130H647L513 298H246Z', '#8ef4ff', 2.2) +
     arrow('M189 130H301') + arrow('M456 130H571') + arrow('M595 196L562 236') +
     arrow('M435 298H324') + arrow('M199 239L163 193',true) +
     stages.map(([name, icon], i) => step(i, ...points[i], name, icon)).join(''));

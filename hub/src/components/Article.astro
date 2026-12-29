@@ -169,7 +169,7 @@ function treeHTML(tree: Tree): string {
             // Select the first layout before the browser renders the links.
             if (matchMedia('(max-width: 900px)').matches) document.currentScript.parentElement.open = false;
           </script>
-          <summary>On this page <span aria-hidden="true">↗</span></summary>
+          <summary><span>On this page</span><span class="toc-summary-meta"><span class="toc-percent" data-reading-percent data-i18n-skip>0%</span><span class="toc-arrow" aria-hidden="true">↗</span></span></summary>
           <nav aria-label="Table of contents"><ul class="toc-links">{toc.map((heading) => <li class={heading.depth === 3 ? 'toc-nested' : ''}><a href={`#${heading.slug}`}>{heading.text}</a></li>)}</ul></nav>
         </details>
       </aside>}
@@ -177,8 +177,8 @@ function treeHTML(tree: Tree): string {
   </div>
 </BaseLayout>
 <script>
-  const progress=document.querySelector<HTMLProgressElement>('[data-reading-progress]'),article=document.querySelector<HTMLElement>('.reading-main');
-  if(progress&&article){let scheduled=false;const update=()=>{scheduled=false;const start=article.offsetTop,end=start+article.offsetHeight-innerHeight;progress.value=end<=start?100:Math.max(0,Math.min(100,(scrollY-start)/(end-start)*100));};const schedule=()=>{if(!scheduled){scheduled=true;requestAnimationFrame(update);}};addEventListener('scroll',schedule,{passive:true});addEventListener('resize',schedule);update();}
+  const progress=document.querySelector<HTMLProgressElement>('[data-reading-progress]'),article=document.querySelector<HTMLElement>('.reading-main'),percent=document.querySelector<HTMLElement>('[data-reading-percent]');
+  if(progress&&article){let scheduled=false;const update=()=>{scheduled=false;const start=article.offsetTop,end=start+article.offsetHeight-innerHeight;const pct=end<=start?100:Math.max(0,Math.min(100,(scrollY-start)/(end-start)*100));progress.value=pct;if(percent)percent.textContent=`${Math.round(pct)}%`;};const schedule=()=>{if(!scheduled){scheduled=true;requestAnimationFrame(update);}};addEventListener('scroll',schedule,{passive:true});addEventListener('resize',schedule);update();}
   const toc = document.querySelector<HTMLDetailsElement>('[data-toc]');
   if (toc) {
     const mobile = window.matchMedia('(max-width: 900px)');

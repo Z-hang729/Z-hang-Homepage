@@ -59,17 +59,28 @@ const coverCandidates = covers.length > 1
 </article>
 <style>
   .content-card {
+    position: relative;
     display: flex; flex-direction: column; min-width: 0; padding: 0;
-    border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
-    box-shadow: inset 0 1px var(--light-edge), var(--shadow); transition: border-color .2s, box-shadow .2s;
+    border: 1px solid var(--line); border-radius: var(--radius);
+    background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 0%), var(--sheen), transparent 68%), var(--surface);
+    box-shadow: inset 0 1px var(--light-edge), var(--shadow);
+    transition: border-color .22s var(--ease), box-shadow .24s var(--ease), transform .24s var(--ease);
   }
   .content-card:has(.demo-tag) { border-style: dashed; border-color: color-mix(in srgb, var(--demo) 42%, var(--line)); }
-  .content-card:is(:hover,:focus-within) { border-color: var(--accent); box-shadow: 0 7px 30px -22px var(--accent); }
+  .content-card:is(:hover,:focus-within) {
+    border-color: var(--accent);
+    box-shadow: 0 14px 36px -22px color-mix(in srgb, var(--accent) 45%, #020923), inset 0 1px var(--light-edge);
+    transform: translateY(-2px);
+  }
   .card-cover {
     position: relative; display: grid; height: clamp(135px, 13vw, 175px); overflow: hidden;
     border-radius: var(--radius) var(--radius) 0 0; background: var(--quiet);
   }
-  .card-cover img, .card-placeholder { width: 100%; height: 100%; object-fit: cover; min-height: 0; }
+  .card-cover img, .card-placeholder {
+    width: 100%; height: 100%; object-fit: cover; min-height: 0;
+    transition: transform .48s var(--ease);
+  }
+  .content-card:is(:hover,:focus-within) .card-cover img { transform: scale(1.035); }
   .card-placeholder {
     display: grid; place-items: center; color: var(--accent);
     background: repeating-radial-gradient(ellipse at 12% 127%, transparent 0 29px, var(--line) 30px, transparent 31px),
@@ -77,14 +88,17 @@ const coverCandidates = covers.length > 1
   }
   .cover-index {
     position: absolute; bottom: 10px; left: 12px; max-width: calc(100% - 24px);
-    padding: 5px 9px; background: #08172b; color: #e2f9ff; border-radius: 4px;
+    padding: 5px 9px; background: rgba(8, 23, 43, .88); color: #e2f9ff; border-radius: 5px;
+    border: 1px solid rgba(128, 224, 248, .22);
     font: .68rem/1.25 var(--font-mono); letter-spacing: .08em;
   }
   .card-content { display: flex; flex-direction: column; padding: clamp(1.1rem, 2vw, 1.6rem); flex: 1; }
   .card-eyebrow, .card-meta { display: flex; align-items: center; gap: .5rem; color: var(--muted); flex-wrap: wrap; font-size: .9rem; }
   .card-eyebrow { color: var(--accent); font-size: .88rem; margin-bottom: .65rem; }
-  .card-eyebrow :global(svg) { margin-inline-start: auto; }
+  .card-eyebrow :global(svg) { margin-inline-start: auto; transition: transform .22s var(--ease); }
+  .content-card:is(:hover,:focus-within) .card-eyebrow :global(svg) { transform: translate(2px, -2px); }
   .card-content h3 { font: 600 clamp(1.25rem, 2vw, 1.65rem)/1.24 var(--font-serif); margin: 0 0 .6rem; }
+  .card-content h3 a { transition: color .18s var(--ease); }
   .card-content h3 a:hover { color: var(--accent); }
   .card-content > p { font: 400 1.02rem/1.55 var(--font-serif); color: var(--secondary); }
   .card-tags { margin: auto 0 1rem; }

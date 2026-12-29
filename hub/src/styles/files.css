@@ -14,15 +14,31 @@
   border: 1px solid var(--line); border-radius: 6px; padding: .4rem .8rem; min-height: 40px;
 }
 .folder-download-row :is(button,a):hover, .library-empty button:hover { border-color: var(--accent); }
+.file-tree-controls {
+  display: flex; flex-wrap: wrap; gap: .45rem; margin: .4rem 0 .65rem;
+}
+.file-tree-controls button {
+  padding: .3rem .68rem; min-height: 34px; border-radius: 6px;
+  border: 1px solid var(--line); background: var(--quiet); color: var(--secondary);
+  font: 500 .84rem/1.2 var(--font-sans);
+  transition: border-color .18s, background-color .18s, color .18s;
+}
+.file-tree-controls button:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .file-resources .file-tree {
   border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: auto; padding: 1rem;
+  box-shadow: inset 0 1px var(--light-edge), var(--shadow);
 }
 .file-resources .file-tree ul { margin: 0; padding: 0; list-style: none; }
 .file-resources .file-tree ul ul { border-inline-start: 1px solid var(--edge); margin-inline-start: .5rem; padding-inline-start: 1.2rem; }
-.file-tree [data-file-tree-item] { display: flex; align-items: center; gap: .5rem 1rem; padding-block: .25rem; }
-.file-resources .file-tree a { display: block; padding-block: .55rem; font-weight: 500; color: var(--ink); }
+.file-resources .file-tree details[open] > ul { animation: card-settle .18s var(--ease); }
+.file-tree [data-file-tree-item] {
+  display: flex; align-items: center; gap: .5rem 1rem; padding: .25rem .45rem; border-radius: 7px;
+  transition: background-color .16s var(--ease);
+}
+.file-tree [data-file-tree-item]:hover { background: var(--accent-soft); }
+.file-resources .file-tree a { display: block; padding-block: .5rem; font-weight: 500; color: var(--ink); }
 .file-resources .file-tree a:hover { color: var(--accent); text-decoration: underline; }
-.file-resources .file-tree small { margin-inline-start: auto; color: var(--muted); white-space: nowrap; }
+.file-resources .file-tree small { margin-inline-start: auto; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .file-tree-type { font: .79rem var(--font-mono); color: var(--solar-text); min-width: 3rem; }
 .file-grid {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
@@ -31,17 +47,26 @@
 .file-card {
   display: flex; flex-direction: column; position: relative;
   padding: clamp(1rem, 1.7vw, 1.5rem); border: 1px solid var(--line); border-radius: var(--radius);
-  background: linear-gradient(146deg, var(--raised), var(--surface) 42%);
-  box-shadow: inset 0 1px var(--light-edge), var(--shadow); transition: border-color .2s;
+  background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 0%), var(--sheen), transparent 70%),
+    linear-gradient(146deg, var(--raised), var(--surface) 42%);
+  box-shadow: inset 0 1px var(--light-edge), var(--shadow);
+  transition: border-color .22s var(--ease), transform .24s var(--ease), box-shadow .24s var(--ease);
 }
-.file-card:hover, .file-card:focus-within { border-color: var(--accent); }
+.file-card:hover, .file-card:focus-within {
+  border-color: var(--accent); transform: translateY(-2px);
+  box-shadow: 0 14px 36px -22px color-mix(in srgb, var(--accent) 44%, #020923), inset 0 1px var(--light-edge);
+}
 .file-card[data-file-group=pdf] .file-badge { color: var(--solar-text); }
+.file-card[data-file-group=data] .file-badge { color: var(--demo); }
+.file-card[data-file-group=images] .file-badge { color: var(--ok); }
 .file-badge {
   display: inline-flex; align-items: end; justify-content: center;
   height: 40px; width: fit-content; min-width: 36px; padding: 0 7px 6px;
-  border: 1px solid currentColor; color: var(--accent); background: var(--quiet); border-radius: 5px;
+  border: 1px solid currentColor; color: var(--accent); background: var(--quiet); border-radius: 6px;
   font: 600 .78rem/1 var(--font-mono); position: absolute; top: 1.3rem; left: 1.3rem;
+  transition: transform .22s var(--ease), box-shadow .22s var(--ease);
 }
+.file-card:hover .file-badge { transform: translateY(-2px); box-shadow: 0 6px 14px -8px currentColor; }
 .file-badge::before { content: ""; position: absolute; left: 7px; top: 8px; width: 15px; height: 4px; border-block: 1px solid currentColor; opacity: .65; }
 .file-card-content { display: flex; flex-direction: column; flex: 1; }
 .file-card-kicker {
@@ -70,8 +95,10 @@
 .file-actions a, .file-actions button {
   display: inline-flex; align-items: center; border: 0; padding: 0; background: none;
   color: var(--accent); min-height: 38px; font: 600 .93rem/1.4 var(--font-sans);
+  transition: color .18s var(--ease), background-color .18s var(--ease), transform .16s var(--ease);
 }
-.file-actions a:first-child { padding: .35rem .74rem; border-radius: 7px; background: var(--accent-soft); }
+.file-actions a:first-child { padding: .35rem .74rem; border-radius: 7px; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent); }
+.file-actions a:first-child:hover { background: color-mix(in srgb, var(--accent-soft) 78%, var(--accent)); transform: translateY(-1px); text-decoration: none; }
 .file-actions a:hover, .file-actions button:hover { text-decoration: underline; text-underline-offset: .22em; }
 .file-actions button { color: var(--secondary); }
 .file-resources [data-file-status] { font-size: .92rem; color: var(--muted); }

@@ -14,9 +14,14 @@
 .notebook-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,330px),1fr)); gap: 1rem; }
 .notebook-entry {
   display: block; border-radius: 0 12px 12px 0; border: 1px solid var(--line); border-left: 3px solid var(--accent);
-  background: var(--surface); box-shadow: var(--shadow); padding: clamp(1rem, 2.1vw, 1.6rem);
+  background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 0%), var(--sheen), transparent 72%), var(--surface);
+  box-shadow: inset 0 1px var(--light-edge), var(--shadow); padding: clamp(1rem, 2.1vw, 1.6rem);
+  transition: border-color .22s var(--ease), transform .22s var(--ease), box-shadow .24s var(--ease);
 }
-.notebook-entry:hover { border-color: var(--accent); }
+.notebook-entry:hover, .notebook-entry:focus-visible {
+  border-color: var(--accent); transform: translateY(-2px);
+  box-shadow: 0 14px 32px -20px color-mix(in srgb, var(--accent) 44%, #020923), inset 0 1px var(--light-edge);
+}
 .notebook-entry h3 { font: 600 1.55rem/1.25 var(--font-serif); margin: .45rem 0; }
 .notebook-entry p { color: var(--secondary); font: 1.02rem/1.6 var(--font-serif); }
 .notebook-entry-meta, .notebook-entry-footer { font-size: .92rem; color: var(--muted); }

@@ -31,16 +31,33 @@ const numbering = (id: string) => String(animations.findIndex(animation => anima
       <span data-i18n-skip>/ {String(animations.length).padStart(2, '0')}</span>
       <strong data-scene-name data-i18n-skip>{fallback.label}</strong>
     </div>
-    <button type="button" class="icon-button" data-hero-motion-toggle data-i18n-skip inert
-      aria-label="Pause animation" aria-pressed="false">Pause</button>
+    <div class="hero-instrument-controls">
+      <button
+        type="button"
+        class="hero-speed-toggle"
+        data-hero-speed
+        data-i18n-skip
+        inert
+        aria-label="Playback speed: 1×"
+        aria-keyshortcuts="[ ]"
+        title="Cycle playback speed (0.5×, 1×, 2×)"
+      >1×</button>
+      <button type="button" class="icon-button" data-hero-motion-toggle data-i18n-skip inert
+        aria-label="Pause animation" aria-pressed="false" aria-keyshortcuts="p">Pause</button>
+    </div>
   </div>
   <div class="hero-animation-stage" data-hero-animation-stage>
     <Magnetosphere />
     <div class="hero-animation-dynamic" data-hero-animation-dynamic hidden aria-hidden="true"></div>
+    <canvas class="hero-observatory-canvas" data-hero-canvas aria-hidden="true"></canvas>
+    <div class="hero-probe-readout" data-hero-probe data-i18n-skip hidden aria-hidden="true"></div>
   </div>
   <div class="hero-legend">
     <p data-scene-description data-i18n-skip>{fallback.description}</p>
-    <p class="hero-animation-note">Illustrations are conceptual and not to scale.</p>
+    <div class="hero-legend-meta">
+      <p class="hero-animation-note">Illustrations are conceptual and not to scale.</p>
+      <p class="hero-shortcut-hint" data-hero-shortcuts data-i18n-skip aria-hidden="true">Probe on hover/touch · P pause · [ ] speed</p>
+    </div>
   </div>
   <div class="hero-animation-picker" role="group" aria-label="Choose a scientific illustration">
     <p class="sr-only">Explore the illustration</p>
@@ -73,6 +90,6 @@ const numbering = (id: string) => String(animations.findIndex(animation => anima
   </div>
 </div>
 <script>
+  import '../scripts/hero-observatory-bootstrap.js';
   import '../scripts/hero-animation-client.js';
 </script>
-

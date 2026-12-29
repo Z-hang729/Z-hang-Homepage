@@ -360,6 +360,13 @@ function configureArchive(archive: HTMLElement, results: HTMLElement) {
   const sortHint = archive.querySelector<HTMLElement>("[data-research-timeline-order]");
   let editing = false;
   let lastCount = -1;
+  let initialized = false;
+
+  function pulseTransition(target: Element, className: string) {
+    target.classList.remove(className);
+    void (target as HTMLElement).offsetWidth;
+    target.classList.add(className);
+  }
 
   function setLayout(view: string) {
     if (results.dataset.layout === view) return;
@@ -367,6 +374,7 @@ function configureArchive(archive: HTMLElement, results: HTMLElement) {
     results.dataset.layout = view;
     if (sortHint) sortHint.hidden = view !== "timeline";
     for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.view === view));
+    if (initialized) pulseTransition(results, "is-filtering-enter");
   }
 
   function filterCards() {
@@ -377,6 +385,7 @@ function configureArchive(archive: HTMLElement, results: HTMLElement) {
     const active = selects.filter(select => select.value);
     let count = 0;
     let examples = 0;
+    let changed = false;
     for (const card of gridOrder) {
       const demo = card.dataset.archiveDemo === "true";
       const show = inArchiveScope(scope, demo) && (!query || card.dataset.archiveSearch!.includes(query)) && active.every(select => {
@@ -384,14 +393,19 @@ function configureArchive(archive: HTMLElement, results: HTMLElement) {
         const value = card.dataset[key] || "";
         return key === "tags" ? value.split("|").includes(select.value) : value === select.value;
       });
-      card.hidden = !show;
+      if (card.hidden !== !show) {
+        card.hidden = !show;
+        changed = true;
+      }
       if (show) count++;
       if (show && demo) examples++;
     }
     if (count !== lastCount) {
       counter.textContent = `${count} ${count === 1 ? "entry" : "entries"}`;
+      if (initialized) pulseTransition(counter, "is-count-updated");
       lastCount = count;
     }
+    if (initialized && changed && count > 0) pulseTransition(results, "is-filtering-enter");
     included.hidden = scope !== "all" || !count;
     if (!included.hidden) included.textContent = ` (including ${examples} ${examples === 1 ? "example" : "examples"})`;
     empty.hidden = count > 0;
@@ -405,6 +419,7 @@ function configureArchive(archive: HTMLElement, results: HTMLElement) {
       message.textContent = messages[scope];
     }
     reset.hidden = !search.value && !active.length;
+    initialized = true;
   }
 
   function restore() {

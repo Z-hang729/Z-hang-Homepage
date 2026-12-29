@@ -7,18 +7,25 @@
 .workflow-steps { list-style: none; padding: 0; margin: 0 0 3rem; }
 .workflow-steps li {
   display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: start; gap: .35rem 1.5rem;
-  position: relative; padding-block: .75rem; border-top: 1px solid var(--line);
+  position: relative; padding: .85rem .6rem; border-top: 1px solid var(--line); border-radius: 8px;
+  transition: background-color .2s var(--ease);
 }
+.workflow-steps li:hover { background: color-mix(in srgb, var(--surface) 78%, transparent); }
 .workflow-steps summary { display: flex; align-items: center; gap: 1.2rem; color: var(--ink); }
-.workflow-steps summary strong { font: 600 1.25rem var(--font-serif); }
-.workflow-steps summary::after { content: "+"; color: var(--accent); font: 1.3rem var(--font-sans); }
+.workflow-steps summary strong { font: 600 1.25rem var(--font-serif); transition: color .18s; }
+.workflow-steps summary:hover strong { color: var(--accent); }
+.workflow-steps summary::after { content: "+"; color: var(--accent); font: 1.3rem var(--font-sans); transition: transform .2s var(--ease); }
 .workflow-steps details[open] summary::after { content: "−"; }
+.workflow-steps details[open] p { animation: card-settle .22s var(--ease); }
 .workflow-number {
   flex: none; display: grid; place-items: center; width: 40px; height: 40px;
   background: var(--surface); border: 1px solid var(--edge); border-radius: 50%; color: var(--muted); font: .92rem var(--font-mono);
+  transition: background-color .2s var(--ease), border-color .2s var(--ease), color .2s var(--ease), box-shadow .22s var(--ease), transform .22s var(--ease);
 }
 .workflow-steps summary:hover .workflow-number, .workflow-steps details[open] .workflow-number {
   background: var(--accent-soft); border-color: var(--accent); color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
+  transform: scale(1.05);
 }
 .workflow-steps p { color: var(--secondary); margin: .65rem 0 .8rem 3.7rem; max-width: 62ch; font: 1.05rem/1.55 var(--font-serif); }
 .workflow-steps a { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; color: var(--accent); min-height: 40px; }

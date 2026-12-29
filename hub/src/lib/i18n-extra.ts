@@ -38,6 +38,10 @@ export const EXTRA_UI_TRANSLATIONS: Record<string, string> = {
   'BOW SHOCK': '弓激波', MAGNETOPAUSE: '磁层顶', MAGNETOTAIL: '磁尾',
   'SAMPLING PATH': '采样路径',
   'FLUX ROPE': '磁通绳', INFLOW: '入流', LINEAR: '线偏振', CIRCULAR: '圆偏振', PROPAGATION: '传播',
+  'Playback speed: 0.5×': '播放速度：0.5×',
+  'Playback speed: 1×': '播放速度：1×',
+  'Playback speed: 2×': '播放速度：2×',
+  'Cycle playback speed (0.5×, 1×, 2×)': '切换播放速度（0.5× / 1× / 2×）',
   // Homepage publication status and examples.
   'No featured research has been published yet.': '暂无公开的精选研究。',
   'No research updates have been published yet.': '暂无公开的研究动态。',

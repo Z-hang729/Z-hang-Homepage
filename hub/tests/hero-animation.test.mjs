@@ -18,6 +18,12 @@ test('Hero Animation Library exposes ten manually selected scientific scenes', (
   const client = read('src/scripts/hero-animation-client.js');
   assert.doesNotMatch(client, /setInterval|setTimeout|requestAnimationFrame/);
   assert.match(client, /new URL\('\.\/hero-animation-variants\.js', import\.meta\.url\)/);
+  const engine = read('src/scripts/hero-observatory-engine.js');
+  assert.match(engine, /export function createHeroObservatoryEngine/);
+  assert.match(engine, /export function describeProbeRegion/);
+  for (const { id } of HERO_ANIMATIONS) {
+    assert.ok(engine.includes(id), `Observatory engine handles scene ${id}`);
+  }
 });
 
 test('Hero animation keeps a semantic static fallback and accessibility state', () => {
@@ -26,6 +32,8 @@ test('Hero animation keeps a semantic static fallback and accessibility state', 
   assert.match(component, /role="group"/);
   assert.match(component, /aria-pressed/);
   assert.match(component, /aria-live="polite"/);
+  assert.match(component, /data-hero-canvas/);
+  assert.match(component, /data-hero-speed/);
   assert.match(styles, /max-width:\s*720px/);
   assert.match(styles, /prefers-reduced-motion/);
   assert.match(component, /<button\b[^>]*data-hero-motion-toggle[^>]*inert[^>]*aria-pressed="false"/);
@@ -59,19 +67,21 @@ function element(extra = {}) {
       setProperty(key, value) { this[key] = value; },
     },
     classList: {
+      add: (key) => classes.add(key),
+      remove: (key) => classes.delete(key),
       toggle: (key, on) => on ? classes.add(key) : classes.delete(key),
       contains: (key) => classes.has(key),
     },
     setAttribute: (key, value) => attributes.set(key, String(value)),
     getAttribute: (key) => attributes.get(key),
     addEventListener: (key, fn) => listeners.set(key, fn),
-    fire: (key) => listeners.get(key)(),
+    fire: (key, event) => listeners.get(key)?.(event),
     ...extra,
   };
 }
 
 function heroFixture({ deferred = false, width = 1280, language = 'en', defaultId = 'solar-wind',
-  available = HERO_ANIMATIONS, render = renderHeroAnimation, legacyCSS = false } = {}) {
+  available = HERO_ANIMATIONS, render = renderHeroAnimation, legacyCSS = false, withEngine = false } = {}) {
   const options = available.map(({ id, shortLabel, shortLabelZh, description, descriptionZh }) => {
     const label = element();
     const option = element({
@@ -88,12 +98,20 @@ function heroFixture({ deferred = false, width = 1280, language = 'en', defaultI
   const wind = scene('<title id="mag-title"></title><desc id="mag-desc"></desc>');
   const base = element({ querySelector: () => wind });
   const dynamic = element({ hidden: true, replaceChildren(svg) { this.svg = svg; } });
+  const canvas = element();
+  const probe = element({ hidden: true });
   const particles = element();
   const stage = element({
-    querySelector: (key) => ({ '.magnetosphere-visual': base, '[data-hero-animation-dynamic]': dynamic })[key],
+    querySelector: (key) => ({
+      '.magnetosphere-visual': base,
+      '[data-hero-animation-dynamic]': dynamic,
+      '[data-hero-canvas]': canvas,
+      '[data-hero-probe]': probe,
+    })[key],
     querySelectorAll: () => [particles, ...(dynamic.svg ? [dynamic.svg] : [])],
   });
   const motion = element({ inert: true });
+  const speedButton = element({ inert: true, textContent: '1×' });
   const status = {
     announcements: [],
     get textContent() { return this.announcements.at(-1); },
@@ -105,6 +123,7 @@ function heroFixture({ deferred = false, width = 1280, language = 'en', defaultI
       '[data-hero-animation-stage]': stage,
       '[data-hero-animation-status]': status,
       '[data-hero-motion-toggle]': motion,
+      '[data-hero-speed]': speedButton,
     })[key],
     querySelectorAll: () => options,
   });
@@ -128,6 +147,20 @@ function heroFixture({ deferred = false, width = 1280, language = 'en', defaultI
   const renders = [];
   const imports = [];
   const warnings = [];
+  const engineState = { scene: defaultId, speed: 1, paused: false, resizes: 0, pointer: null };
+  const engineMock = {
+    create(_stage, _canvas, opts) {
+      Object.assign(engineState, opts);
+      return {
+        setScene(s) { engineState.scene = s; },
+        setPaused(p) { engineState.paused = p; },
+        setSpeed(sp) { engineState.speed = sp; },
+        setPointer(x, y, active) { engineState.pointer = active ? { x, y } : null; return { x, y }; },
+        resize() { engineState.resizes++; },
+      };
+    },
+    describe(s, _x, _y, zh) { return zh ? `物理区:${s}` : `REGION:${s}`; },
+  };
   const module = { renderHeroAnimation(id, target, settings) {
     renders.push(id);
     return render(id, target, settings);
@@ -137,6 +170,7 @@ function heroFixture({ deferred = false, width = 1280, language = 'en', defaultI
     .replace('import(', '__load(');
   vm.runInNewContext(source, {
     document, IntersectionObserver, URL,
+    __zhHeroObservatory: withEngine ? engineMock : undefined,
     window: { IntersectionObserver, matchMedia: (query) => ({
       '(max-width: 720px)': mobile, '(prefers-reduced-motion: reduce)': reduced,
     })[query] },
@@ -180,9 +214,10 @@ function heroFixture({ deferred = false, width = 1280, language = 'en', defaultI
     assert.equal(motion.getAttribute('aria-pressed'), String(paused));
     assert.equal(particles.style.animationPlayState, paused ? 'paused' : '');
     if (!dynamic.hidden) assert.equal(dynamic.svg.style.animationPlayState, paused ? 'paused' : '');
+    if (withEngine) assert.equal(engineState.paused, paused);
   }
   return {
-    options, option, dynamic, status, motion, renders, imports, warnings, expectScene, expectPaused,
+    options, option, dynamic, stage, probe, status, motion, speedButton, engineState, renders, imports, warnings, expectScene, expectPaused,
     click: (id) => option(id).fire('click'),
     resolve: () => imports.at(-1).resolve(module),
     reject: () => imports.at(-1).reject(Error('503')),
@@ -212,7 +247,8 @@ test('Wind starts without importing alternates and stays visible during a slow o
   page.resolve();
   await Promise.all([first, latest]);
   page.expectScene('solar-flare');
-  page.expectPaused(true);
+  // Mobile under prefers-reduced-motion: no-preference stays actively animated.
+  page.expectPaused(false);
   assert.deepEqual(page.renders, ['solar-flare']);
   assert.doesNotMatch(page.status.textContent, /加载/);
 });
@@ -310,24 +346,26 @@ test('A throwing, empty or unsuccessful renderer cannot destroy the previous SVG
   page.expectScene('research-workflow');
 });
 
-test('Every small-screen choice mounts its actual SVG and retains it across language and breakpoint changes', async () => {
+test('Small screens run animated by default across all ten scenes and retain state across breakpoints', async () => {
   for (const width of [320, 390]) {
-    const page = heroFixture({ width, legacyCSS: width === 320 });
+    const page = heroFixture({ width, legacyCSS: width === 320, withEngine: true });
     page.expectScene('solar-wind');
-    page.expectPaused(true);
+    page.expectPaused(false);
+    assert.equal(page.motion.getAttribute('aria-disabled'), 'false');
     assert.equal(page.imports.length, 0);
     for (const { id, shortLabelZh, descriptionZh } of HERO_ANIMATIONS.slice(1)) {
       await page.click(id);
       page.expectScene(id);
-      page.expectPaused(true);
+      page.expectPaused(false);
+      assert.equal(page.engineState.scene, id);
       const original = page.dynamic.svg;
-      assert.match(page.status.textContent, /Static on small screens/);
+      assert.doesNotMatch(page.status.textContent, /Static on small screens/);
       page.language('zh-CN');
       const option = page.option(id);
       assert.equal(option.querySelector('[data-animation-label]').textContent, shortLabelZh);
       assert.equal(option.getAttribute('aria-label'), shortLabelZh);
       assert.equal(option.getAttribute('aria-description'), descriptionZh);
-      assert.match(page.status.textContent, /小屏幕显示静态图/);
+      assert.doesNotMatch(page.status.textContent, /小屏幕显示静态图/);
       page.resize(721);
       page.expectScene(id);
       page.expectPaused(false);
@@ -340,17 +378,41 @@ test('Every small-screen choice mounts its actual SVG and retains it across lang
     assert.deepEqual(page.renders, HERO_ANIMATIONS.slice(1).map(({ id }) => id));
     await page.click('solar-wind');
     page.expectScene('solar-wind');
-    page.expectPaused(true);
+    page.expectPaused(false);
   }
 });
 
-test('Motion controls combine manual pause, media changes, visibility and intersection without restarting a scene', async () => {
-  const page = heroFixture();
+test('Motion controls combine manual pause, speed, reduced-motion, visibility, intersection, and probing', async () => {
+  const page = heroFixture({ withEngine: true });
   const toggle = page.motion;
   assert.equal(toggle.hidden, false);
   assert.equal(toggle.inert, false);
+  assert.equal(page.speedButton.inert, false);
   assert.equal(toggle.getAttribute('aria-label'), 'Pause animation');
   page.expectPaused(false);
+
+  // Speed cycling forwards to engine and updates bilingual aria-label.
+  page.speedButton.fire('click');
+  assert.equal(page.speedButton.textContent, '2×');
+  assert.equal(page.engineState.speed, 2);
+  assert.match(page.speedButton.getAttribute('aria-label'), /Playback speed: 2×/);
+  page.language('zh-CN');
+  assert.match(page.speedButton.getAttribute('aria-label'), /播放速度：2×/);
+  page.speedButton.fire('click');
+  assert.equal(page.speedButton.textContent, '0.5×');
+  assert.equal(page.engineState.speed, 0.5);
+  page.speedButton.fire('click');
+  assert.equal(page.speedButton.textContent, '1×');
+  page.language('en');
+
+  // Pointer probing reveals conceptual region readout and clears on pointerleave.
+  page.stage.fire('pointermove', { clientX: 120, clientY: 200 });
+  assert.equal(page.probe.hidden, false);
+  assert.match(page.probe.textContent, /Conceptual/);
+  page.stage.fire('pointerleave');
+  assert.equal(page.probe.hidden, true);
+
+  // Manual pause persists across scene switches and mobile breakpoints.
   toggle.fire('click');
   page.expectPaused(true);
   assert.equal(toggle.getAttribute('aria-label'), 'Resume animation');
@@ -360,18 +422,21 @@ test('Motion controls combine manual pause, media changes, visibility and inters
   assert.equal(toggle.getAttribute('aria-label'), '继续动画');
   assert.match(page.status.textContent, /已暂停/);
   page.resize(720);
-  assert.equal(toggle.getAttribute('aria-disabled'), 'true');
-  assert.match(toggle.getAttribute('aria-label'), /静态/);
-  toggle.fire('click');
+  assert.equal(toggle.getAttribute('aria-disabled'), 'false');
+
+  // System prefers-reduced-motion forces static mode and disables motion controls.
   page.reduce(true);
   page.resize(1440);
   page.expectPaused(true);
+  assert.equal(toggle.getAttribute('aria-disabled'), 'true');
   assert.match(page.status.textContent, /减弱动态效果/);
   page.reduce(false);
   page.expectPaused(true);
   assert.equal(toggle.getAttribute('aria-disabled'), 'false');
   toggle.fire('click');
   page.expectPaused(false);
+
+  // Offscreen intersection and hidden tabs pause motion cleanly without repeating status.
   const announcements = page.status.announcements.length;
   page.intersect(false);
   page.expectPaused(true);
@@ -381,6 +446,7 @@ test('Motion controls combine manual pause, media changes, visibility and inters
   page.hide(false);
   page.expectPaused(false);
   assert.equal(page.status.announcements.length, announcements, 'Visibility changes must not repeat a selection');
+
   page.reduce(true);
   page.expectPaused(true);
   page.language('en');

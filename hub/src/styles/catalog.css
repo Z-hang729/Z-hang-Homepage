@@ -26,8 +26,14 @@
 }
 .catalog-list { display: grid; gap: 1rem; }
 .catalog-card, .catalog-empty {
-  border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
-  padding: clamp(1rem,2.2vw,1.7rem); background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius); box-shadow: inset 0 1px var(--light-edge), var(--shadow);
+  padding: clamp(1rem,2.2vw,1.7rem);
+  background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 0%), var(--sheen), transparent 72%), var(--surface);
+  transition: border-color .22s var(--ease), transform .22s var(--ease), box-shadow .24s var(--ease);
+}
+.catalog-card:is(:hover, :focus-within) {
+  border-color: var(--accent); transform: translateY(-2px);
+  box-shadow: 0 14px 32px -20px color-mix(in srgb, var(--accent) 40%, #020923), inset 0 1px var(--light-edge);
 }
 .catalog-empty { border-left: 3px solid var(--solar); }
 .catalog-card-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .65rem; }

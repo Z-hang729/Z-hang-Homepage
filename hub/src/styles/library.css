@@ -28,9 +28,12 @@
 .library-page [data-library-course-shortcut] a::after { content: "↗"; }
 .library-controls {
   padding: clamp(.85rem, 1.7vw, 1.4rem); border-radius: var(--radius);
-  border: 1px solid var(--line); background: var(--surface);
+  border: 1px solid var(--line);
+  background: linear-gradient(145deg, var(--raised), var(--surface) 45%);
   box-shadow: var(--shadow), inset 0 1px var(--light-edge); margin: .7rem 0 1.7rem;
+  transition: border-color .22s var(--ease);
 }
+.library-controls:focus-within { border-color: color-mix(in srgb, var(--accent) 48%, var(--line)); }
 .library-controls label { display: grid; gap: .45rem; }
 .library-controls label > span {
   color: var(--muted); font: .74rem/1.3 var(--font-mono); text-transform: uppercase; letter-spacing: .07em;
@@ -38,9 +41,12 @@
 .library-controls :is(input,select) {
   width: 100%; height: 42px; border-radius: 7px; border: 1px solid var(--edge);
   background: var(--quiet); color: var(--ink); padding: 6px .75rem; font: 435 1rem var(--font-sans);
+  transition: border-color .18s var(--ease), background-color .18s var(--ease), box-shadow .18s var(--ease);
 }
+.library-controls :is(input,select):hover { border-color: var(--accent); }
 .library-controls :is(input:not(:placeholder-shown), select:has(option:checked:not(:first-child))) {
   background: var(--accent-soft); border-color: var(--accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent);
 }
 .library-controls .file-search input { height: 46px; font-size: 1.06rem; }
 .library-controls summary { margin-block: .5rem; padding-block: .35rem; color: var(--accent); font-size: .92rem; width: fit-content; }

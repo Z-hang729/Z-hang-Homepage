@@ -68,7 +68,10 @@ const { endpoint, base, nodeCount, edgeCount } = Astro.props;
     const labels: Record<string, string> = { research: 'Research', note: 'Notes', project: 'Projects', log: 'Research log', file: 'File', figure: 'Figure', reference: 'Reference', package: 'Research package' };
     let graph: KnowledgeGraphData | undefined;
     let selection: SVGGElement | undefined;
+    let selectedId = '';
     let plane: SVGGElement | undefined;
+    let currentNodes = new Map<string, { node: KnowledgeNode; element: SVGGElement }>();
+    let currentEdges: { edge: KnowledgeEdge; line: SVGLineElement }[] = [];
     let zoom = 1, pan = { x: 0, y: 0 }, center = { x: 0, y: 0 };
     let drag: {id:number; x:number; y:number; origin: Position; scale:number} | undefined;
     let drawing = 0;
@@ -89,16 +92,38 @@ const { endpoint, base, nodeCount, edgeCount } = Astro.props;
       a.href = base + node.path;
       return a;
     }
+    function highlightNeighborhood(nodeId: string) {
+      if (!plane) return;
+      const activeId = nodeId || selectedId;
+      plane.classList.toggle('has-focus', Boolean(activeId));
+      const neighbors = new Set<string>();
+      for (const { edge, line } of currentEdges) {
+        const hit = Boolean(activeId && (edge.source === activeId || edge.target === activeId));
+        line.classList.toggle('is-connected', hit);
+        if (hit) {
+          neighbors.add(edge.source);
+          neighbors.add(edge.target);
+        }
+      }
+      for (const [id, entry] of currentNodes) {
+        entry.element.classList.toggle('is-active', Boolean(activeId && id === activeId));
+        entry.element.classList.toggle('is-neighbor', Boolean(activeId && id !== activeId && neighbors.has(id)));
+      }
+    }
     function dismiss(focus = false) {
       details.hidden = true;
       selection?.setAttribute('aria-pressed', 'false');
       if (focus) selection?.focus();
       selection = undefined;
+      selectedId = '';
+      highlightNeighborhood('');
     }
     function show(node: KnowledgeNode, target: SVGGElement, focus: boolean) {
       dismiss();
       selection = target;
+      selectedId = node.id;
       selection.setAttribute('aria-pressed', 'true');
+      highlightNeighborhood(node.id);
       const close = element('button', '×', 'icon-button knowledge-details-close');
       close.type = 'button';
       close.dataset.knowledgeClose = '';
@@ -110,8 +135,29 @@ const { endpoint, base, nodeCount, edgeCount } = Astro.props;
       if (node.demo) details.append(element('span', 'Demo', 'demo-label'));
       details.append(name, element('p', node.description || 'No public description.'));
       if (node.tags?.length) details.append(element('p', node.tags.join(' · '), 'knowledge-node-tags'));
+      const linked = [...new Set(
+        currentEdges
+          .filter(({ edge }) => edge.source === node.id || edge.target === node.id)
+          .map(({ edge }) => edge.source === node.id ? edge.target : edge.source)
+      )]
+        .map(id => currentNodes.get(id))
+        .filter((entry): entry is { node: KnowledgeNode; element: SVGGElement } => Boolean(entry));
+      if (linked.length) {
+        const tray = element('div', '', 'knowledge-neighbor-links');
+        for (const neighbor of linked.slice(0, 6)) {
+          const jump = element('button', neighbor.node.title, 'knowledge-neighbor-chip');
+          jump.type = 'button';
+          jump.dataset.i18nSkip = '';
+          jump.addEventListener('click', () => show(neighbor.node, neighbor.element, true));
+          tray.append(jump);
+        }
+        details.append(tray);
+      }
       details.append(link(node, 'Open source →'));
       details.hidden = false;
+      details.classList.remove('is-filtering-enter');
+      void details.offsetWidth;
+      details.classList.add('is-filtering-enter');
       if (focus) close.focus();
     }
     function drawList(nodes: KnowledgeNode[]) {
@@ -160,17 +206,21 @@ const { endpoint, base, nodeCount, edgeCount } = Astro.props;
         } : { x: (i % columns + .5) * width / columns, y: (Math.floor(i / columns) + .5) * height / rows });
       });
       plane = svg('g', { 'data-knowledge-viewport': '' });
+      currentNodes = new Map();
+      currentEdges = [];
       const connections = svg('g', { class: 'knowledge-edges' });
       for (const edge of edges) {
         const a = positions.get(edge.source)!, b = positions.get(edge.target)!;
-        connections.append(svg('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, 'data-relation': edge.type || 'related' }));
+        const line = svg('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, 'data-relation': edge.type || 'related' });
+        connections.append(line);
+        currentEdges.push({ edge, line });
       }
       const group = svg('g', { class: 'knowledge-nodes' });
       for (const node of nodes) {
         const { x, y } = positions.get(node.id)!;
         const item = svg('g', {
           class: 'knowledge-node', tabindex: 0, role: 'button', 'aria-pressed': 'false',
-          transform: `translate(${x} ${y})`, 'data-type': node.type,
+          transform: `translate(${x} ${y})`, 'data-type': node.type, 'data-node-id': node.id,
           'aria-label': `${node.demo ? 'Demo · ' : ''}${labels[node.type]} · ${node.title}`,
         });
         if (node.demo) item.dataset.demo = '';
@@ -183,9 +233,14 @@ const { endpoint, base, nodeCount, edgeCount } = Astro.props;
         title.textContent = node.title;
         item.append(title, svg('circle', { r: 24, class: 'node-ring' }), svg('circle', { r: 12 }), name, typeLabel);
         item.addEventListener('click', () => show(node, item, false));
+        item.addEventListener('pointerenter', () => highlightNeighborhood(node.id));
+        item.addEventListener('pointerleave', () => highlightNeighborhood(''));
+        item.addEventListener('focus', () => highlightNeighborhood(node.id));
+        item.addEventListener('blur', () => highlightNeighborhood(''));
         item.addEventListener('keydown', event => {
           if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); show(node, item, true); }
         });
+        currentNodes.set(node.id, { node, element: item });
         group.append(item);
       }
       plane.append(connections, group);
@@ -292,6 +347,7 @@ const { endpoint, base, nodeCount, edgeCount } = Astro.props;
       if (!event.isPrimary || event.button !== 0 || (event.target as Element).closest('.knowledge-node')) return;
       const matrix = plane?.ownerSVGElement?.getScreenCTM();
       drag = { id: event.pointerId, x: event.clientX, y: event.clientY, origin: pan, scale: matrix?.a || 1 };
+      plane?.classList.add('is-dragging');
       host.setPointerCapture(event.pointerId);
     });
     host.addEventListener('pointermove', event => {
@@ -299,6 +355,6 @@ const { endpoint, base, nodeCount, edgeCount } = Astro.props;
       pan = { x: drag.origin.x + (event.clientX - drag.x) / drag.scale, y: drag.origin.y + (event.clientY - drag.y) / drag.scale };
       if (!drawing) drawing = requestAnimationFrame(transform);
     });
-    host.addEventListener('lostpointercapture', () => { drag = undefined; });
+    host.addEventListener('lostpointercapture', () => { drag = undefined; plane?.classList.remove('is-dragging'); });
   }
 </script>

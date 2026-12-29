@@ -27,12 +27,17 @@ if(library){
  const keys=['q',...selects.map(key),'view'];
  const validView=value=>views.some(button=>button.dataset.libraryViewButton===value)?value:'grid';
  let editing=false;
+ let ready=false;
+ let lastVisible=-1;
+ function pulse(el,name){if(!el)return;el.classList.remove(name);void el.offsetWidth;el.classList.add(name);}
  function setView(value){
   const view=validView(value);
+  const changed=library.dataset.libraryView!==view;
   library.dataset.libraryView=view;
   views.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.libraryViewButton===view)));
   tree.hidden=view!=='folders';
   if(!tree.hidden)tree.open=true;
+  if(ready&&changed)pulse(view==='folders'?tree:container,'is-filtering-enter');
   try{sessionStorage.setItem('zh-library-view',view);}catch{}
  }
  function updateURL(typing=false){
@@ -69,7 +74,11 @@ if(library){
   for(const [id,item] of treeItems)show(item,visible.has(id));
   for(const {branch,ids} of branches)show(branch,ids.some(id=>visible.has(id)));
   activeCount.textContent=String(filters.filter(field=>field.value).length);
-  count.textContent=`${visible.size} of ${cards.length} ${cards.length===1?'file':'files'}`;empty.hidden=visible.size>0||cards.length===0;container.hidden=visible.size===0||!tree.hidden;
+  count.textContent=`${visible.size} of ${cards.length} ${cards.length===1?'file':'files'}`;
+  if(ready&&visible.size!==lastVisible){pulse(count,'is-count-updated');if(visible.size>0)pulse(tree.hidden?container:tree,'is-filtering-enter');}
+  lastVisible=visible.size;
+  empty.hidden=visible.size>0||cards.length===0;container.hidden=visible.size===0||!tree.hidden;
+  ready=true;
  }
  function order(){
   const previous=cards.slice(),by=sort.value;
@@ -137,6 +146,10 @@ if(library){
  restore();
  if(initial.searchParams.get('focus')==='search')requestAnimationFrame(()=>search.focus());
 }
+document.querySelectorAll('[data-tree-expand],[data-tree-collapse]').forEach(button=>button.addEventListener('click',()=>{
+ const open=button.hasAttribute('data-tree-expand');
+ button.closest('.file-folders')?.querySelectorAll('.file-tree details').forEach(node=>{node.open=open;});
+}));
 const saveBlob=(blob,name)=>{const href=URL.createObjectURL(blob),anchor=document.createElement('a');anchor.href=href;anchor.download=name;anchor.click();setTimeout(()=>URL.revokeObjectURL(href),60000);};
 const saveManifest=(files,name)=>saveBlob(new Blob([JSON.stringify(folderManifest(files,{name,origin:location.origin}),null,2)],{type:'application/json'}),`${name.replace(/[\\/:*?"<>|]/g,'-')||'folder'}-manifest.json`);
 document.querySelectorAll('[data-folder-download]').forEach(button=>button.addEventListener('click',async()=>{

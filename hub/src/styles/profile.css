@@ -20,7 +20,15 @@
   display: flex; align-items: baseline; justify-content: space-between; gap: .5rem 1.5rem; flex-wrap: wrap;
   border-inline-start: 1px solid var(--line); margin: 0; position: relative; padding: .75rem 0 .75rem 1.35rem;
 }
-.education-item::before { content: ""; position: absolute; top: 1.25rem; left: -5px; width: 9px; height: 9px; background: var(--solar); border-radius: 50%; }
+.education-item::before {
+  content: ""; position: absolute; top: 1.25rem; left: -5px; width: 9px; height: 9px;
+  background: var(--solar); border-radius: 50%; box-shadow: 0 0 0 4px var(--bg);
+  transition: transform .22s var(--ease), box-shadow .22s var(--ease);
+}
+.education-item:hover::before {
+  transform: scale(1.28);
+  box-shadow: 0 0 0 4px var(--bg), 0 0 0 8px color-mix(in srgb, var(--solar) 26%, transparent);
+}
 .education-item h3 { margin: 0; font-size: 1.2rem; }
 .education-item p { margin: .3rem 0 0; color: var(--secondary); }
 .education-item time { color: var(--muted); font: .85rem var(--font-mono); }
