@@ -1,4 +1,5 @@
 import {fileGroup,fileRelations,fileSearchText,fileExtension,previewTypeFor} from '../lib/files.mjs';
+import {isPublishedActivitySource} from '../lib/activity.mjs';
 
 /** @type {Record<string,string>} */
 export const FILE_GROUP_LABELS={documents:'Documents',pdf:'PDF',notes:'Notes',code:'Code',images:'Images',data:'Scientific data',notebooks:'Notebooks',archives:'Archives',media:'Media',other:'Other'};
@@ -12,6 +13,23 @@ export function fileCategories(file){return [...new Set([file.category||'general
 export function noteOriginal(files){
  const documents=files.filter(file=>file.visibility==='public'&&!file.isFolderBundle&&!file.isDerivative&&!file.derivativeOf&&['pdf','documents','notes'].includes(fileGroup(file)));
  return documents.find(file=>fileGroup(file)==='pdf')??documents[0];
+}
+// Check the source records too: normalized file metadata omits draft and demo flags.
+export function libraryCourseShortcut(files,sources){
+ const published=new Map(sources
+  .filter(node=>!node.parent&&['note','file'].includes(node.type)&&isPublishedActivitySource(node))
+  .map(node=>[node.id,node]));
+ const covers=new Set(files.map(file=>file.coverFileId).filter(Boolean));
+ const courses=new Map();
+ for(const file of files){
+  const source=published.get(`file:${file.id}`)?.metadata;
+  if(!source||source.derivativeOf||source.parentFileId||covers.has(file.id))continue;
+  const course=fileRelations(file,'notes').map(slug=>published.get(`note:${slug}`)).find(note=>note?.metadata.course);
+  if(!course||course.metadata.cover&&[file.downloadUrl,file.previewUrl].includes(course.metadata.cover))continue;
+  courses.set(file,course.title);
+ }
+ const file=noteOriginal([...courses.keys()]);
+ if(file)return {file,course:courses.get(file)};
 }
 export function fileMatches(file,{query='',group='',category='',tag='',folder='',days='',now=Date.now(),extra=''}={}){
  const terms=normalized(query).trim().split(/\s+/).filter(Boolean),search=fileSearchText(file,extra).normalize('NFKC');

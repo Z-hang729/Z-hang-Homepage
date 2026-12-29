@@ -232,6 +232,7 @@ export const EXTRA_UI_TRANSLATIONS: Record<string, string> = {
   'Published research packages will appear here when real experiments are ready to share.': '实际实验准备分享后，公开研究包会显示在这里。',
   'Packages document existing files and procedures. They do not run experiments or automatically claim reproducibility.': '研究包记录已有文件与过程，不运行实验，也不会自动声明可复现性。',
   // File library and previews.
+  'Quick link': '课程直达', 'Filters and sorting apply to the list below.': '筛选和排序仅作用于下方列表。',
   'THE ACADEMIC FILE LIBRARY': '学术文件库', Documents: '文档', 'Scientific data': '科学数据', 'Code & notebooks': '代码与笔记本',
   'Logical size': '总文件大小', Images: '图像', Notebooks: '计算笔记本', Archives: '压缩包', Media: '音视频',
   'Research files, course materials, code and data — with their context, previews and original downloads.': '研究文件、课程材料、代码与数据，并附相关背景、预览与原始文件下载。',

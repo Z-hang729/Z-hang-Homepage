@@ -1,10 +1,13 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import FileResources from '../../components/FileResources.astro';
+import {readKnowledgeNodes} from '../../../scripts/knowledge-source.mjs';
 import {getFiles} from '../../lib/file-records';
-import {fileGroup,formatFileSize} from '../../lib/files.mjs';
-import {FILE_GROUP_LABELS,FILE_CATEGORY_LABELS,fileFolder,compareFiles} from '../../file-preview/library-model.mjs';
+import {url} from '../../lib/site';
+import {fileGroup,formatFileSize,stableFilePath} from '../../lib/files.mjs';
+import {FILE_GROUP_LABELS,FILE_CATEGORY_LABELS,fileFolder,compareFiles,libraryCourseShortcut} from '../../file-preview/library-model.mjs';
 const allFiles=getFiles().sort((a,b)=>compareFiles(a,b)),files=allFiles.filter(file=>!file.isFolderBundle&&!file.isDerivative&&!file.derivativeOf),tags=[...new Set(files.flatMap(file=>file.tags))].sort((a,b)=>a.localeCompare(b));
+const shortcut=libraryCourseShortcut(allFiles,readKnowledgeNodes());
 const folders=[...new Set(files.flatMap(file=>{const parts=fileFolder(file).split('/').filter(Boolean);return parts.map((_,index)=>parts.slice(0,index+1).join('/'));}))].sort((a,b)=>a.localeCompare(b));
 const stats=[['Files',files.length],['Documents',files.filter(file=>['documents','pdf','notes'].includes(fileGroup(file))).length],['Scientific data',files.filter(file=>fileGroup(file)==='data').length],['Code & notebooks',files.filter(file=>['code','notebooks'].includes(fileGroup(file))).length],['Logical size',formatFileSize(files.reduce((total,file)=>total+file.size,0))]];
 ---
@@ -12,6 +15,12 @@ const stats=[['Files',files.length],['Documents',files.filter(file=>['documents'
  <div class="container section library-page" data-file-library data-library-view="grid">
   <header class="library-header"><p class="eyebrow">THE ACADEMIC FILE LIBRARY</p><h1>Z-hang’s Library</h1><p class="section-description">Research files, course materials, code and data — with their context, previews and original downloads.</p></header>
   <dl class="library-stats" aria-label="Library statistics">{stats.map(([label,value])=><div><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+  {shortcut&&<div class="resource-list" data-library-course-shortcut data-pagefind-ignore>
+   <small class="muted" title="Filters and sorting apply to the list below."><span>Quick link</span> · </small>
+   <a class="text-link" data-i18n-skip href={url(stableFilePath(shortcut.file.id))} title={shortcut.course}
+     aria-label={`${shortcut.course} · ${shortcut.file.displayName}`} aria-describedby="course-shortcut-hint">{shortcut.file.displayName}</a>
+   <span class="sr-only" id="course-shortcut-hint">Filters and sorting apply to the list below.</span>
+  </div>}
   <div class="library-controls" data-pagefind-ignore>
    <label class="file-search"><span>Search files</span><input type="search" data-file-search placeholder="Filename, course, research, tag or folder…" autocomplete="off" aria-controls="file-resources"/></label>
    <details data-library-advanced>
