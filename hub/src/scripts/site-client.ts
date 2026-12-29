@@ -1,4 +1,5 @@
 import {installAcademicFigures} from './academic-reader.js';
+import { normalizeArchiveText, timelineOrder } from '../lib/archive';
 installAcademicFigures();
 const base = import.meta.env.BASE_URL;
 const toast = (message: string) => {
@@ -59,7 +60,9 @@ window.addEventListener("resize", () => {
   if (window.innerWidth > 850) closeMenu();
 }, { passive: true });
 const dialog = document.querySelector("#search-dialog") as HTMLDialogElement;
-let searchLoaded = false;
+// Existing archive and library links own q. Elsewhere q still belongs to Pagefind.
+const siteQueryKey = document.querySelector("[data-owner-archive], [data-file-library]") ? "siteQ" : "q";
+let searchState: "idle" | "loading" | "ready" = "idle";
 let searchTrigger: HTMLButtonElement | null = null;
 const escapeSearchMeta = (value: unknown) => String(value ?? "").replace(/[&<>\"']/g, (char) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -75,11 +78,25 @@ function decorateSearchResult(result: {meta?: Record<string, unknown>; excerpt?:
   if (details.length) result.excerpt = `<span class="global-search-meta">${details.join(" · ")}</span><br>${result.excerpt || ""}`;
   return result;
 }
-function updateSearchQuery(value: string) {
+function updateQuery(values: Record<string, string>, replace = false) {
   const next = new URL(location.href);
-  if (value.trim()) next.searchParams.set("q", value.trim());
-  else next.searchParams.delete("q");
-  history.replaceState(null, "", `${next.pathname}${next.search}${next.hash}`);
+  for (const [key, value] of Object.entries(values)) {
+    if (next.searchParams.get(key) === (value || null)) continue;
+    if (value) next.searchParams.set(key, value);
+    else next.searchParams.delete(key);
+  }
+  if (next.href === location.href) return false;
+  history[replace ? "replaceState" : "pushState"](history.state, "", next);
+  return true;
+}
+function restoreSearch() {
+  const input = dialog.querySelector<HTMLInputElement>(".pagefind-ui__search-input");
+  const value = new URLSearchParams(location.search).get(siteQueryKey) || "";
+  if (input && input.value !== value) {
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  return input;
 }
 async function openSearch(event?: Event) {
   searchTrigger = event?.currentTarget instanceof HTMLButtonElement
@@ -95,10 +112,12 @@ async function openSearch(event?: Event) {
     command.style.cssText='display:inline-flex;margin:0 0 1rem;color:var(--accent);font-size:.9rem';
     document.querySelector('#global-search')?.before(command);
   }
-  if (searchLoaded) {
-    dialog?.querySelector<HTMLInputElement>(".pagefind-ui__search-input")?.focus();
+  if (searchState === "ready") {
+    restoreSearch()?.focus();
     return;
   }
+  if (searchState === "loading") return;
+  searchState = "loading";
   try {
     if (import.meta.env.DEV) {
       document.querySelector("#search-hint")!.textContent =
@@ -141,16 +160,13 @@ async function openSearch(event?: Event) {
       baseUrl: base,
       bundlePath: `${base}pagefind/`,
     });
-    searchLoaded = true;
-    const input = document.querySelector<HTMLInputElement>(".pagefind-ui__search-input");
-    const query = new URL(location.href).searchParams.get("q") || "";
-    if (input && query) {
-      input.value = query;
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    }
-    input?.addEventListener("input", () => updateSearchQuery(input.value), { passive: true });
-    input?.focus();
+    searchState = "ready";
+    const input = restoreSearch();
+    input?.addEventListener("input", () => updateQuery({ [siteQueryKey]: input.value.trim() }, true));
+    window.addEventListener("popstate", () => { if (dialog.open) restoreSearch(); });
+    if (dialog.open) input?.focus();
   } catch {
+    searchState = "idle";
     document.querySelector("#search-hint")!.textContent =
       "The search index is not built yet. Run npm run build and npm run preview.";
   }
@@ -163,6 +179,10 @@ document
   ?.addEventListener("click", () => dialog.close());
 dialog?.addEventListener("click", (e) => {
   if (e.target === dialog) dialog.close();
+  // Pagefind's own Clear button changes its internal value without an input event.
+  if (e.target instanceof Element && e.target.closest(".pagefind-ui__search-clear")) {
+    updateQuery({ [siteQueryKey]: "" }, true);
+  }
 });
 dialog?.addEventListener("close", () => {
   searchTrigger?.setAttribute("aria-expanded", "false");
@@ -206,86 +226,86 @@ const archiveResults = archive?.querySelector<HTMLElement>("[data-cards]");
 if (archive && archiveResults) configureArchive(archive, archiveResults);
 
 function configureArchive(archive: HTMLElement, results: HTMLElement) {
-  const filters = [...archive.querySelectorAll<HTMLSelectElement | HTMLInputElement>("[data-filter]")];
+  const search = archive.querySelector<HTMLInputElement>('[data-filter="title"]')!;
+  const selects = [...archive.querySelectorAll<HTMLSelectElement>("select[data-filter]")];
   const gridOrder = [...results.querySelectorAll<HTMLElement>(":scope > [data-card]")];
   const buttons = [...archive.querySelectorAll<HTMLButtonElement>("button[data-view]")];
-  const counter = archive.querySelector("[data-result-count]");
-  const empty = archive.querySelector<HTMLElement>("[data-empty]");
-  const research = archive.dataset.ownerArchive === "research";
+  const counter = archive.querySelector("[data-result-count]")!;
+  const empty = archive.querySelector<HTMLElement>("[data-empty]")!;
+  const reset = archive.querySelector<HTMLButtonElement>("[data-archive-reset]")!;
   const sortHint = archive.querySelector<HTMLElement>("[data-research-timeline-order]");
-  const queryKey = (filter: HTMLInputElement | HTMLSelectElement) =>
-    filter.dataset.filter === "title" ? "q" : filter.dataset.filter || "";
-  const params = new URL(location.href).searchParams;
-  for (const filter of filters) {
-    const value = params.get(queryKey(filter));
-    if (value !== null) filter.value = value;
-  }
+  let editing = false;
+  let lastCount = gridOrder.length;
 
-  function syncQuery(updateFilters: boolean) {
-    const next = new URL(location.href);
-    if (updateFilters) {
-      for (const filter of filters) {
-        const key = queryKey(filter);
-        if (!key) continue;
-        if (filter.value) next.searchParams.set(key, filter.value);
-        else next.searchParams.delete(key);
-      }
-    }
-    if (research) {
-      if (results.dataset.layout === "timeline") next.searchParams.set("view", "timeline");
-      else next.searchParams.delete("view");
-    }
-    history.replaceState(history.state, "", `${next.pathname}${next.search}${next.hash}`);
-  }
-
-  function setLayout(view: "grid" | "timeline") {
+  function setLayout(view: string) {
     if (results.dataset.layout === view) return;
-    if (research) {
-      const order = view === "timeline" ? [...gridOrder].sort((left, right) => {
-        const a = left.dataset.researchStart || "";
-        const b = right.dataset.researchStart || "";
-        // ISO dates sort without locale conversion. Equal dates keep editorial order.
-        return a < b ? 1 : a > b ? -1 : 0;
-      }) : gridOrder;
-      results.append(...order);
-      if (sortHint) sortHint.hidden = view !== "timeline";
-    }
+    results.append(...(view === "timeline" ? timelineOrder(gridOrder) : gridOrder));
     results.dataset.layout = view;
+    if (sortHint) sortHint.hidden = view !== "timeline";
     for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.view === view));
   }
 
   function filterCards() {
+    const query = normalizeArchiveText(search.value);
+    const active = selects.filter(select => select.value);
     let count = 0;
     for (const card of gridOrder) {
-      const show = filters.every(filter => {
-        const key = filter.dataset.filter!;
-        const value = filter.value.toLowerCase();
-        if (!value) return true;
-        const text = (card.dataset[key] || "").toLowerCase();
-        if (key === "title") return text.includes(value);
-        if (key === "tags") return text.split("|").includes(value);
-        return text === value;
+      const show = (!query || card.dataset.archiveSearch!.includes(query)) && active.every(select => {
+        const key = select.dataset.filter!;
+        const value = card.dataset[key] || "";
+        return key === "tags" ? value.split("|").includes(select.value) : value === select.value;
       });
       card.hidden = !show;
       if (show) count++;
     }
-    if (counter) counter.textContent = `${count} ${count === 1 ? "entry" : "entries"}`;
-    if (empty) empty.hidden = count > 0;
+    if (count !== lastCount) {
+      counter.textContent = `${count} ${count === 1 ? "entry" : "entries"}`;
+      lastCount = count;
+    }
+    empty.hidden = count > 0;
+    reset.hidden = !search.value && !active.length;
   }
 
-  for (const button of buttons) {
-    button.addEventListener("click", () => {
-      setLayout(button.dataset.view === "timeline" ? "timeline" : "grid");
-      if (research) syncQuery(false);
+  function restore() {
+    editing = false;
+    const params = new URLSearchParams(location.search);
+    search.value = params.get("q") || "";
+    for (const select of selects) {
+      select.value = params.get(select.dataset.filter!) || "";
+      if (select.selectedIndex < 0) select.value = "";
+    }
+    setLayout(params.get("view") === "timeline" ? "timeline" : "grid");
+    filterCards();
+  }
+
+  // Start a history entry per edit, not per keystroke. Discrete actions always push.
+  search.addEventListener("input", () => {
+    filterCards();
+    if (updateQuery({ q: search.value.trim() }, editing)) editing = true;
+  });
+  search.addEventListener("blur", () => { editing = false; });
+  for (const select of selects) {
+    select.addEventListener("change", () => {
+      filterCards();
+      updateQuery({ [select.dataset.filter!]: select.value });
     });
   }
-  const syncFilters = () => { filterCards(); syncQuery(true); };
-  for (const filter of filters) {
-    filter.addEventListener("input", syncFilters);
-    filter.addEventListener("change", syncFilters);
+  for (const button of buttons) {
+    button.addEventListener("click", () => {
+      const view = button.dataset.view!;
+      setLayout(view);
+      updateQuery({ view: view === "timeline" ? view : "" });
+    });
   }
-  if (research && params.get("view") === "timeline") setLayout("timeline");
-  filterCards();
+  reset.addEventListener("click", () => {
+    const cleared: Record<string, string> = { q: "" };
+    for (const select of selects) cleared[select.dataset.filter!] = "";
+    updateQuery(cleared);
+    restore();
+    search.focus();
+  });
+  window.addEventListener("popstate", restore);
+  restore();
 }
 const diagrams = document.querySelectorAll<HTMLElement>("pre.mermaid");
 if (diagrams.length) {

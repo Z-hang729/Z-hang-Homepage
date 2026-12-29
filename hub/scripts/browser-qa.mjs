@@ -194,9 +194,9 @@ try {
   }
   await evaluate("localStorage.setItem('zh-language','en')");
   await go("/research/");
-  const researchCards = "Array.from(document.querySelectorAll('#archive-results > [data-card]'))";
-  const cardSlugs = `${researchCards}.map(card => card.dataset.ownerSlug)`;
-  const editorial = await evaluate(`${researchCards}.map(card => ({
+  const archiveCards = "Array.from(document.querySelectorAll('#archive-results > [data-card]'))";
+  const cardSlugs = `${archiveCards}.map(card => card.dataset.ownerSlug)`;
+  const editorial = await evaluate(`${archiveCards}.map(card => ({
     slug: card.dataset.ownerSlug, start: card.dataset.researchStart, status: card.dataset.status
   }))`);
   assert.ok(editorial.every(card => /^\d{4}-\d{2}-\d{2}$/.test(card.start)), "Research cards expose their recorded start dates");
@@ -212,7 +212,7 @@ try {
     const status = chronology[0].status;
     await go(`/research/?view=timeline&status=${encodeURIComponent(status)}&source=qa`);
     assert.deepEqual(
-      await evaluate(`${researchCards}.filter(card => !card.hidden).map(card => card.dataset.ownerSlug)`),
+      await evaluate(`${archiveCards}.filter(card => !card.hidden).map(card => card.dataset.ownerSlug)`),
       chronology.filter(card => card.status === status).map(card => card.slug),
       "Shared timeline restores filters without changing chronological order",
     );
@@ -231,6 +231,114 @@ try {
     await evaluate("document.querySelector('[data-empty]').hidden"),
     false,
   );
+  const local = "document.querySelector('[data-filter=title]')";
+  const globalInput = "document.querySelector('.pagefind-ui__search-input')";
+  const visible = `${archiveCards}.filter(card => !card.hidden).map(card => card.dataset.ownerSlug)`;
+  const layout = "document.querySelector('[data-cards]').dataset.layout";
+  const reset = "document.querySelector('[data-archive-reset]')";
+  const params = "new URL(location.href).searchParams";
+  const enter = async selector => {
+    await evaluate(`document.querySelector('${selector}').focus()`);
+    await pressKey("Enter", 13);
+  };
+  const typeInto = async (input, text) => {
+    await evaluate(`${input}.select()`);
+    await call("Input.insertText", { text });
+  };
+  const reload = async () => {
+    await evaluate("window.beforeReload = true");
+    await call("Page.reload");
+    await until("!window.beforeReload && document.readyState === 'complete'");
+  };
+  await enter("[data-archive-reset]");
+  assert.deepEqual(await evaluate(visible), editorial.map(card => card.slug));
+  await typeInto(local, "fItS");
+  assert.deepEqual(await evaluate(visible), ["tio-image-alignment"]);
+  await typeInto(local, "IDL");
+  assert.deepEqual(await evaluate(visible), ["tio-image-alignment"], "Tag beyond the first three");
+  await typeInto(local, "electron-fluid");
+  assert.deepEqual(await evaluate(visible), ["plasma-notebook"]);
+
+  await go("/notes/?tags=Physics&keep=1&keep=2#archive-results");
+  await evaluate("history.replaceState({ marker: 42 }, '', location.href)");
+  await evaluate(`(() => {
+    const subject = document.querySelector('[data-filter=category]');
+    subject.value = 'Physics';
+    subject.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  assert.equal(await evaluate(`${params}.get('category')`), "Physics");
+  await typeInto(local, "电磁");
+  await call("Input.insertText", { text: "学" });
+  assert.deepEqual(await evaluate(visible), ["electrodynamics"]);
+  await evaluate("history.back()");
+  await until(`!${params}.has('q') && ${local}.value === ''`);
+  await evaluate("history.forward()");
+  await until(`${local}.value === '电磁学'`);
+  await enter("[data-view=timeline]");
+  await reload();
+  await until(`${layout} === 'timeline' && ${local}.value === '电磁学'`);
+  assert.equal(await evaluate("document.querySelector('[data-filter=category]').value"), "Physics");
+  await evaluate("history.back()");
+  await until(`${layout} === 'grid' && ${local}.value === '电磁学'`);
+  await evaluate("history.forward()");
+  await until(`${layout} === 'timeline'`);
+  await enter("[data-language-toggle]");
+  await until(`document.documentElement.lang === 'zh-CN' && ${reset}.textContent === '清除筛选'`);
+  assert.ok(await evaluate(`${local}.getAttribute('aria-label').includes('学科')`));
+  await enter("[data-search-open]");
+  await until(`document.activeElement === ${globalInput}`);
+  assert.equal(await evaluate(`${globalInput}.value`), "", "Local q never seeds Pagefind");
+  await typeInto(globalInput, "Maxwell");
+  await until(`${params}.get('siteQ') === 'Maxwell' && !!document.querySelector('.pagefind-ui__result-link')`);
+  await pressKey("Escape", 27);
+  await until("!document.querySelector('#search-dialog').open");
+  assert.deepEqual(await evaluate(visible), ["electrodynamics"]);
+  assert.equal(await evaluate(`${params}.get('q')`), "电磁学");
+  await typeInto(local, "空间物理");
+  await until("document.querySelector('[data-result-count]').textContent === '0 条记录'");
+  assert.equal(await evaluate("document.querySelector('[data-empty]').hidden"), false);
+  await enter("[data-archive-reset]");
+  assert.equal(await evaluate(`document.activeElement === ${local} && ${reset}.hidden`), true);
+  assert.equal(await evaluate(`${visible}.length === ${archiveCards}.length`), true);
+  assert.deepEqual(await evaluate(`[...${params}]`), [["keep","1"], ["keep","2"], ["view","timeline"], ["siteQ","Maxwell"]]);
+  assert.deepEqual(await evaluate("[history.state.marker, location.hash]"), [42, "#archive-results"]);
+  await evaluate("history.back()");
+  await until(`${local}.value === '空间物理' && !document.querySelector('[data-empty]').hidden`);
+  await evaluate("history.forward()");
+  await until(`${reset}.hidden && ${local}.value === ''`);
+  await typeInto(local, "空间物理");
+  assert.deepEqual(await evaluate(visible), ["space-plasma-physics"]);
+  await enter("[data-search-open]");
+  await until(`${globalInput}.value === 'Maxwell'`);
+  await enter(".pagefind-ui__search-clear");
+  await until(`!${params}.has('siteQ') && ${params}.get('q') === '空间物理'`);
+  await evaluate("history.back()");
+  await until(`${globalInput}.value === 'Maxwell' && ${local}.value === ''`);
+  await evaluate("history.forward()");
+  await until(`${globalInput}.value === '' && ${local}.value === '空间物理'`);
+  await enter("[data-search-close]");
+  await enter("[data-language-toggle]");
+  await until("document.documentElement.lang === 'en'");
+  assert.deepEqual(await evaluate(visible), ["space-plasma-physics"]);
+
+  await call("Emulation.setDeviceMetricsOverride", {width: 320, height: 760, deviceScaleFactor: 1, mobile: true});
+  await go("/projects/?q=provenance&siteQ=plasma&status=keep#archive-results");
+  assert.deepEqual(await evaluate(visible), ["scientific-workflows"]);
+  await enter("[data-search-open]");
+  await until(`document.activeElement === ${globalInput} && ${globalInput}.value === 'plasma'`);
+  await enter("[data-search-close]");
+  await enter("[data-view=timeline]");
+  await reload();
+  await until(`${layout} === 'timeline' && ${local}.value === 'provenance'`);
+  assert.equal(await evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), true);
+  await enter("[data-archive-reset]");
+  assert.equal(await evaluate(`${params}.get('status') + '/' + ${params}.get('siteQ')`), "keep/plasma");
+  await enter("[data-view=grid]");
+  await evaluate("history.back()");
+  await until(`${layout} === 'timeline' && ${reset}.hidden`);
+  await evaluate("history.forward()");
+  await until(`${layout} === 'grid'`);
+  await call("Emulation.setDeviceMetricsOverride", {width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false});
   await go("/notes/space-plasma-physics/");
   await until("document.querySelector('.katex')");
   await until("document.querySelector('.mermaid svg .node') && document.querySelector('.mermaid svg').textContent.includes('Physical question')");
@@ -369,7 +477,7 @@ try {
       "theme and persistence",
       "Pagefind full-text search",
       "Chinese alias and English full-text search in both interface languages",
-      "archive filters and timeline",
+      "bilingual archive search, keyboard reset, Pagefind isolation, shared views and history at desktop and 320 px",
       "KaTeX",
       "Mermaid",
       "mobile menu and collapsed TOC",

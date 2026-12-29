@@ -9,7 +9,7 @@ const DICTIONARY: Record<string, string> = {
   ...ADMIN_TRANSLATIONS,
   ...READING_TRANSLATIONS,
   Home: '主页', Research: '研究', Notes: '笔记', Projects: '项目', About: '关于', CV: '简历', Files: '文件', Notebook: '笔记本', Workflow: '流程',
-  'Search Files ↗': '搜索文件 ↗', 'Close navigation': '关闭导航', 'Space Physics': '空间物理', 'Computer Science': '计算机科学', 'Computer Science and Technology': '计算机科学与技术',
+  'Search Files ↗': '搜索文件 ↗', 'Close navigation': '关闭导航', 'Computer Science and Technology': '计算机科学与技术',
   Filters: '筛选', 'Load more results': '加载更多结果', 'Results will appear as you type': '输入时将显示搜索结果', Loading: '加载中', 'Search failed': '搜索失败', navigate: '浏览', select: '选择', close: '关闭', search: '搜索',
   'Research progress timeline': '研究进展时间线', 'Research progress summary': '研究进展概览', 'Current status': '当前状态', 'Expand all': '全部展开', 'Collapse all': '全部收起', 'Read full log →': '阅读完整日志 →', 'No logs match these filters.': '没有符合筛选条件的日志。', 'No research logs yet.': '尚无研究日志。', Example: '示例',
   Copy: '复制', 'Copy code': '复制代码', 'Enlarge ↗': '放大 ↗', 'Close ×': '关闭 ×', 'Close enlarged figure': '关闭放大图表', 'Download Original ↓': '下载原始文件 ↓',

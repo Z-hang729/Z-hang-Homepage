@@ -4,12 +4,13 @@ import { url, tagSlug, formatDate } from '../lib/site';
 import { displayImagePath, displayImages } from '../lib/display-images';
 import { contentRouteState, isDiscoverableContentLink } from '../lib/content';
 import { publicResearchNotePaths, researchDatasetPath } from '../lib/research-discovery.mjs';
-interface Props { entry:any; compact?:boolean; }
-const { entry, compact = false } = Astro.props;
+interface Props { entry:any; compact?:boolean; archiveSearch?: string; }
+const { entry, compact = false, archiveSearch } = Astro.props;
 const d=entry.data;
 const kind=entry.collection;
 const research = kind === 'research';
-const researchStart = research ? new Date(d.date).toISOString().slice(0, 10) : undefined;
+const start = research || archiveSearch !== undefined ? new Date(d.date).toISOString().slice(0, 10) : undefined;
+const researchStart = research ? start : undefined;
 const researchURL = '/research/' + entry.id + '/';
 const workspacePath = research && contentRouteState('research:' + entry.id) === 'public' ? researchURL + 'workspace/' : undefined;
 const notes = workspacePath ? publicResearchNotePaths(d, id => contentRouteState(id) === 'public') : [];
@@ -26,7 +27,9 @@ const coverCandidates = covers.length > 1
   ? covers.map(image => `${url(displayImagePath(image.digest))} ${image.width}w`).join(', ')
   : undefined;
 ---
-<article class:list={['content-card', 'card', {compact}]} data-card data-owner-entry data-owner-kind={kind} data-owner-slug={entry.id} data-research-start={researchStart} data-category={d.category || kind} data-semester={d.semester || ''} data-year={String(d.year || (d.updated instanceof Date ? d.updated.getUTCFullYear() : d.updated)).slice(0,4)} data-subject={d.category || ''} data-course={d.course || ''} data-status={d.status || ''} data-tags={d.tags.join('|')} data-title={d.title.toLowerCase()}>
+<article class:list={['content-card', 'card', {compact}]} data-card data-owner-entry data-owner-kind={kind} data-owner-slug={entry.id}
+  data-archive-search={archiveSearch} data-archive-start={archiveSearch !== undefined ? start : undefined}
+  data-research-start={researchStart} data-category={d.category || kind} data-semester={d.semester || ''} data-year={String(d.year || (d.updated instanceof Date ? d.updated.getUTCFullYear() : d.updated)).slice(0,4)} data-subject={d.category || ''} data-course={d.course || ''} data-status={d.status || ''} data-tags={d.tags.join('|')} data-title={d.title.toLowerCase()}>
   {!compact && <a class="card-cover" data-owner-image="cover" data-owner-image-url={d.cover||''} href={url(`/${kind}/${entry.id}/`)} tabindex="-1" aria-hidden="true">
     {d.cover ? <img
       src={url(cover ? displayImagePath(cover.digest) : d.cover)}

@@ -191,3 +191,16 @@ R2 账户查询实际返回 `10042: Please enable R2 through Cloudflare Dashboar
 - 隔离科研日志浏览器验证 10 组行为，覆盖标题与摘要查找、类型筛选、浏览器返回、冲突筛选下的旧日期锚点、错误转义以及日志 Article 结构化数据。
 - 隔离导入构建核对了 73 页、2,175 条链接、研究卡片和实际课程关系。它检查了章节 canonical、公开日志 JSON-LD、研究页的日志更新日期、RSS 永久链接及 1,200 × 630 PNG 分享图。合成资料留在隔离目录。
 - 发布边界夹具核对了 70 个公开输出与 Pagefind，确认未列出日志保留 直接路径和 noindex，公开检索与公开日志结构化数据遵守相同的发布范围。
+
+## 三类档案的检索与分享（2026-12-29 UTC，本地候选）
+
+Research、Notes、Projects 和文件库的旧链接保留局部 `q`。旧网址无法区分查询来源，若原意是全站检索，将该参数改成 `siteQ`，打开全站搜索即可恢复。两者能并存，例如 `/Z-hang-Homepage/notes/?q=电磁学&siteQ=Maxwell&view=timeline#archive-results`。其他页面的 Pagefind 仍使用 `q`。清除筛选保留视图、全站词、其他参数与锚点。
+
+Windows 使用 Node 24.15.0、npm 10.9.8。因预构建会写入 `public/`，验证在临时副本的 `hub/` 中完成，核对了修改文件与工作树的哈希。使用本机 Chrome 159 无头模式，窄屏为模拟视口。未部署，也未调用本地管理写入接口。
+
+- `npm ci --no-fund --no-audit --prefer-offline` 按锁文件安装。`npm run check` 检查 289 个文件，0 错误、0 警告、22 条提示。`npm test` 通过 415/415，含公开字段白名单、双语描述和同日排序测试。
+- 设置 `SITE_URL=https://z-hang729.github.io`、`SITE_BASE_PATH=/Z-hang-Homepage/` 和 `REPO_URL=https://github.com/z-hang729/Z-hang-Homepage` 后运行 `npm run build`。Pagefind 1.5.2 索引 56 页，`node scripts/check-links.mjs` 检查 59 个 HTML 页面及 1,642 个本地链接、资源和锚点。构建仍提示空 publications 集合、MDX 指令及分包问题。
+- 保留子路径设置，运行 `npm run preview -- --port 4322`，另在 `QA_URL=http://127.0.0.1:4322` 下运行 `npm run test:browser`。覆盖电磁学、FITS、IDL、描述和学科检索，中英文切换、键盘、空结果重置、Pagefind 清除、刷新与前进后退，以及 320 和 390 px 窄屏。
+- `npm run test:publication` 使用独立合成夹具，核对 70 个公开输出和 Pagefind，验证草稿、私密及未列出内容的边界。
+
+改动涉及 `src/components/{Archive,ContentCard}.astro`、`src/lib/{archive,i18n-extra}.ts`、`src/scripts/{site-client,i18n-runtime}.ts`、`tests/archive.test.mjs`、`scripts/browser-qa.mjs` 和本记录。

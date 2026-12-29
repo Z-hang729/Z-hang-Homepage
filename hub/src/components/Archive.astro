@@ -3,6 +3,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import ContentCard from './ContentCard.astro';
 import { url } from '../lib/site';
 import { groupSemesters } from '../lib/notes.mjs';
+import { archiveSearchText } from '../lib/archive';
+import { EXTRA_UI_TRANSLATIONS } from '../lib/i18n-extra';
+import { READING_TRANSLATIONS } from '../lib/i18n-reading';
 import type { ContentKind, HubEntry } from '../lib/content';
 
 interface Props { kind: ContentKind; entries: HubEntry[]; }
@@ -14,6 +17,8 @@ const labels = {
 };
 const [eyebrow, title, description] = labels[kind];
 const isResearch = kind === 'research';
+// Resolve only public card text at build time. The browser still loads i18n on demand.
+const translations = { ...EXTRA_UI_TRANSLATIONS, ...READING_TRANSLATIONS };
 const notes = entries.filter(entry => entry.collection === 'notes');
 const semesters = groupSemesters(notes.map(({ data }) => data.semester));
 const courses = [...new Set(notes.map(({ data }) => data.course).filter(Boolean))].sort();
@@ -45,7 +50,9 @@ const tools = [
     </header>
     <div class="archive-filter">
       <label class="filter-search">FIND AN ENTRY
-        <input type="search" data-filter="title" placeholder="Filter by title…" aria-label="Filter by title" aria-controls="archive-results"/>
+        <input type="search" data-filter="title" aria-controls="archive-results"
+          placeholder={kind === 'notes' ? 'Title, course, tag…' : 'Title, description, tag…'}
+          aria-label={kind === 'notes' ? 'Find an entry by title, description, tag, course or subject' : 'Find an entry by title, description or tag'}/>
       </label>
       {isResearch && <label>STATUS
         <select data-filter="status" aria-label="Filter by status" aria-controls="archive-results">
@@ -88,11 +95,12 @@ const tools = [
           {tags.map(tag => <option value={tag}>{tag}</option>)}
         </select>
       </label>
+      <button type="button" class="button-secondary" data-archive-reset aria-controls="archive-results" data-pagefind-ignore hidden>Clear filters</button>
     </div>
     <div class="archive-body">
       {isResearch && <p class="archive-timeline-order" id="research-timeline-order" data-research-timeline-order hidden>Most recent start dates first.</p>}
       <div class="card-grid" id="archive-results" data-cards data-layout="grid">
-        {entries.map(entry => <ContentCard entry={entry}/>)}
+        {entries.map(entry => <ContentCard entry={entry} archiveSearch={archiveSearchText(entry.data, translations)}/>)}
       </div>
       <div class="empty-state" data-empty role="status" aria-live="polite" hidden>No entries match these filters.</div>
     </div>
