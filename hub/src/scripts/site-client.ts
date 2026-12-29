@@ -1,5 +1,5 @@
 import {installAcademicFigures} from './academic-reader.js';
-import { normalizeArchiveText, timelineOrder } from '../lib/archive';
+import { archiveScope, inArchiveScope, normalizeArchiveText, timelineOrder } from '../lib/archive';
 installAcademicFigures();
 const base = import.meta.env.BASE_URL;
 const toast = (message: string) => {
@@ -71,6 +71,7 @@ function decorateSearchResult(result: {meta?: Record<string, unknown>; excerpt?:
   const meta = result?.meta || {};
   if (result.excerpt?.includes('global-search-meta')) return result;
   const details = [
+    meta.catalog === "Demo" && "Demo",
     meta.type && `Type: ${meta.type}`,
     (meta.updated || meta.date) && `Updated: ${meta.updated || meta.date}`,
     meta.related && `Related: ${meta.related}`,
@@ -230,12 +231,16 @@ function configureArchive(archive: HTMLElement, results: HTMLElement) {
   const selects = [...archive.querySelectorAll<HTMLSelectElement>("select[data-filter]")];
   const gridOrder = [...results.querySelectorAll<HTMLElement>(":scope > [data-card]")];
   const buttons = [...archive.querySelectorAll<HTMLButtonElement>("button[data-view]")];
+  const scopes = [...archive.querySelectorAll<HTMLButtonElement>("button[data-entry-scope]")];
   const counter = archive.querySelector("[data-result-count]")!;
+  const included = archive.querySelector<HTMLElement>("[data-included-examples]")!;
   const empty = archive.querySelector<HTMLElement>("[data-empty]")!;
+  const message = empty.querySelector("[data-empty-message]")!;
+  const initialMessage = message.getAttribute("data-empty-message")!;
   const reset = archive.querySelector<HTMLButtonElement>("[data-archive-reset]")!;
   const sortHint = archive.querySelector<HTMLElement>("[data-research-timeline-order]");
   let editing = false;
-  let lastCount = gridOrder.length;
+  let lastCount = -1;
 
   function setLayout(view: string) {
     if (results.dataset.layout === view) return;
@@ -247,22 +252,39 @@ function configureArchive(archive: HTMLElement, results: HTMLElement) {
 
   function filterCards() {
     const query = normalizeArchiveText(search.value);
+    const catalog = new URLSearchParams(location.search).get("catalog");
+    const scope = archiveScope(catalog, query, archive.dataset.ownerInstalled === "true");
+    for (const button of scopes) button.setAttribute("aria-pressed", String(button.dataset.entryScope === scope));
     const active = selects.filter(select => select.value);
     let count = 0;
+    let examples = 0;
     for (const card of gridOrder) {
-      const show = (!query || card.dataset.archiveSearch!.includes(query)) && active.every(select => {
+      const demo = card.dataset.archiveDemo === "true";
+      const show = inArchiveScope(scope, demo) && (!query || card.dataset.archiveSearch!.includes(query)) && active.every(select => {
         const key = select.dataset.filter!;
         const value = card.dataset[key] || "";
         return key === "tags" ? value.split("|").includes(select.value) : value === select.value;
       });
       card.hidden = !show;
       if (show) count++;
+      if (show && demo) examples++;
     }
     if (count !== lastCount) {
       counter.textContent = `${count} ${count === 1 ? "entry" : "entries"}`;
       lastCount = count;
     }
+    included.hidden = scope !== "all" || !count;
+    if (!included.hidden) included.textContent = ` (including ${examples} ${examples === 1 ? "example" : "examples"})`;
     empty.hidden = count > 0;
+    if (!count) {
+      const filtered = query || active.length;
+      const messages = {
+        published: filtered ? "No non-demo entries match these filters." : initialMessage,
+        examples: filtered ? "No examples match these filters." : "No teaching examples yet.",
+        all: filtered ? "No entries match these filters." : "This archive has no public entries yet.",
+      };
+      message.textContent = messages[scope];
+    }
     reset.hidden = !search.value && !active.length;
   }
 
@@ -297,13 +319,25 @@ function configureArchive(archive: HTMLElement, results: HTMLElement) {
       updateQuery({ view: view === "timeline" ? view : "" });
     });
   }
-  reset.addEventListener("click", () => {
+  for (const button of scopes) {
+    button.addEventListener("click", () => {
+      updateQuery({ catalog: button.dataset.entryScope! });
+      filterCards();
+    });
+  }
+  function clearFilters(browseExamples: boolean) {
     const cleared: Record<string, string> = { q: "" };
+    if (browseExamples) cleared.catalog = "examples";
     for (const select of selects) cleared[select.dataset.filter!] = "";
     updateQuery(cleared);
     restore();
-    search.focus();
-  });
+    if (browseExamples) results.querySelector<HTMLAnchorElement>("[data-card]:not([hidden]) h3 a")?.focus();
+    else search.focus();
+  }
+  reset.addEventListener("click", () => clearFilters(false));
+  empty.querySelector("[data-browse-examples]")?.addEventListener("click", () => clearFilters(true));
+  // The editor installs its controls asynchronously after a successful connection.
+  new MutationObserver(filterCards).observe(archive, { attributes: true, attributeFilter: ["data-owner-installed"] });
   window.addEventListener("popstate", restore);
   restore();
 }

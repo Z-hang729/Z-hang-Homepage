@@ -30,7 +30,10 @@ export function openEntry(ctx,kind,slug=null,{section=null,seed={}}={}) {
   const attachments=structuredRows('Attachments',original.attachments||[],[{key:'title',label:'Title'},{key:'url',label:'URL'},{key:'type',label:'File type'}]);
   const references=structuredRows('References',original.references||[],[{key:'title',label:'Title'},{key:'authors',label:'Authors'},{key:'year',label:'Year'},{key:'doi',label:'DOI'},{key:'url',label:'URL'},{key:'bibtex',label:'BibTeX',multiline:true}]);
   const details=el('details',{},el('summary',{},'Attachments and references'),attachments.node,references.node);surface.body.append(details);
-  const source=entry?.editBody||seed.body||'';const editor=markdownEditor(source,ctx.base);
+  const editor=markdownEditor(entry?.editBody||seed.body||'',ctx.base);
+  // Compare textarea values on both sides. Its CRLF normalization alone must
+  // never turn an order or metadata edit into an MDX body conversion.
+  const source=editor.value();
   const bodyPanel=el('section',{class:'owner-body-editor'},el('h3',{},'Article'),editor.node);surface.body.append(bodyPanel);
   if(entry?.conversionError){editor.textarea.disabled=true;bodyPanel.prepend(el('p',{class:'owner-warning'},entry.conversionError+' Metadata can still be edited.'));}
   else if(entry?.format==='mdx')bodyPanel.prepend(el('p',{class:'owner-muted'},'Editing the article converts supported components to Markdown and keeps a downloadable copy of the original MDX. Its public URL stays the same.'));

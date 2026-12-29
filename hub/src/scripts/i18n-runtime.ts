@@ -74,6 +74,10 @@ function translate(value: string, selected: Language): string {
   if (Object.hasOwn(DICTIONARY, text)) return DICTIONARY[text];
   let match = text.match(/^(\d+) entr(?:y|ies)$/);
   if (match) return `${match[1]} 条记录`;
+  match = text.match(/^(\d+) non-demo entr(?:y|ies)$/);
+  if (match) return `${match[1]} 条非示例`;
+  match = text.match(/^\(including (\d+) examples?\)$/);
+  if (match) return `（其中 ${match[1]} 条示例）`;
   match = text.match(/^(\d+) reading chapters?$/);
   if (match) return `${match[1]} 篇阅读章节`;
   match = text.match(/^(\d+) attached files?$/);

@@ -8,7 +8,8 @@ import CourseNavigation from './CourseNavigation.astro';
 import KnowledgeConnections from './KnowledgeConnections.astro';
 import {readKnowledgeGraph} from '../../scripts/knowledge-source.mjs';
 import {connectionsFor} from '../lib/knowledge.mjs';
-import {getCourseChapters,getChapterNeighbors,chapterIdentity} from '../lib/notes.mjs';
+import {getChapterNeighbors,chapterIdentity} from '../lib/notes.mjs';
+import {articleNavigation} from '../lib/article-navigation.mjs';
 import { getFiles } from '../lib/file-records';
 import { originalDownloadURL } from '../lib/files.mjs';
 import { researchDatasetPath } from '../lib/research-discovery.mjs';
@@ -29,11 +30,9 @@ const searchAliases = documentPath || noindex ? [] : entry.data.searchAliases;
 const sectionName = { research: 'Research', notes: 'Notes', projects: 'Projects' }[entry.collection];
 const entries = await allEntries();
 const publicTags = new Set(entries.flatMap(item => item.data.tags.map(tagSlug)));
-const siblings = entries.filter(item => item.collection === entry.collection);
-const position = siblings.findIndex((item) => item.id === entry.id);
-const previous = position < 0 ? undefined : siblings[position - 1];
-const next = position < 0 ? undefined : siblings[position + 1];
-const chapters=entry.collection==='notes'?getCourseChapters(entry.id,getDocuments('notes'),entry.data.documents):[];
+const {demo, previous, next, related, chapters} = articleNavigation(
+  entry, entries, entry.collection === 'notes' ? getDocuments('notes') : [], documentMetadata
+);
 const chapterNeighbors=getChapterNeighbors(chapters,documentPath||'');
 const previousURL=documentPath?chapterNeighbors.previous?.url:previous?entryPath(previous):undefined;
 const nextURL=documentPath?chapterNeighbors.next?.url:next?entryPath(next):undefined;
@@ -43,7 +42,6 @@ const contentTypes={research:'research',notes:'note',projects:'project'};
 const contentSlug=documentPath?documentPath.split('/src/content/'+entry.collection+'/')[1].replace(/\.mdx?$/,''):entry.id;
 const contentId=documentPath&&entry.collection==='notes'?chapterIdentity(entry.id,documentPath):contentTypes[entry.collection]+':'+contentSlug;
 const connections=connectionsFor(readKnowledgeGraph(process.cwd(),{publicOnly:true}),contentId),hasConnections=connections.outgoing.length>0||connections.incoming.length>0;
-const related = entries.filter((item) => !(item.collection === entry.collection && item.id === entry.id) && item.data.tags.some((tag) => data.tags.includes(tag))).slice(0, 3);
 const logs = entry.collection === 'research' && !documentPath ? (await getPublicLogs()).filter(log => log.data.project === entry.id) : [];
 const attachments = data.attachments.filter(file => isDiscoverableContentLink(file.url));
 const readableDocuments = data.documents.filter(document => contentRouteState(document.url) === 'public');
@@ -101,7 +99,7 @@ function treeHTML(tree: Tree): string {
   <div class="container reading-shell" data-pagefind-body={noindex ? undefined : true}>
     <nav class="breadcrumb" aria-label="Breadcrumb" data-pagefind-ignore><a href={url('/')}>Home</a><span aria-hidden="true">/</span><a href={url(`/${entry.collection}/`)}>{sectionName}</a>{documentPath && <><span aria-hidden="true">/</span><a href={url(entryPath(entry))} data-i18n-skip>{entry.data.title}</a></>}<span aria-hidden="true">/</span><span aria-current="page" data-i18n-skip>{title}</span></nav>
     <header class="reading-header">
-      <div class="article-kicker"><span class="eyebrow">{sectionName} / {noteData ? noteData.category : 'Field notebook'}</span>{data.demo && <span class="demo-label">Demo</span>}</div>
+      <div class="article-kicker"><span class="eyebrow">{sectionName} / {noteData ? noteData.category : 'Field notebook'}</span>{demo && <span class="demo-label" data-pagefind-meta="catalog">Demo</span>}</div>
       <h1 data-i18n-skip data-pagefind-meta="title">{title}</h1>
       <p class="article-description" data-pagefind-meta="description">{data.description}</p>
       {searchAliases.length > 0 && <p hidden aria-hidden="true" data-i18n-skip data-pagefind-weight="5">{searchAliases.join(' · ')}</p>}
@@ -125,7 +123,7 @@ function treeHTML(tree: Tree): string {
         <button class="text-button" type="button" data-share>Copy page link ↗</button>
       </div>
     </header>
-    {data.demo && <aside class="demo-notice" role="note"><strong>Demonstration content.</strong> This page illustrates the archive structure and reading tools. Methods and examples are educational; it does not report Z-hang's research results, publications, or completed work.</aside>}
+    {demo && <aside class="demo-notice" role="note"><strong>Demonstration content.</strong> This page illustrates the archive structure and reading tools. Methods and examples are educational; it does not report Z-hang's research results, publications, or completed work.</aside>}
     <progress class="reading-progress" data-reading-progress value="0" max="100" aria-label="Reading progress"></progress>
     <div class:list={['reading-layout',{'notes-reading-layout':entry.collection==='notes'&&chapters.length>0}]}>
       {entry.collection==='notes'&&chapters.length>0&&<CourseNavigation course={{id:entry.id,title:entry.data.title,url:entryPath(entry)}} chapters={chapters} activePath={documentPath}/>}
@@ -137,8 +135,15 @@ function treeHTML(tree: Tree): string {
         <FileResources files={storedFiles}/>
         {references.length > 0 && <section class="article-section" id="references"><h2>References</h2><ol class="reference-list">{references.map((reference, index) => <li id={`reference-${index + 1}`}>{reference.authors.length > 0 && <span>{reference.authors.join(', ')}. </span>}{reference.year && <span>({reference.year}). </span>}<Citation title={reference.title} href={reference.url} />{reference.doi && <a href={`https://doi.org/${encodeURIComponent(reference.doi)}`}> DOI: {reference.doi}</a>}{reference.bibtex && <details><summary>BibTeX</summary><pre><code>{reference.bibtex}</code></pre></details>}</li>)}</ol></section>}
         <KnowledgeConnections id={contentId}/>
-        {related.length > 0 && <section class="article-section" id={hasConnections?'related-by-tags':'related-content'}><h2>{hasConnections?'Shared tags':'Related content'}</h2><div class="related-grid">{related.map((item) => <a class="related-card" href={url(entryPath(item))}><span class="eyebrow">{item.collection}</span><h3 data-i18n-skip>{item.data.title}</h3><p>{item.data.description}</p></a>)}</div></section>}
-        <footer class="article-footer" data-pagefind-ignore><p>Created {dateLabel(data.date)} · Last updated {dateLabel(data.updated)}{data.authors.length > 0 && <> · <span data-i18n-skip>{data.authors.join(', ')}</span></>}</p>{sourceURL && <div class="article-source"><a href={sourceURL}>View source ↗</a><a href={editURL}>Edit on GitHub ↗</a></div>}<nav class="reading-neighbors" aria-label="Previous and next entries">{previousURL ? <a href={url(previousURL)}><small>← Previous {documentPath?'chapter':'entry'}</small><strong data-i18n-skip>{previousTitle}</strong></a> : <span />}{nextURL && <a href={url(nextURL)}><small>Next {documentPath?'chapter':'entry'} →</small><strong data-i18n-skip>{nextTitle}</strong></a>}</nav></footer>
+        {related.length > 0 && <section class="article-section" id={hasConnections?'related-by-tags':'related-content'}><h2>{hasConnections?'Shared tags':'Related content'}</h2><div class="related-grid">{related.map((item) => <a class="related-card" href={url(entryPath(item))}><span class="eyebrow">{item.collection}</span> {demo && <span class="demo-label">Demo</span>}<h3 data-i18n-skip>{item.data.title}</h3><p>{item.data.description}</p></a>)}</div></section>}
+        <footer class="article-footer" data-pagefind-ignore>
+          <p>Created {dateLabel(data.date)} · Last updated {dateLabel(data.updated)}{data.authors.length > 0 && <> · <span data-i18n-skip>{data.authors.join(', ')}</span></>}</p>
+          {sourceURL && <div class="article-source"><a href={sourceURL}>View source ↗</a><a href={editURL}>Edit on GitHub ↗</a></div>}
+          {(previousURL || nextURL) && <nav class="reading-neighbors" aria-label="Previous and next entries">
+            {previousURL ? <a href={url(previousURL)}><small>← Previous {documentPath?'chapter':'entry'}</small>{demo && <span class="demo-label">Demo</span>}<strong data-i18n-skip>{previousTitle}</strong></a> : <span />}
+            {nextURL && <a href={url(nextURL)}><small>Next {documentPath?'chapter':'entry'} →</small>{demo && <span class="demo-label">Demo</span>}<strong data-i18n-skip>{nextTitle}</strong></a>}
+          </nav>}
+        </footer>
       </article>
       {toc.length > 0 && <aside class="toc" data-pagefind-ignore>
         <details open data-toc>

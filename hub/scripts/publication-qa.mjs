@@ -12,6 +12,7 @@ const fixture = await mkdtemp(path.join(artifacts, 'publication-qa-'));
 const modules = path.join(fixture, 'node_modules');
 const base = '/publication-qa';
 const visible = 'visibilityqa-public';
+const example = 'visibilityqa-example';
 const unlisted = 'visibilityqa-unlisted';
 const draft = 'visibilityqa-draft';
 const privateSlug = 'visibilityqa-private';
@@ -55,6 +56,7 @@ try {
     documents: [{title: 'Hidden chapter marker', path: hiddenChapter + '.md', url: chapterURL(hiddenChapter)}]},
   `[[note:${unlisted}]]\n\n[Draft chapter](${chapterURL(hiddenChapter)})\n\n[Ordinary related note](${publicNote(unlisted)})`));
   await put(`notes/${draft}/index.md`, record(draft, {...note, ...hidden, searchAliases: ['visibilityqadraftsearch']}));
+  await put(`notes/${example}/index.md`, record(example, {...note, demo: true, tags: [visible]}));
   await put(`notes/${unlisted}/index.md`, record(unlisted, {...note, ...direct, searchAliases: ['visibilityqaunlistedsearch']}));
   await put(`notes/${unlisted}/files/child.md`, record('Unlisted inherited chapter'));
   await put(`notes/${draft}/files/child.md`, record('Unpublished inherited chapter'));
@@ -112,6 +114,20 @@ try {
     }
   }
   assert.match(await toRead('publications/index.html'), /visibilityqa-scholarly-public/);
+  // Check the actual generated HTML before any browser scripts run. The two public
+  // notes share a tag, but only one belongs in the default list or reading order.
+  const archive = await toRead('notes/index.html');
+  const cards = archive.match(/<article\b[^>]*\bdata-card\b[^>]*>/g) || [];
+  const cardFor = slug => cards.find(card => card.includes(`data-owner-slug="${slug}"`));
+  assert.match(cardFor(visible), /data-archive-demo="false"/);
+  assert.doesNotMatch(cardFor(visible), /\shidden\b/);
+  assert.match(cardFor(example), /data-archive-demo="true"/);
+  assert.match(cardFor(example), /\shidden\b/);
+  const sampleCount = cards.filter(card => card.includes('data-archive-demo="true"')).length;
+  assert.ok(archive.includes(`data-published-count="${cards.length - sampleCount}"`));
+  assert.ok(archive.includes(`data-example-count="${sampleCount}"`));
+  assert.ok(!(await toRead(`notes/${visible}/index.html`)).includes(publicNote(example)));
+  assert.match(await toRead(`notes/${example}/index.html`), /class="demo-notice"/);
   for (const route of [publicNote(visible), publicResearch(visible), logURL('observation')]) {
     assert.match(await readFile(routeIndex(route), 'utf8'), /data-pagefind-body/);
   }

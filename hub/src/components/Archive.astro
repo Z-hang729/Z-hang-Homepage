@@ -3,10 +3,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import ContentCard from './ContentCard.astro';
 import { url } from '../lib/site';
 import { groupSemesters } from '../lib/notes.mjs';
-import { archiveSearchText } from '../lib/archive';
+import { archiveSearchText, archiveTotals } from '../lib/archive';
 import { EXTRA_UI_TRANSLATIONS } from '../lib/i18n-extra';
 import { READING_TRANSLATIONS } from '../lib/i18n-reading';
-import type { ContentKind, HubEntry } from '../lib/content';
+import { entryPath, getPublicEntries, sortLatest, type ContentKind, type HubEntry } from '../lib/content';
 
 interface Props { kind: ContentKind; entries: HubEntry[]; }
 const { kind, entries } = Astro.props;
@@ -15,7 +15,20 @@ const labels = {
   notes: ['THE OPEN NOTEBOOK', 'Z-hang’s Notes', 'A notebook for thinking clearly. Course notes, derivations, and connections across disciplines.'],
   projects: ['THE WORKSHOP', 'Ideas into tools.', 'Scientific computing, small experiments, and useful things at the intersection of physics and code.'],
 };
-const [eyebrow, title, description] = labels[kind];
+const [eyebrow, title, introduction] = labels[kind];
+const { published, examples } = archiveTotals(entries);
+const description = published ? introduction : examples
+  ? 'This archive currently contains teaching examples only.'
+  : 'This archive has no public entries yet.';
+const noEntries = {
+  research: 'No non-demo research entries yet.',
+  notes: 'No non-demo notes yet.',
+  projects: 'No non-demo projects yet.',
+};
+const scopes = [['published', 'Non-demo'], ['examples', 'Examples'], ['all', 'All']];
+const suggestedNote = kind !== 'notes' && !published
+  ? sortLatest(await getPublicEntries('notes')).find(note => !note.data.demo)
+  : undefined;
 const isResearch = kind === 'research';
 // Resolve only public card text at build time. The browser still loads i18n on demand.
 const translations = { ...EXTRA_UI_TRANSLATIONS, ...READING_TRANSLATIONS };
@@ -36,19 +49,29 @@ const tools = [
     <header class="page-intro">
       <p class="eyebrow">{eyebrow}</p>
       <h1>{title}</h1>
-      <p class="intro-description">{description}</p>
+      <p class="intro-description">{description}{examples > 0 && <> <span>Keyword searches include examples unless you select a scope.</span></>}</p>
       {isResearch && <nav class="archive-tools" aria-label="Research studio tools">
         {tools.map(([label, path]) => <a href={url(path)}>{label}</a>)}
       </nav>}
+      <div class="page-intro-bottom" data-pagefind-ignore>
+        <div class="view-toggle" data-archive-mode role="group" aria-label="Archive scope">
+          {scopes.map(([value, label]) => <button type="button" data-entry-scope={value} aria-controls="archive-results" aria-pressed={value === 'published' ? 'true' : 'false'}>{label}</button>)}
+        </div>
+        <small data-archive-summary data-published-count={published} data-example-count={examples}>
+          <span>Archive totals</span> · <span>{published} non-demo {published === 1 ? 'entry' : 'entries'}</span> · <span>{examples} {examples === 1 ? 'example' : 'examples'}</span>
+        </small>
+      </div>
       <div class="page-intro-bottom">
-        <span class="eyebrow" data-result-count role="status" aria-live="polite">{entries.length} {entries.length === 1 ? 'entry' : 'entries'}</span>
+        <span class="eyebrow" role="status" aria-live="polite" aria-atomic="true">
+          <span>Showing</span> <span data-result-count>{published} {published === 1 ? 'entry' : 'entries'}</span><span data-included-examples hidden></span>
+        </span>
         <div class="view-toggle" role="group" aria-label="Display layout">
           <button type="button" data-view="grid" aria-pressed="true" aria-controls="archive-results">Grid</button>
           <button type="button" data-view="timeline" aria-pressed="false" aria-controls="archive-results" aria-describedby={isResearch ? 'research-timeline-order' : undefined}>Timeline</button>
         </div>
       </div>
     </header>
-    <div class="archive-filter">
+    <div class="archive-filter" data-pagefind-ignore>
       <label class="filter-search">FIND AN ENTRY
         <input type="search" data-filter="title" aria-controls="archive-results"
           placeholder={kind === 'notes' ? 'Title, course, tag…' : 'Title, description, tag…'}
@@ -102,7 +125,12 @@ const tools = [
       <div class="card-grid" id="archive-results" data-cards data-layout="grid">
         {entries.map(entry => <ContentCard entry={entry} archiveSearch={archiveSearchText(entry.data, translations)}/>)}
       </div>
-      <div class="empty-state" data-empty role="status" aria-live="polite" hidden>No entries match these filters.</div>
+      <div class="empty-state" data-empty data-archive-empty role="status" aria-live="polite" hidden={published > 0} data-pagefind-ignore>
+        <span data-empty-message={noEntries[kind]}>{noEntries[kind]}</span>
+        {suggestedNote && <a href={url(entryPath(suggestedNote))}><span>Read course notes</span> · <span data-i18n-skip>{suggestedNote.data.title}</span> →</a>}
+        {!published && !suggestedNote && <a href={url(kind === 'notes' ? '/research/' : '/notes/')}><span>{kind === 'notes' ? 'Research archive' : 'All notes'}</span> →</a>}
+        {examples > 0 && <button type="button" data-browse-examples aria-controls="archive-results">Browse all examples</button>}
+      </div>
     </div>
   </div>
 </BaseLayout>

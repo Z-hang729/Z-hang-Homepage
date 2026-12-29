@@ -9,6 +9,8 @@ const { entry, compact = false, archiveSearch } = Astro.props;
 const d=entry.data;
 const kind=entry.collection;
 const research = kind === 'research';
+// Index examples on their own reading pages, not as hidden text on the default archive.
+const archiveExample = archiveSearch !== undefined && d.demo === true;
 const start = research || archiveSearch !== undefined ? new Date(d.date).toISOString().slice(0, 10) : undefined;
 const researchStart = research ? start : undefined;
 const researchURL = '/research/' + entry.id + '/';
@@ -28,6 +30,7 @@ const coverCandidates = covers.length > 1
   : undefined;
 ---
 <article class:list={['content-card', 'card', {compact}]} data-card data-owner-entry data-owner-kind={kind} data-owner-slug={entry.id}
+  data-archive-demo={archiveSearch !== undefined ? String(archiveExample) : undefined} hidden={archiveExample} data-pagefind-ignore={archiveExample ? 'all' : undefined}
   data-archive-search={archiveSearch} data-archive-start={archiveSearch !== undefined ? start : undefined}
   data-research-start={researchStart} data-category={d.category || kind} data-semester={d.semester || ''} data-year={String(d.year || (d.updated instanceof Date ? d.updated.getUTCFullYear() : d.updated)).slice(0,4)} data-subject={d.category || ''} data-course={d.course || ''} data-status={d.status || ''} data-tags={d.tags.join('|')} data-title={d.title.toLowerCase()}>
   {!compact && <a class="card-cover" data-owner-image="cover" data-owner-image-url={d.cover||''} href={url(`/${kind}/${entry.id}/`)} tabindex="-1" aria-hidden="true">

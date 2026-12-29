@@ -204,6 +204,11 @@ test('Counts and dates switch display language and restore their exact source te
   const samples = [
     ['3 entries', '3 条记录'],
     ['1 entry', '1 条记录'],
+    ['0 non-demo entries', '0 条非示例'],
+    ['1 non-demo entry', '1 条非示例'],
+    [' (including 1 example)', ' （其中 1 条示例）'],
+    [' (including 2 examples)', ' （其中 2 条示例）'],
+    ['No non-demo entries match these filters.', '没有符合筛选条件的非示例条目。'],
     ['3 of 8 files', '3 / 8 个文件'],
     ['Oct 06, 2026', '2026 年 10 月 6 日'],
     ['2026 Spring', '2026 年春季'],

@@ -8,6 +8,7 @@ import crypto from 'node:crypto';
 // Only the disposable site copy is saved by this test. Never use a real owner
 // browser profile or publish its fixtures to the main website / GitHub.
 const root = process.cwd();
+const archiveOnly = process.argv.includes('--archive-only');
 const qa = path.join(root, '.local', 'qa');
 const isolated = path.join(root, '.local', `owner-browser-site-${Date.now()}`);
 const portReservation = createServer();
@@ -85,7 +86,20 @@ try {
   assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), true, 'Public mobile overflow');
   assert.equal(await evaluate(`Boolean(document.querySelector('.owner-toolbar,.owner-inline-trigger,.owner-card-controls'))`), false);
   await screenshot('phase2-public-mobile'); results.checks.push('Visitor desktop/mobile has no editing controls or page overflow');
-  await width(1440); await go('/owner/');
+  const cards = "[...document.querySelectorAll('[data-owner-archive] [data-cards] > [data-card]')]";
+  const visitorArchives = async () => {
+    for (const kind of ['research', 'notes', 'projects']) {
+      await go('/' + kind + '/');
+      assert.equal(await evaluate(`Boolean(document.querySelector('body.owner-active,.owner-toolbar,.owner-card-controls,.owner-archive-controls'))`), false, kind + ' has no visitor editing controls');
+      assert.equal(await evaluate(`document.querySelector('[data-entry-scope="published"]')?.getAttribute('aria-pressed')`), 'true');
+      assert.equal(await evaluate(`${cards}.length > 0 && ${cards}.every(card =>
+        card.dataset.archiveDemo === String(Boolean(card.querySelector('.demo-tag'))) &&
+        card.checkVisibility() === (card.dataset.archiveDemo === 'false'))`), true, kind + ' defaults to non-demo cards');
+    }
+  };
+  await width(1440);
+  if (archiveOnly) await visitorArchives();
+  await go('/owner/');
   await until(`Boolean(document.querySelector('[data-owner-local-login]'))`);
   // The development server may be optimizing dependencies during the first
   // lazy import. Wait for the real bootstrap readiness signal before input.
@@ -94,6 +108,61 @@ try {
   await until(`document.querySelector('[data-owner-workspace]')?.hidden===false && Boolean(document.querySelector('.owner-toolbar'))`, 'Local sign in');
   assert.equal(await evaluate(`document.querySelector('.owner-mode-label').textContent`), 'LOCAL EDIT');
   await screenshot('phase2-owner-workspace'); results.checks.push('Local workspace explicitly identifies local mode');
+  if (archiveOnly) {
+    // Activate the actual local editor in the disposable site. No save to disk.
+    for (const kind of ['research', 'notes', 'projects']) {
+      await go('/' + kind + '/');
+      await until(`Boolean(document.querySelector('body.owner-active .owner-archive-controls')) &&
+        ${cards}.every(card => card.querySelector('.owner-card-controls button')?.checkVisibility())`, kind + ' has visible edit controls for every card');
+      const order = await evaluate(`${cards}.map(card => ({slug:card.dataset.ownerSlug, date:card.dataset.archiveStart}))`);
+      assert(order.length > 0);
+      await click('Timeline', "document.querySelector('[data-owner-archive]')");
+      await until(`document.querySelector('[data-cards]').dataset.layout === 'timeline'`);
+      assert.deepEqual(await evaluate(`${cards}.filter(card => card.checkVisibility()).map(card => card.dataset.ownerSlug)`),
+        [...order].sort((a, b) => b.date.localeCompare(a.date)).map(card => card.slug), kind + ' timeline shows every entry in date order');
+      await click('Grid', "document.querySelector('[data-owner-archive]')");
+      assert.deepEqual(await evaluate(`${cards}.filter(card => card.checkVisibility()).map(card => card.dataset.ownerSlug)`),
+        order.map(card => card.slug), kind + ' restores the original grid');
+    }
+    // Changing display order must leave the body alone, including on CRLF checkouts.
+    const examples = await evaluate(`${cards}.filter(card => card.dataset.archiveDemo === 'true').map(card => card.dataset.ownerSlug)`);
+    const checkOrderEdit = async extension => {
+      const project = slug => path.join(isolated, 'src/content/projects', slug, 'index.' + extension);
+      const example = examples.find(slug => existsSync(project(slug)));
+      assert(example, 'Expected an editable .' + extension + ' example');
+      const original = hash(project(example));
+      const edit = `document.querySelector('[data-card][data-owner-slug="${example}"] .owner-card-controls button')`;
+      const openExample = async () => {
+        await evaluate(`${edit}.focus(); ${edit}.click()`);
+        await until(`${activeDialog}?.getAttribute('aria-label')?.startsWith('Edit ')`, 'Demo editor opens after reordering');
+      };
+      const closed = `!document.querySelector('dialog[open]') && document.activeElement === ${edit}`;
+      const displayOrder = `[...${activeDialog}.querySelectorAll('label')].find(node => node.querySelector('span')?.textContent === 'Display order').querySelector('input').value`;
+      await openExample();
+      const originalOrder = await evaluate(displayOrder);
+      const draftOrder = String(Number(originalOrder) + 1);
+      await fill('Display order', draftOrder);
+      await click('Save to draft', activeDialog);
+      await until(`${closed} && document.querySelector('[data-owner-change-count]').textContent === '1 changes'`, 'Draft staged and focus returned to Edit');
+      await openExample();
+      assert.equal(await evaluate(displayOrder), draftOrder);
+      await click('Close', activeDialog);
+      await until(closed, 'Editor closed and focus restored');
+      await click('Undo', "document.querySelector('.owner-toolbar')");
+      await until(`document.querySelector('[data-owner-change-count]').textContent === '0 changes'`, 'Display order edit undone');
+      await openExample();
+      assert.equal(await evaluate(displayOrder), originalOrder);
+      await click('Close', activeDialog);
+      await until(closed, 'Focus restored after verifying Undo');
+      assert.equal(hash(project(example)), original, 'Draft leaves the original .' + extension + ' file unchanged');
+    };
+    await checkOrderEdit('md');
+    await checkOrderEdit('mdx');
+    await click('Exit', "document.querySelector('.owner-toolbar')");
+    await until(`location.pathname === '/' && document.readyState === 'complete' && !sessionStorage.getItem('zh-owner-active')`, 'Exit local editor');
+    await visitorArchives();
+    results.checks.push('All archives isolate visitors before and after local editing, retain controls and sorting, and allow staging and undoing an example display order');
+  } else {
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXioAAAAASUVORK5CYII=', 'base64');
   // The focused mode uses the same browser and normal save workflow.
   if (!process.argv.includes('--research-folder')) {
@@ -335,6 +404,7 @@ try {
   await go(publicLogPath);
   assert.equal(await evaluate(`Boolean(document.querySelector('#frames')) && Boolean(document.querySelector('img[src="${researchUploads}/Figures/plot.png"]')) && Boolean(document.querySelector('a[href="${researchUploads}/logs/${logName}"]'))`), true, 'Canonical log keeps its section anchor, figure and original link');
   results.checks.push('A real Research folder picker stages one timeline entry, preserves original bytes, and keeps withheld logs out of the isolated public site');
+  }
 
   assert.equal(results.errors.length, 0, JSON.stringify(results.errors));
   assert.equal(results.badResponses.length, 0, JSON.stringify(results.badResponses));

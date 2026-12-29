@@ -1,6 +1,24 @@
 export const normalizeArchiveText = (value: string) =>
   value.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
 
+export type ArchiveScope = 'published' | 'examples' | 'all';
+
+// The input is the discoverable collection from getPublicEntries, never direct routes.
+export function archiveTotals(entries: { data: { demo: boolean } }[]) {
+  const examples = entries.filter(entry => entry.data.demo).length;
+  return { published: entries.length - examples, examples };
+}
+
+// Old shared searches covered both kinds. A deliberate scope always takes priority.
+export function archiveScope(catalog: string | null, query: string, owner: boolean): ArchiveScope {
+  if (catalog === 'published' || catalog === 'examples' || catalog === 'all') return catalog;
+  return query.trim() || owner ? 'all' : 'published';
+}
+
+export function inArchiveScope(scope: ArchiveScope, demo: boolean) {
+  return scope === 'all' || (scope === 'examples') === demo;
+}
+
 type CardText = {
   title: string;
   description: string;
