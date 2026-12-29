@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import '../styles/profile.css';
 import {profile,url} from '../lib/site';
 import { displayImagePath, displayImages } from '../lib/display-images';
 const avatar = (await displayImages(profile.avatar, 'avatar'))[0];

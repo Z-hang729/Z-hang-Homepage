@@ -1,1 +1,3 @@
 *.pdf binary
+# Preserve Adobe's release license files byte for byte, including upstream line endings.
+public/fonts/OFL-source-*.md -text whitespace=cr-at-eol,-blank-at-eol

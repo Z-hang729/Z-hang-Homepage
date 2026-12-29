@@ -1,0 +1,78 @@
+---
+import surface from '../assets/photosphere.webp?url';
+---
+<!-- The alternate drawings use the same local palette, disk and optical elements.
+     Keep these definitions outside both stages so hiding Wind never hides them. -->
+<svg class="optical-definitions" width="0" height="0" aria-hidden="true" focusable="false">
+  <defs>
+    <radialGradient id="obs-warm">
+      <stop stop-color="#ffe3a3"/><stop offset=".24" stop-color="#ff9136" stop-opacity=".82"/>
+      <stop offset=".56" stop-color="#fd460d" stop-opacity=".31"/><stop offset="1" stop-color="#ec2905" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="obs-cool">
+      <stop stop-color="#dcffff"/><stop offset=".3" stop-color="#60f5ff" stop-opacity=".7"/>
+      <stop offset="1" stop-color="#008dff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="obs-light" cx=".65" cy=".39" r=".65">
+      <stop stop-color="#fff1aa"/><stop offset=".62" stop-color="#fa7910"/><stop offset=".96" stop-color="#a21708"/><stop offset="1" stop-color="#ffe797"/>
+    </radialGradient>
+    <radialGradient id="obs-globe" cx=".17" cy=".31" r=".8">
+      <stop stop-color="#cef8ff"/><stop offset=".32" stop-color="#4dbbda"/><stop offset=".7" stop-color="#144774"/><stop offset="1" stop-color="#030b1a"/>
+    </radialGradient>
+    <linearGradient id="obs-trail">
+      <stop stop-color="#ffb465"/><stop offset=".33" stop-color="#ff9450"/><stop offset=".6" stop-color="#f4d5b1"/>
+      <stop offset=".85" stop-color="#77f8fa"/><stop offset="1" stop-color="#56cdfd" stop-opacity=".12"/>
+    </linearGradient>
+    <linearGradient id="obs-tail">
+      <stop stop-color="#a0faff"/><stop offset=".22" stop-color="#52dcfa"/><stop offset="1" stop-color="#379aff" stop-opacity=".15"/>
+    </linearGradient>
+    <linearGradient id="obs-stream" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#3286cf" stop-opacity="0"/><stop offset=".5" stop-color="#65e8ff" stop-opacity=".8"/><stop offset="1" stop-color="#3286cf" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="obs-arch">
+      <stop stop-color="#e84215"/><stop offset=".35" stop-color="#ffbd69"/><stop offset=".65" stop-color="#fff9ca"/><stop offset="1" stop-color="#ff6d20"/>
+    </linearGradient>
+    <pattern id="obs-grid" width="38" height="38" patternUnits="userSpaceOnUse">
+      <path d="M38 0H0V38" stroke="#5bc6fa" stroke-opacity=".09" fill="none"/>
+      <circle cx="1" cy="1" r=".8" fill="#86d2fa" opacity=".16"/>
+    </pattern>
+    <pattern id="obs-stars" width="197" height="155" patternUnits="userSpaceOnUse" fill="#badcff">
+      <circle cx="4" cy="57" r="1"/><circle cx="71" cy="134" r=".65"/><circle cx="119" cy="11" r="1.1"/>
+      <circle cx="171" cy="95" r=".9"/><circle cx="131" cy="72" r=".6"/><circle cx="89" cy="68" r=".7"/>
+      <circle cx="98" cy="113" r=".7"/><circle cx="154" cy="36" r=".6"/>
+    </pattern>
+    <g id="obs-sky">
+      <path fill="url(#obs-grid)" d="M0 0H760V434H0Z"/>
+      <path fill="url(#obs-stars)" opacity=".5" d="M0 0H760V434H0Z"/>
+      <g fill="none" stroke="#9bd8ed" opacity=".5">
+        <path d="M19 38V19H38M722 19H741V38M741 396V415H722M38 415H19V396"/>
+        <path d="M379 13v13m-6-7h13M379 408v13m-6-7h13M14 217h11m710 0h11"/>
+      </g>
+    </g>
+    <marker id="obs-flow" orient="auto-start-reverse" markerWidth="8" markerHeight="8" refX="5.5" refY="3" markerUnits="userSpaceOnUse">
+      <path d="m0 0 7 3-7 3 2-3Z" fill="#a0fbff"/>
+    </marker>
+    <marker id="obs-ion" orient="auto-start-reverse" markerWidth="9" markerHeight="9" refX="6" refY="3" markerUnits="userSpaceOnUse">
+      <path d="m0 0 8 3-8 3 2-3Z" fill="#ffe1ad"/>
+    </marker>
+    <clipPath id="obs-limb"><circle r="100"/></clipPath>
+    <g id="obs-sun">
+      <circle r="203" fill="url(#obs-warm)"/>
+      <circle r="137" fill="url(#obs-warm)"/>
+      <circle r="100" fill="url(#obs-light)"/>
+      <image x="-100" y="-100" width="200" height="200" href={surface} clip-path="url(#obs-limb)" opacity=".92"/>
+      <circle r="100" fill="none" stroke="#ffd87c" stroke-width=".85"/>
+      <circle r="101" fill="none" stroke="#ff6a26" stroke-width="2.7" opacity=".42"/>
+    </g>
+    <g id="obs-earth">
+      <circle r="55" fill="url(#obs-cool)" opacity=".4"/>
+      <circle r="25" fill="url(#obs-globe)" stroke="#7cf7fc" stroke-width="1.1"/>
+      <g fill="#eaffff" opacity=".38">
+        <path d="M-24 -3Q-20 -15 -13 -20L-10 -18 -14 -14 -9 -13 -11 -9 -8 -7 -11 -3 -6 1 -8 6 -11 6 -15 12 -16 19 -22 10 -20 4Z"/>
+        <path d="M-2 -24L9 -21 12 -17 4 -17 5 -13 0 -12 -4 -17 -8 -19Z"/>
+      </g>
+      <path d="M-19 -16Q4 -29 7 -4T-8 23Q20 14 22 5T17 -16Q-2 -32 -19 -16" fill="#01071b" opacity=".5"/>
+      <path d="M-16 20A25 25 0 0 1 -6 -24" fill="none" stroke="#eaffff" stroke-width="1.5"/>
+    </g>
+  </defs>
+</svg>

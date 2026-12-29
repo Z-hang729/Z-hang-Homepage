@@ -1,0 +1,45 @@
+.profile-page {
+  display: grid; grid-template-columns: minmax(200px, 1fr) minmax(0, 2.1fr);
+  align-items: start; gap: clamp(2.2rem, 6vw, 6rem); padding: 1.5rem 0;
+}
+.profile-aside {
+  position: sticky; top: calc(var(--header-height) + 1.5rem);
+  padding: clamp(1.25rem, 2.4vw, 2.1rem); border: 1px solid var(--line); border-radius: var(--radius);
+  color: var(--secondary); background: linear-gradient(165deg, var(--accent-soft), var(--surface) 56%); box-shadow: var(--shadow);
+}
+.profile-aside .monogram {
+  display: grid; place-items: center; width: min(148px, 62%); aspect-ratio: 1; margin-bottom: 1.6rem;
+  border-radius: 50%; border: 1px solid var(--edge);
+  object-fit: cover; box-shadow: 0 0 0 7px var(--surface), 0 0 0 8px var(--edge);
+  font: 4rem var(--font-serif); color: var(--accent);
+}
+.profile-body section { padding-bottom: 1.5rem; margin-bottom: 2.2rem; border-bottom: 1px solid var(--line); }
+.profile-body h2 { font-weight: 400; margin-bottom: 1rem; }
+.profile-body p:not(.eyebrow) { font: 400 1.12rem/1.7 var(--font-serif); }
+.education-item {
+  display: flex; align-items: baseline; justify-content: space-between; gap: .5rem 1.5rem; flex-wrap: wrap;
+  border-inline-start: 1px solid var(--line); margin: 0; position: relative; padding: .75rem 0 .75rem 1.35rem;
+}
+.education-item::before { content: ""; position: absolute; top: 1.25rem; left: -5px; width: 9px; height: 9px; background: var(--solar); border-radius: 50%; }
+.education-item h3 { margin: 0; font-size: 1.2rem; }
+.education-item p { margin: .3rem 0 0; color: var(--secondary); }
+.education-item time { color: var(--muted); font: .85rem var(--font-mono); }
+.cv-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin-top: 1.4rem; }
+.cv-body a { color: var(--accent); text-underline-offset: .2em; text-decoration: underline; }
+@media screen and (min-width: 961px) {
+  .container.cv-document { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr); align-items: start; gap: clamp(2rem, 5vw, 5rem); padding-top: 3.5rem; }
+  .cv-document .page-intro { position: sticky; top: calc(var(--header-height) + 2rem); padding: 1.5rem 0; border-top: 2px solid var(--solar); }
+  .cv-document .cv-body { padding-top: 1.5rem; }
+}
+@media (max-width: 740px) {
+  .profile-page { display: block; padding-top: 0; }
+  .profile-aside { position: static; margin-bottom: 2rem; }
+  .profile-aside .monogram { width: 98px; }
+  .education-item { flex-direction: column; }
+}
+@media print {
+  .profile-body section { padding-bottom: .2rem; }
+  .profile-body p:not(.eyebrow) { font-size: 10.5pt; }
+  .profile-page { display: block; }
+  .profile-aside { position: static; }
+}

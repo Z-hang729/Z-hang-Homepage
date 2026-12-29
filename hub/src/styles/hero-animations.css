@@ -1,420 +1,115 @@
+@import "./optics-font.css";
+
 .hero-animation-library {
-  width: calc(100% + 35px);
-  margin-left: -5px;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-}
-
-.hero-animation-stage {
-  min-height: 430px;
-  max-width: 100%;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: center;
+  --frame-edge: color-mix(in srgb, var(--edge) 70%, var(--line));
   position: relative;
-}
-
-.hero-animation-stage .magnetosphere-visual {
-  width: 100%;
-  max-width: 100%;
+  border: 1px solid var(--frame-edge);
+  border-radius: 19px;
+  background: linear-gradient(122deg, var(--raised), var(--surface) 42%);
+  box-shadow: 0 18px 50px -24px #02092366, inset 0 1px var(--light-edge);
   min-width: 0;
-  margin-left: 0;
-  grid-area: 1 / 1;
 }
-
-.hero-animation-stage.is-dynamic .magnetosphere-visual {
-  display: none;
+.optical-definitions { position: absolute; pointer-events: none; }
+.hero-instrument, .hero-scene-heading { display: flex; align-items: center; gap: 9px; }
+.hero-instrument {
+  padding: 9px 16px 9px 21px;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--frame-edge);
 }
-
-.hero-animation-dynamic {
-  grid-area: 1 / 1;
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  display: none;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: center;
-}
-
-.hero-animation-stage.is-dynamic .hero-animation-dynamic:not([hidden]) {
-  display: grid;
-}
-
-.hero-animation-dynamic[hidden] {
-  display: none;
-}
-
-@supports selector(:has(*)) {
-  .hero-animation-stage.is-dynamic:not(:has(.hero-animation-dynamic:not([hidden]) svg)) .magnetosphere-visual {
-    display: block;
-  }
-
-  .hero-animation-stage.is-dynamic .hero-animation-dynamic:not([hidden]):not(:has(svg)) {
-    display: none;
-  }
-}
-
-.hero-animation-scene,
-.hero-animation-dynamic svg,
-.hero-animation-stage .magnetosphere-visual svg {
-  display: block;
-  width: 100%;
-  max-width: 100%;
-  height: auto;
-}
-
-.hero-animation-picker {
-  border-top: 1px solid var(--line);
-  padding-top: 10px;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.hero-animation-picker-label {
-  margin: 0 0 7px;
+.hero-scene-heading {
   color: var(--muted);
-  font: 10px/1.4 var(--font-mono);
-  letter-spacing: 0.11em;
+  font: 500 .74rem/1.4 var(--font-mono);
+  letter-spacing: .07em;
   text-transform: uppercase;
-  overflow-wrap: break-word;
 }
-
-.hero-animation-options {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  min-width: 0;
-  max-width: 100%;
+.hero-scene-heading::before {
+  content: ""; width: 8px; height: 8px; flex: none;
+  border-radius: 50%; background: var(--solar); box-shadow: 0 0 11px var(--solar);
 }
-
+.hero-scene-heading span { white-space: nowrap; }
+.hero-scene-heading [data-scene-number] { color: var(--solar-text); }
+.hero-scene-heading strong { color: var(--ink); border-left: 1px solid var(--edge); padding-left: 12px; margin-left: 4px; }
+[data-hero-motion-toggle] {
+  min-height: 36px; padding: 5px 11px; font: 600 .87rem var(--font-sans);
+  color: var(--accent); border-color: var(--line); background: var(--quiet);
+}
+[data-hero-motion-toggle]::before { content: ""; width: 7px; height: 10px; border-inline: 2px solid; }
+[data-hero-motion-toggle][aria-pressed="true"]::before {
+  width: 0; height: 0; border: solid transparent; border-width: 5px 0 5px 8px; border-left-color: currentColor;
+}
+[data-hero-motion-toggle][aria-disabled="true"] { color: var(--muted); }
+[data-hero-motion-toggle][aria-disabled="true"]::before { display: none; }
+.hero-animation-stage {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  aspect-ratio: 760/434;
+  overflow: hidden;
+  background: radial-gradient(ellipse 52% 70% at 0% 50%, #63231385, transparent),
+    radial-gradient(ellipse 46% 76% at 80% 55%, #0b223b, transparent),
+    linear-gradient(130deg, #100e1a, #060b17 54%, #050a14);
+}
+.hero-animation-stage > div { grid-area: 1 / 1; }
+.hero-animation-stage svg { display: block; width: 100%; height: 100%; }
+.optical-labels, .optical-mark {
+  font: 500 12px var(--font-mono); letter-spacing: .075em;
+  fill: #d7e8f7; paint-order: stroke; stroke: #071224; stroke-width: 3px;
+}
+.optical-labels path { stroke: #90bcde; fill: none; stroke-width: .8; }
+.optical-mark { font-size: 15px; font-weight: 600; }
+.hero-legend { padding: 14px 20px 12px; border-top: 1px solid var(--frame-edge); }
+.hero-legend p { margin: 0; }
+[data-scene-description] { font: 400 1.01rem/1.4 var(--font-serif); color: var(--ink); }
+.hero-legend .hero-animation-note { color: var(--muted); font-size: .86rem; margin-top: 3px; }
+.hero-animation-picker { padding: 0 18px 16px; }
+.hero-animation-options { display: flex; flex-wrap: wrap; gap: 6px; }
 .hero-animation-option {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 24px;
-  max-width: 100%;
-  margin: 0;
-  border: 0;
-  padding: 3px 2px;
-  background: transparent;
-  color: var(--muted);
-  font: 10px/1.4 var(--font-mono);
-  text-align: left;
-  white-space: nowrap;
-  cursor: pointer;
-  appearance: none;
-  box-sizing: border-box;
-  touch-action: manipulation;
-  transition: color 150ms ease;
+  max-width: 100%; display: inline-flex; align-items: center; gap: 7px; justify-content: center;
+  font: 500 .885rem/1.2 var(--font-sans); padding: 6px 11px; min-height: 36px;
+  border-radius: 7px; border: 1px solid var(--line); background: var(--quiet); color: var(--secondary);
 }
-
-.hero-animation-option:hover,
-.hero-animation-option:focus-visible,
+.hero-animation-option:hover { color: var(--accent); border-color: var(--edge); }
 .hero-animation-option[aria-pressed="true"] {
-  color: var(--accent);
+  background: color-mix(in srgb, var(--surface) 89%, var(--solar));
+  color: var(--solar-text); border-color: var(--solar);
 }
-
-.hero-animation-dot {
-  flex-shrink: 0;
-  width: 5px;
-  height: 5px;
-  border: 1px solid currentColor;
-  border-radius: 50%;
+.hero-animation-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; border: 1px solid; }
+.hero-animation-option[aria-pressed="true"] .hero-animation-dot { background: currentColor; }
+.hero-animation-status { margin: 12px 0 0; color: var(--solar-text); font-size: .92rem; }
+.hero-animation-library:not(.has-scene-message) .hero-animation-status {
+  position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%);
 }
-
-.hero-animation-option[aria-pressed="true"] .hero-animation-dot {
-  background: currentColor;
+@keyframes solar-flow { to { stroke-dashoffset: -348; } }
+@keyframes flare-pulse { to { opacity: .48; } }
+@keyframes scene-wake { from { opacity: .72; } }
+@keyframes stage-signal { 0%, 20% { opacity: 1; } 33%, 90% { opacity: .38; } }
+@media (min-width: 721px) and (prefers-reduced-motion: no-preference) {
+  .hero-animation-library:not(.is-motion-paused) .hero-animation-scene { animation: scene-wake .32s ease-out; }
+  .wind-particles, .scene-animated.flow { animation: solar-flow 14s linear infinite; }
+  .scene-animated.pulse { animation: flare-pulse 2.8s ease-in-out alternate infinite; }
+  .scene-animated.signal { animation: stage-signal 8s ease-in-out infinite; animation-delay: var(--delay); }
+  .is-motion-paused .hero-animation-stage *, .reduced-motion * { animation-play-state: paused !important; }
 }
-
-.hero-animation-library [data-hero-motion-toggle] {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  gap: 5px;
-  min-height: 24px;
-  max-width: 100%;
-  margin: 0;
-  border: 1px solid var(--line);
-  border-radius: 2px;
-  padding: 2px 8px;
-  background: transparent;
-  color: var(--muted);
-  font: 10px/1.4 var(--font-mono);
-  letter-spacing: 0.06em;
-  text-align: left;
-  white-space: nowrap;
-  cursor: pointer;
-  appearance: none;
-  box-sizing: border-box;
-  touch-action: manipulation;
-  transition: color 150ms ease, border-color 150ms ease;
-}
-
-.hero-animation-library [data-hero-motion-toggle][hidden] {
-  display: none;
-}
-
-.hero-animation-library [data-hero-motion-toggle][inert] {
-  visibility: hidden;
-}
-
-.hero-animation-options + [data-hero-motion-toggle],
-.hero-animation-status + [data-hero-motion-toggle],
-.hero-animation-note + [data-hero-motion-toggle],
-.hero-animation-library [data-hero-motion-toggle] + .hero-animation-options {
-  margin-top: 7px;
-}
-
-.hero-animation-library [data-hero-motion-toggle]:hover:not(:disabled):not([aria-disabled="true"]),
-.hero-animation-library [data-hero-motion-toggle]:focus-visible:not(:disabled):not([aria-disabled="true"]),
-.hero-animation-library [data-hero-motion-toggle][aria-pressed="true"]:not(:disabled):not([aria-disabled="true"]) {
-  color: var(--accent);
-  border-color: currentColor;
-}
-
-.hero-animation-library [data-hero-motion-toggle]:disabled,
-.hero-animation-library [data-hero-motion-toggle][aria-disabled="true"] {
-  color: var(--muted);
-  border-color: var(--line);
-  background: transparent;
-  opacity: 0.65;
-  cursor: not-allowed;
-}
-
-.hero-animation-option:focus-visible,
-.hero-animation-library [data-hero-motion-toggle]:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: 2px;
-}
-
-.hero-animation-status,
-.hero-animation-note {
-  margin: 5px 0 0;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.5;
-  overflow-wrap: break-word;
-}
-
-.hero-animation-note {
-  font: 10px/1.5 var(--font-mono);
-}
-
-.hero-animation-scene .scene-field,
-.hero-animation-scene .scene-field path,
-.hero-animation-scene .scene-wave,
-.hero-animation-scene .scene-wave-secondary {
-  fill: none;
-  stroke: #5ea3a2;
-  stroke-width: 1.15;
-  stroke-linecap: round;
-}
-
-.hero-animation-scene .scene-field {
-  opacity: 0.75;
-}
-
-.hero-animation-scene .scene-solar {
-  fill: #c98354;
-  stroke: #c98354;
-  stroke-width: 1.4;
-}
-
-.hero-animation-scene .scene-earth,
-.hero-animation-scene .scene-knowledge {
-  fill: var(--bg);
-  stroke: #508d90;
-  stroke-width: 1.4;
-}
-
-.hero-animation-scene .scene-earth-axis,
-.hero-animation-scene .scene-grid-line,
-.hero-animation-scene .scene-polarization-ring,
-.hero-animation-scene .scene-wave-secondary {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 0.8;
-  opacity: 0.42;
-}
-
-.hero-animation-scene .scene-accent,
-.hero-animation-scene .scene-accent path,
-.hero-animation-scene .scene-accent circle,
-.hero-animation-scene .scene-reconnection,
-.hero-animation-scene .scene-flare-burst,
-.hero-animation-scene .scene-polarization {
-  fill: none;
-  stroke: #c98354;
-  stroke-width: 1.1;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.hero-animation-scene .scene-reconnection circle,
-.hero-animation-scene .scene-polarization circle {
-  fill: var(--bg);
-}
-
-.hero-animation-scene .scene-cme-cloud {
-  fill: rgba(94, 163, 162, 0.08);
-  stroke: #5ea3a2;
-  stroke-width: 1.2;
-}
-
-.hero-animation-scene .scene-particles circle,
-.hero-animation-scene .scene-flare-burst circle,
-.hero-animation-scene .scene-knowledge {
-  fill: #c98354;
-}
-
-.hero-animation-scene .scene-label,
-.hero-animation-scene .scene-caption,
-.hero-animation-scene .scene-pipeline-labels,
-.hero-animation-scene .scene-workflow-labels,
-.hero-animation-scene .scene-metric {
-  fill: currentColor;
-  font: 10px var(--font-mono);
-  letter-spacing: 1.6px;
-}
-
-.hero-animation-scene .scene-caption {
-  opacity: 0.4;
-  font-size: 9px;
-  letter-spacing: 0.8px;
-}
-
-.hero-animation-scene .scene-pipeline rect,
-.hero-animation-scene .scene-workflow rect {
-  fill: var(--surface);
-  stroke: #5ea3a2;
-  stroke-width: 1;
-}
-
-.hero-animation-scene .scene-pipeline-arrows,
-.hero-animation-scene .scene-workflow path {
-  fill: none;
-  stroke: #c98354;
-  stroke-width: 1.15;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.hero-animation-scene .scene-pipeline-labels,
-.hero-animation-scene .scene-workflow-labels {
-  font-size: 9px;
-  letter-spacing: 1px;
-}
-
-.hero-animation-scene .scene-metric path {
-  stroke: currentColor;
-  stroke-width: 1;
-  opacity: 0.45;
-}
-
-.hero-animation-scene .scene-animated {
-  animation: hero-scene-drift 5s ease-in-out infinite alternate;
-}
-
-.hero-animation-scene .scene-cme-cloud {
-  animation: hero-scene-float 6s ease-in-out infinite alternate;
-}
-
-.hero-animation-library.is-motion-paused .wind-particles,
-.hero-animation-library.is-motion-paused .magnetosphere-visual .wind-particles,
-.hero-animation-library.is-motion-paused .scene-animated,
-.hero-animation-library.is-motion-paused .scene-cme-cloud,
-.hero-animation-stage.is-motion-paused .wind-particles,
-.hero-animation-stage.is-motion-paused .magnetosphere-visual .wind-particles,
-.hero-animation-stage.is-motion-paused .scene-animated,
-.hero-animation-stage.is-motion-paused .scene-cme-cloud,
-.hero-animation-dynamic.reduced-motion .scene-animated,
-.hero-animation-dynamic.reduced-motion .scene-cme-cloud {
-  animation: none;
-  animation-play-state: paused;
-}
-
-@keyframes hero-scene-drift {
-  from { transform: translateX(-3px); opacity: 0.72; }
-  to { transform: translateX(5px); opacity: 1; }
-}
-
-@keyframes hero-scene-float {
-  from { transform: translateX(0) scale(0.98); opacity: 0.68; }
-  to { transform: translateX(16px) scale(1.02); opacity: 1; }
-}
-
-@media (max-width: 850px) {
-  .hero-animation-library {
-    width: 100%;
-    max-width: 100%;
-    margin-left: 0;
-  }
-}
-
 @media (max-width: 720px) {
-  .hero-animation-library:not(:has([data-hero-motion-toggle]:not([inert]))) .magnetosphere-visual .wind-particles,
-  .hero-animation-library:not(:has([data-hero-motion-toggle]:not([inert]))) .wind-particles,
-  .hero-animation-library:not(:has([data-hero-motion-toggle]:not([inert]))) .scene-animated,
-  .hero-animation-library:not(:has([data-hero-motion-toggle]:not([inert]))) .scene-cme-cloud {
-    animation: none;
-    animation-play-state: paused;
-  }
-
-  .hero-animation-stage {
-    min-height: clamp(200px, 64vw, 430px);
-  }
-
+  .hero-instrument { padding: 7px 10px 7px 14px; }
+  .hero-scene-heading { font-size: .7rem; gap: 5px; }
+  .hero-scene-heading strong { padding-left: 8px; margin-left: 2px; }
+  [data-hero-motion-toggle] { min-height: 34px; padding-inline: 8px; font-size: .82rem; }
+  .hero-legend { padding: 12px 14px 10px; }
+  [data-scene-description] { font-size: .98rem; }
+  .hero-animation-picker { padding: 0 0 8px; }
   .hero-animation-options {
-    gap: 4px 8px;
+    overflow-x: auto; flex-wrap: nowrap; padding: 5px 14px 9px; scroll-padding-inline: 14px;
+    scrollbar-width: thin; scrollbar-color: var(--edge) transparent; overscroll-behavior-inline: contain;
   }
-
-  .hero-animation-option {
-    min-height: 32px;
-    padding: 4px 3px;
-    font-size: 11px;
-    white-space: normal;
-    overflow-wrap: break-word;
-  }
-
-  .hero-animation-library [data-hero-motion-toggle] {
-    flex-shrink: 1;
-    min-height: 32px;
-    padding: 4px 9px;
-    font-size: 11px;
-    white-space: normal;
-    overflow-wrap: break-word;
-  }
+  .hero-animation-option { flex: none; min-height: 40px; }
+  .hero-animation-status { margin: 6px 14px; }
+  .hero-animation-stage .optical-labels { display: none; }
+  .optical-mark { font-size: 20px; letter-spacing: 0; }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .hero-animation-library .hero-animation-stage .magnetosphere-visual .wind-particles,
-  .hero-animation-stage .wind-particles,
-  .hero-animation-scene .scene-animated,
-  .hero-animation-scene .scene-cme-cloud {
-    animation: none;
-    animation-play-state: paused;
-  }
-
-  .hero-animation-option,
-  .hero-animation-library [data-hero-motion-toggle] {
-    transition: none;
-  }
+@media (max-width: 365px) {
+  .hero-scene-heading { letter-spacing: 0; }
+  .hero-scene-heading span { display: none; }
+  .hero-scene-heading strong { border: 0; padding: 0; }
 }
-
-html[data-language="zh-CN"] .hero-animation-picker-label,
-html[data-language="zh-CN"] .hero-animation-option,
-html[data-language="zh-CN"] .hero-animation-library [data-hero-motion-toggle],
-html[data-language="zh-CN"] .hero-animation-status,
-html[data-language="zh-CN"] .hero-animation-note,
-html[data-language="zh-CN"] .hero-animation-scene text,
-html[data-language="zh-CN"] .magnetosphere-visual text {
-  font-family: var(--font-chinese);
-  letter-spacing: 0.08em;
-}
-

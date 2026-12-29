@@ -1,5 +1,6 @@
 ---
 import Magnetosphere from './Magnetosphere.astro';
+import SolarOptics from './SolarOptics.astro';
 import { DEFAULT_HERO_ANIMATION, HERO_ANIMATIONS } from '../lib/hero-animation-library.mjs';
 import '../styles/hero-animations.css';
 
@@ -14,23 +15,35 @@ const animations = configuredAnimations.length ? configuredAnimations : HERO_ANI
 const selected = animations.some((animation) => animation.id === defaultAnimation)
   ? defaultAnimation
   : animations[0]?.id || DEFAULT_HERO_ANIMATION;
+const fallback = HERO_ANIMATIONS.find(animation => animation.id === DEFAULT_HERO_ANIMATION)!;
+const numbering = (id: string) => String(animations.findIndex(animation => animation.id === id) + 1).padStart(2, '0');
 ---
 <div
-  class="hero-animation-library"
+  class="hero-animation-library is-motion-paused"
   data-hero-animation
   data-default-animation={selected}
   data-animation-count={animations.length}
 >
+  <SolarOptics/>
+  <div class="hero-instrument">
+    <div class="hero-scene-heading">
+      <span data-scene-number data-i18n-skip>{animations.includes(fallback) ? numbering(fallback.id) : '–'}</span>
+      <span data-i18n-skip>/ {String(animations.length).padStart(2, '0')}</span>
+      <strong data-scene-name data-i18n-skip>{fallback.label}</strong>
+    </div>
+    <button type="button" class="icon-button" data-hero-motion-toggle data-i18n-skip inert
+      aria-label="Pause animation" aria-pressed="false">Pause</button>
+  </div>
   <div class="hero-animation-stage" data-hero-animation-stage>
     <Magnetosphere />
     <div class="hero-animation-dynamic" data-hero-animation-dynamic hidden aria-hidden="true"></div>
   </div>
+  <div class="hero-legend">
+    <p data-scene-description data-i18n-skip>{fallback.description}</p>
+    <p class="hero-animation-note">Illustrations are conceptual and not to scale.</p>
+  </div>
   <div class="hero-animation-picker" role="group" aria-label="Choose a scientific illustration">
-    <p class="hero-animation-picker-label">
-      Explore the illustration
-      <button type="button" class="icon-button" data-hero-motion-toggle data-i18n-skip inert
-        aria-label="Pause animation" aria-pressed="false"></button>
-    </p>
+    <p class="sr-only">Explore the illustration</p>
     <div class="hero-animation-options" data-hero-animation-options>
       {animations.map((animation) => (
         <button
@@ -42,6 +55,9 @@ const selected = animations.some((animation) => animation.id === defaultAnimatio
           aria-label={animation.shortLabel}
           data-label-en={animation.shortLabel}
           data-label-zh={animation.shortLabelZh}
+          data-name-en={animation.label}
+          data-name-zh={animation.labelZh}
+          data-number={numbering(animation.id)}
           data-description-en={animation.description}
           data-description-zh={animation.descriptionZh}
           title={animation.description}
@@ -54,7 +70,6 @@ const selected = animations.some((animation) => animation.id === defaultAnimatio
     <p class="hero-animation-status" data-i18n-skip data-hero-animation-status aria-live="polite" aria-atomic="true">
       Showing Solar Wind.
     </p>
-    <p class="hero-animation-note">Illustrations are conceptual and not to scale.</p>
   </div>
 </div>
 <script>

@@ -1,0 +1,23 @@
+Z-hang Observatory — self-hosted type
+
+Source Serif 4, version 4.005, Adobe, release 4.005R
+Copyright 2014 - 2023 Adobe. Reserved Font Name "Source".
+https://github.com/adobe-fonts/source-serif/tree/4.005R/WOFF2/TTF
+SourceSerif4-Regular.ttf.woff2
+SourceSerif4-Semibold.ttf.woff2
+SourceSerif4-It.ttf.woff2
+SIL Open Font License 1.1, see OFL-source-serif.md
+https://github.com/adobe-fonts/source-serif/blob/4.005R/LICENSE.md
+
+Source Sans 3, version 3.052, Adobe, release 3.052R
+Copyright 2010-2022 Adobe. Reserved Font Name "Source".
+https://github.com/adobe-fonts/source-sans/tree/3.052R/WOFF2/VF
+SourceSans3VF-Upright.ttf.woff2
+SIL Open Font License 1.1, see OFL-source-sans.md
+https://github.com/adobe-fonts/source-sans/blob/3.052R/LICENSE.md
+
+The Adobe WOFF2 files are unmodified. The build adds cache identifiers to filenames.
+The Chinese Web fonts are the site's existing LXGW WenKai GB Lite subsets.
+The small optics-han subsets are generated from those webfonts with
+scripts/build-optics-font.py. Their family name remains Site Kai.
+See OFL-LXGW-WenKai-GB-Lite.txt for the full terms.

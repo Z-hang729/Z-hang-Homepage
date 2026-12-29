@@ -8,6 +8,9 @@ for (const root of document.querySelectorAll('[data-hero-animation]')) {
   const dynamic = stage.querySelector('[data-hero-animation-dynamic]');
   const status = root.querySelector('[data-hero-animation-status]');
   const motion = root.querySelector('[data-hero-motion-toggle]');
+  const number = root.querySelector('[data-scene-number]');
+  const name = root.querySelector('[data-scene-name]');
+  const caption = root.querySelector('[data-scene-description]');
   const options = new Map([...root.querySelectorAll('[data-animation-id]')].map((item) => [item.dataset.animationId, item]));
 
   // Only present() commits a selection. The last alternate can stay mounted behind Wind.
@@ -23,6 +26,17 @@ for (const root of document.querySelectorAll('[data-hero-animation]')) {
   let inView = true;
 
   const chinese = () => document.documentElement.dataset.language === 'zh-CN';
+  // Preserve the original Wind caption for an Owner subset that omits Wind.
+  const defaultCaption = caption?.textContent;
+  function updateLegend() {
+    if (!caption) return;
+    const data = options.get(shown)?.dataset;
+    number.textContent = data?.number || '–';
+    name.textContent = chinese() ? data?.nameZh || '太阳风' : data?.nameEn || 'Solar wind';
+    caption.textContent = chinese()
+      ? data?.descriptionZh || '太阳风压缩地球向阳面的磁场，在背阳面拉出磁尾。'
+      : data?.descriptionEn || defaultCaption;
+  }
   const label = (id) => {
     const data = options.get(id)?.dataset;
     // Wind is always the server-rendered fallback, even when omitted from the picker.
@@ -53,6 +67,7 @@ for (const root of document.querySelectorAll('[data-hero-animation]')) {
     }
     const message = zh ? `当前显示${current}。${detail}` : `Showing ${current}. ${detail}`.trimEnd();
     if (status.textContent !== message) status.textContent = message;
+    root.classList.toggle('has-scene-message', Boolean(failed || pending));
   }
 
   function updateMotion() {
@@ -109,6 +124,7 @@ for (const root of document.querySelectorAll('[data-hero-animation]')) {
     root.classList.toggle('is-dynamic', alternate);
     stage.classList.toggle('is-dynamic', alternate);
     for (const [key, option] of options) option.setAttribute('aria-pressed', String(key === shown));
+    updateLegend();
     syncViewport();
   }
 
@@ -164,6 +180,7 @@ for (const root of document.querySelectorAll('[data-hero-animation]')) {
   }
 
   function localize() {
+    updateLegend();
     for (const [id, option] of options) {
       const description = chinese() ? option.dataset.descriptionZh : option.dataset.descriptionEn;
       const name = label(id);
@@ -175,7 +192,20 @@ for (const root of document.querySelectorAll('[data-hero-animation]')) {
     updateMotion();
   }
 
-  for (const [id, option] of options) option.addEventListener('click', () => choose(id));
+  const ids = [...options.keys()];
+  for (const [id, option] of options) {
+    option.addEventListener('click', () => choose(id));
+    option.addEventListener('keydown', event => {
+      if (event.ctrlKey || event.altKey || event.metaKey) return;
+      const index = ids.indexOf(id);
+      const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: ids.length - 1 }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      const target = ids[(next + ids.length) % ids.length];
+      options.get(target).focus();
+      choose(target);
+    });
+  }
   motion.addEventListener('click', () => {
     if (motion.getAttribute('aria-disabled') === 'true') return;
     userPaused = !userPaused;

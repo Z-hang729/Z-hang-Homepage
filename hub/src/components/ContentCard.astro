@@ -56,6 +56,38 @@ const coverCandidates = covers.length > 1
   </div>
 </article>
 <style>
+  .content-card {
+    display: flex; flex-direction: column; min-width: 0; padding: 0;
+    border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
+    box-shadow: inset 0 1px var(--light-edge), var(--shadow); transition: border-color .2s, box-shadow .2s;
+  }
+  .content-card:has(.demo-tag) { border-style: dashed; border-color: color-mix(in srgb, var(--demo) 42%, var(--line)); }
+  .content-card:is(:hover,:focus-within) { border-color: var(--accent); box-shadow: 0 7px 30px -22px var(--accent); }
+  .card-cover {
+    position: relative; display: grid; height: clamp(135px, 13vw, 175px); overflow: hidden;
+    border-radius: var(--radius) var(--radius) 0 0; background: var(--quiet);
+  }
+  .card-cover img, .card-placeholder { width: 100%; height: 100%; object-fit: cover; min-height: 0; }
+  .card-placeholder {
+    display: grid; place-items: center; color: var(--accent);
+    background: repeating-radial-gradient(ellipse at 12% 127%, transparent 0 29px, var(--line) 30px, transparent 31px),
+      linear-gradient(120deg, var(--accent-soft), var(--quiet));
+  }
+  .cover-index {
+    position: absolute; bottom: 10px; left: 12px; max-width: calc(100% - 24px);
+    padding: 5px 9px; background: #08172bec; color: #e2f9ff; border-radius: 4px;
+    font: .68rem/1.25 var(--font-mono); letter-spacing: .08em;
+  }
+  .card-content { display: flex; flex-direction: column; padding: clamp(1.1rem, 2vw, 1.6rem); flex: 1; }
+  .card-eyebrow, .card-meta { display: flex; align-items: center; gap: .5rem; color: var(--muted); flex-wrap: wrap; font-size: .9rem; }
+  .card-eyebrow { color: var(--accent); font-size: .88rem; margin-bottom: .65rem; }
+  .card-eyebrow :global(svg) { margin-inline-start: auto; }
+  .card-content h3 { font: 600 clamp(1.25rem, 2vw, 1.65rem)/1.24 var(--font-serif); margin: 0 0 .6rem; }
+  .card-content h3 a:hover { color: var(--accent); }
+  .card-content > p { font: 400 1.02rem/1.55 var(--font-serif); color: var(--secondary); }
+  .card-tags { margin: auto 0 1rem; }
+  .card-meta { justify-content: space-between; border-top: 1px solid var(--line); padding-top: .75rem; }
+  .card-meta time { font: .8rem var(--font-mono); }
   .card-collaborators{display:flex;flex-wrap:wrap;gap:.2rem .5rem;color:var(--muted);font-size:.75rem;margin:0 0 .7rem;overflow-wrap:anywhere}
   .card-research-links{display:flex;flex-wrap:wrap;gap:.35rem .8rem;margin:.7rem 0 0;padding:0;list-style:none;color:var(--accent);font-size:.75rem}
   .card-research-links a{padding-block:.15rem;text-decoration:underline;text-underline-offset:.18em}

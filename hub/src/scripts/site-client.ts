@@ -11,21 +11,31 @@ const toast = (message: string) => {
   }
 };
 const themeToggle = document.querySelector<HTMLButtonElement>(".theme-toggle");
+const autoToggle = document.querySelector<HTMLButtonElement>("[data-theme-auto]");
+const systemLight = matchMedia("(prefers-color-scheme: light)");
 const updateThemeLabel = () => {
   if (!themeToggle) return;
   const dark = document.documentElement.dataset.theme === "dark";
   themeToggle.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
+  autoToggle?.setAttribute("aria-pressed", String(document.documentElement.hasAttribute("data-theme-auto")));
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0b1424" : "#f3f7fb");
 };
-updateThemeLabel();
-themeToggle?.addEventListener("click", () => {
-  const next =
-    document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-  document.documentElement.dataset.theme = next;
+function selectTheme(next: "dark" | "light" | "auto") {
+  document.documentElement.toggleAttribute("data-theme-auto", next === "auto");
+  document.documentElement.dataset.theme = next === "auto" ? (systemLight.matches ? "light" : "dark") : next;
   try {
     localStorage.setItem("zh-theme", next);
   } catch {}
   updateThemeLabel();
   document.dispatchEvent(new Event("themechange"));
+}
+updateThemeLabel();
+themeToggle?.addEventListener("click", () => selectTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+autoToggle?.addEventListener("click", () => selectTheme(
+  autoToggle.getAttribute("aria-pressed") === "true" ? (systemLight.matches ? "light" : "dark") : "auto"
+));
+systemLight.addEventListener("change", () => {
+  if (document.documentElement.hasAttribute("data-theme-auto")) selectTheme("auto");
 });
 const menuToggle = document.querySelector<HTMLButtonElement>(".menu-toggle");
 const mainNav = document.querySelector<HTMLElement>("#main-nav");
@@ -57,7 +67,7 @@ document.addEventListener("pointerdown", (event) => {
   if (!mainNav?.contains(target) && !menuToggle.contains(target)) closeMenu();
 });
 window.addEventListener("resize", () => {
-  if (window.innerWidth > 850) closeMenu();
+  if (window.innerWidth > 960) closeMenu();
 }, { passive: true });
 const dialog = document.querySelector("#search-dialog") as HTMLDialogElement;
 // Existing archive and library links own q. Elsewhere q still belongs to Pagefind.

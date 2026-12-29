@@ -1,0 +1,23 @@
+---
+import { profile, url, type HomepageSection } from '../lib/site';
+import type { publicStudioSnapshot } from '../lib/research-discovery.mjs';
+interface Props {
+  section: HomepageSection;
+  collection: ReturnType<typeof publicStudioSnapshot>;
+}
+const { section, collection } = Astro.props;
+---
+<section class="currently-bar" data-owner-section="current-focus" id="current-focus">
+  <p class="eyebrow">{section.title || 'CURRENTLY'}</p>
+  <div class="currently-items" data-owner-field="currently">
+    {profile.currently.map((item: { label: string; text: string }) =>
+      <div class="currently-item"><span>{item.label}</span><strong>{item.text}</strong></div>)}
+  </div>
+  <nav aria-label="Public collection" data-pagefind-ignore>
+    {collection.course && <a href={url(collection.course.path)}>
+      <span>Public course</span><strong data-i18n-skip>{collection.course.title}</strong>
+    </a>}
+    <a href={url('/files/')}><span>Original files</span><strong>{collection.originals}</strong></a>
+    <a href={url('/research/')}><span>Published research</span><strong>{collection.research}</strong></a>
+  </nav>
+</section>

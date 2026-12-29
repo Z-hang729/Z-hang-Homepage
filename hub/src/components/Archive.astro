@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import ContentCard from './ContentCard.astro';
+import '../styles/archive.css';
 import { url } from '../lib/site';
 import { groupSemesters } from '../lib/notes.mjs';
 import { archiveSearchText, archiveTotals } from '../lib/archive';
@@ -71,7 +72,7 @@ const tools = [
         </div>
       </div>
     </header>
-    <div class="archive-filter" data-pagefind-ignore>
+    <div class="archive-filter" role="search" aria-label="Filter this archive" data-pagefind-ignore>
       <label class="filter-search">FIND AN ENTRY
         <input type="search" data-filter="title" aria-controls="archive-results"
           placeholder={kind === 'notes' ? 'Title, course, tag…' : 'Title, description, tag…'}
@@ -134,9 +135,3 @@ const tools = [
     </div>
   </div>
 </BaseLayout>
-<style>
-  .archive-tools{display:flex;flex-wrap:wrap;gap:.65rem 1rem;margin:1.25rem 0;font:11px var(--font-mono)}
-  .archive-tools a{color:var(--accent);text-decoration:none}
-  .archive-tools a:hover{text-decoration:underline}
-  .archive-timeline-order{margin:0 0 1rem;color:var(--muted);font-size:.82rem}
-</style>

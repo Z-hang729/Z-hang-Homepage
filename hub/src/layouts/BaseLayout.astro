@@ -17,7 +17,7 @@ const mainNavigation = navigation.some(item => /^\/(?:files|library)\/?$/.test(i
 const searchType=/^\/research\/[^/]+\/logs\//.test(current)?'Research log':current.startsWith('/research/')?'Research':current.startsWith('/notes/')?'Notes':current.startsWith('/projects/')?'Projects':current.startsWith('/files/')?'Files':current.startsWith('/figures/')?'Figures':current.startsWith('/references/')?'References':current.startsWith('/packages/')?'Research packages':current.startsWith('/activity/')?'Activity':current.startsWith('/cv/')?'CV':current.startsWith('/knowledge/')?'Knowledge map':'Website';
 ---
 <!doctype html>
-<html lang="en" data-theme="light" data-language="en" data-default-language={profile.uiLanguage || 'en'}>
+<html lang="en" data-theme="dark" data-language="en" data-default-language={profile.uiLanguage || 'en'}>
   <head>
     <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
     <meta name="color-scheme" content="light dark"/>
@@ -25,7 +25,7 @@ const searchType=/^\/research\/[^/]+\/logs\//.test(current)?'Research log':curre
     <meta name="owner-backend" content={ownerBackend}/><meta name="owner-local" content={String(import.meta.env.DEV)}/>
     <title data-i18n-title={preserveTitle ? undefined : titleSuffix || title} data-i18n-title-prefix={titleSuffix ? `${title} · ` : undefined} data-i18n-site-name={preserveTitle ? undefined : profile.displayName}>{socialTitle}</title><meta name="description" content={description}/>
     <link rel="canonical" href={canonical}/><link rel="icon" type="image/svg+xml" href={url('/icons/favicon.svg')}/>
-    <link rel="manifest" href={url('/manifest.webmanifest')}/><meta name="theme-color" content="#f8f7f3"/>
+    <link rel="manifest" href={url('/manifest.webmanifest')}/><meta name="theme-color" content="#0b1424"/>
     <link rel="alternate" type="application/rss+xml" title={`${profile.displayName} research & notes`} href={url('/rss.xml')}/>
     <meta property="og:title" content={socialTitle}/><meta property="og:description" content={description}/>
     <meta property="og:type" content="website"/><meta property="og:url" content={canonical}/>
@@ -36,15 +36,45 @@ const searchType=/^\/research\/[^/]+\/logs\//.test(current)?'Research log':curre
     <script type="application/ld+json" set:html={serializeStructuredData(structured)}/>
     {!noindex && structuredData && <script type="application/ld+json" set:html={serializeStructuredData(structuredData)}/>}
     <style is:global>.global-search-meta{display:inline-block;margin-bottom:3px;color:var(--accent);font:10px var(--font-mono);letter-spacing:.03em}</style>
-    <script is:inline>try{document.documentElement.dataset.theme=localStorage.getItem('zh-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch{}</script>
+    <script is:inline>
+      try {
+        const preference = localStorage.getItem('zh-theme');
+        const root = document.documentElement;
+        if (preference === 'auto') root.dataset.themeAuto = '';
+        if (preference === 'light' || (preference === 'auto' && matchMedia('(prefers-color-scheme: light)').matches)) {
+          root.dataset.theme = 'light';
+          document.querySelector('meta[name="theme-color"]').content = '#f3f7fb';
+        }
+      } catch {}
+    </script>
+    <noscript>
+      <style is:inline>
+        .site-header { position: static; }
+        .header-inner { flex-wrap: wrap; padding-block: 12px; }
+        .header-actions, [data-theme-auto], .hero-animation-picker, [data-hero-motion-toggle] { display: none; }
+        #main-nav { display: flex; flex-flow: row wrap; position: static; border: 0; box-shadow: none; padding: 0; max-width: 100%; }
+      </style>
+    </noscript>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header" data-pagefind-ignore>
       <div class="header-inner">
         <a class="wordmark" href={url('/')} aria-label={`${profile.displayName}, home`}>
-          <span class="logo-symbol">Z<svg viewBox="0 0 40 40" aria-hidden="true"><ellipse cx="20" cy="20" rx="23" ry="10" transform="rotate(-35 20 20)"/></svg></span>
-          <span><span data-owner-field="displayName">{profile.displayName}</span><span class="logo-dot">.</span></span>
+          <svg viewBox="0 0 44 44" aria-hidden="true" class="logo-symbol">
+            <defs>
+              <radialGradient id="logo-star" cx=".34" cy=".28" r=".72">
+                <stop stop-color="#fff7c3"/><stop offset=".5" stop-color="#ff8a39"/><stop offset="1" stop-color="#c43713"/>
+              </radialGradient>
+            </defs>
+            <g transform="rotate(-32 22 22)">
+              <ellipse cx="22" cy="22" rx="22" ry="8.6" fill="none" stroke="currentColor" stroke-width="1.4"/>
+              <circle cx="22" cy="22" r="11" fill="url(#logo-star)"/>
+              <path d="M1 24C5 33 39 33 43 24" stroke="currentColor" stroke-width="1.5" fill="none"/>
+              <circle cx="37" cy="15.7" r="2.6" fill="currentColor"/>
+            </g>
+          </svg>
+          <span><span data-owner-field="displayName" data-i18n-skip>{profile.displayName}</span><span class="logo-dot">.</span><small>Observatory</small></span>
         </a>
         <nav id="main-nav" aria-label="Main navigation">
           {mainNavigation.map(item => <a href={url(item.href)} aria-current={(item.href === '/' ? current === '/' : current.startsWith(item.href)) ? 'page' : undefined}>{item.label}</a>)}
@@ -56,15 +86,30 @@ const searchType=/^\/research\/[^/]+\/logs\//.test(current)?'Research log':curre
           {profile.github && <a class="icon-button desktop-contact" href={profile.github} aria-label="GitHub"><Icon name="github"/></a>}
           {profile.email && <a class="icon-button desktop-contact" href={`mailto:${profile.email}`} aria-label="Email"><Icon name="mail"/></a>}
           {profile.languageSwitcherEnabled !== false && <button class="language-toggle" type="button" data-language-toggle aria-label="Switch Chinese and English" title="Switch Chinese and English"><span data-language-current>中</span><span aria-hidden="true"> / </span><span>EN</span></button>}
-          <button class="icon-button theme-toggle" aria-label="Switch to dark theme" title="Switch color theme"><Icon name="sun"/></button>
+          <button class="icon-button theme-toggle" aria-label="Switch to light theme" title="Switch color theme"><span class="theme-sun"><Icon name="sun"/></span><span class="theme-moon"><Icon name="moon"/></span></button>
           <button class="icon-button menu-toggle" aria-expanded="false" aria-controls="main-nav" aria-label="Open navigation"><Icon name="menu"/></button>
         </div>
       </div>
     </header>
     <main id="main" tabindex="-1" data-pagefind-body={noindex?undefined:true} data-pagefind-ignore={noindex?'all':undefined} data-pagefind-filter={noindex?undefined:`type:${searchType}`} data-pagefind-meta={noindex?undefined:`type:${searchType}`}><slot/></main>
     <footer class="site-footer" data-pagefind-ignore>
-      <div class="footer-top"><a class="footer-name" href={url('/')}><span data-owner-field="displayName">{profile.displayName}</span><span>.</span></a><p data-owner-field="tagline">{profile.tagline}</p><a class="back-top" href="#main">Back to top ↑</a></div>
-      <div class="footer-bottom"><span><span data-owner-field="degree">{profile.degree}</span> × <span data-owner-field="secondDegreeShort">{profile.secondDegreeShort}</span></span><div><a href={url('/academic/')}>Academic publishing</a><a href={url('/notebook/')}>Notebook</a><a href={url('/workflow/')}>Workflow</a><a href={url('/rss.xml')}>RSS</a><a href={url('/publications/')}>Publications</a><a href={url('/changelog/')}>Changelog</a>{siteConfig.repo && <a href={siteConfig.repo} rel="noreferrer">Source on GitHub ↗</a>}<a href={url('/owner/')} data-owner-login>Owner sign in</a></div></div>
+      <div class="footer-top">
+        <a class="footer-name" href={url('/')}><span data-owner-field="displayName" data-i18n-skip>{profile.displayName}</span><span>.</span></a>
+        <p data-owner-field="tagline">{profile.tagline}</p>
+        <a class="back-top" href="#main">Back to top ↑</a>
+      </div>
+      <div class="footer-bottom">
+        <span><span data-owner-field="degree">{profile.degree}</span> × <span data-owner-field="secondDegreeShort">{profile.secondDegreeShort}</span></span>
+        <div>
+          <a href={url('/search/')}>Unified search</a><a href={url('/research-studio/')}>Research studio</a>
+          <a href={url('/notebook/')}>Notebook</a><a href={url('/workflow/')}>Workflow</a>
+          <a href={url('/academic/')}>Academic publishing</a><a href={url('/publications/')}>Publications</a>
+          <a href={url('/changelog/')}>Changelog</a><a href={url('/rss.xml')}>RSS</a>
+          {siteConfig.repo && <a href={siteConfig.repo} rel="noreferrer">Source on GitHub ↗</a>}
+          <a href={url('/owner/')} data-owner-login>Owner sign in</a>
+          <button type="button" data-theme-auto aria-pressed="false">Use system theme</button>
+        </div>
+      </div>
     </footer>
     <dialog id="search-dialog" class="search-dialog" aria-labelledby="search-title" data-pagefind-ignore><div class="search-heading"><div><p class="eyebrow">ACROSS THE GARDEN</p><h2 id="search-title">Find an idea.</h2></div><button class="icon-button" data-search-close aria-label="Close search">×</button></div><div id="global-search"></div><p class="search-hint" id="search-hint">Search research, notes, projects, and tags. Press Esc to close.</p></dialog>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>

@@ -1,5 +1,16 @@
 /** Display translations only: source records, names, IDs, code and citations stay intact. */
 export const EXTRA_UI_TRANSLATIONS: Record<string, string> = {
+  'Observatory': '轨道科研图谱',
+  'Orbital research atlas': '轨道科研图谱',
+  'Use system theme': '跟随系统主题',
+  'Public course': '公开课程',
+  'Original files': '原始文件',
+  'Public collection': '公开资料',
+  'Filter this archive': '筛选当前档案',
+  'The solar wind slows at the bow shock and flows around the magnetopause. The nightside field stretches into a long tail.': '太阳风经过弓激波减速，绕过磁层顶。背阳面的磁场向远处延伸，形成磁尾。',
+  'Q and U describe linear polarization. V describes circular polarization.': 'Q、U 描述线偏振，V 描述圆偏振。',
+  'BOW SHOCK': '弓激波', MAGNETOPAUSE: '磁层顶', MAGNETOTAIL: '磁尾',
+  'FLUX ROPE': '磁通绳', INFLOW: '入流', LINEAR: '线偏振', CIRCULAR: '圆偏振', PROPAGATION: '传播',
   // Homepage publication status and examples.
   'No featured research has been published yet.': '暂无公开的精选研究。',
   'No research updates have been published yet.': '暂无公开的研究动态。',

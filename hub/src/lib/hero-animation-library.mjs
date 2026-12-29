@@ -11,7 +11,7 @@ export const HERO_ANIMATIONS = [
     id: 'solar-wind',
     label: 'Solar wind', labelZh: '太阳风',
     shortLabel: 'Wind', shortLabelZh: '太阳风',
-    description: 'Solar wind particles crossing a planetary magnetic field.', descriptionZh: '太阳风粒子穿过行星磁场。',
+    description: 'The solar wind compresses the sunward field and stretches the nightside into a tail.', descriptionZh: '太阳风压缩地球向阳面的磁场，在背阳面拉出磁尾。',
   },
   {
     id: 'solar-corona',
@@ -47,7 +47,7 @@ export const HERO_ANIMATIONS = [
     id: 'polarization',
     label: 'Polarization and Stokes', labelZh: '偏振与 Stokes 参数',
     shortLabel: 'Polarization', shortLabelZh: '偏振',
-    description: 'A field direction and the Q, U, V measurements it encodes.', descriptionZh: '磁场方向以及其中包含的 Q、U、V 测量量。',
+    description: 'Q and U compare linear polarizations along two sets of axes. V compares opposite circular polarizations.', descriptionZh: 'Q、U 分别比较两组正交方向的线偏振强度，V 比较左右圆偏振强度。',
   },
   {
     id: 'plasma-waves',

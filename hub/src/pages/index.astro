@@ -6,7 +6,11 @@ import type { HomepageSection } from '../lib/site';
 import { getPublicEntries, getPublicLogs, sortLatest } from '../lib/content';
 import { readKnowledgeNodes } from '../../scripts/knowledge-source.mjs';
 import { selectHomepageEntries, selectHomepageLogs } from '../lib/public-discovery.mjs';
-const sources = new Map(readKnowledgeNodes().map(node => [node.id, node] as const));
+import { getFiles } from '../lib/file-records';
+import { publicStudioSnapshot } from '../lib/research-discovery.mjs';
+import '../styles/home.css';
+const nodes = readKnowledgeNodes();
+const sources = new Map(nodes.map(node => [node.id, node] as const));
 const [researchEntries, noteEntries, logEntries, projectEntries] = await Promise.all([
   getPublicEntries('research'), getPublicEntries('notes'), getPublicLogs(), getPublicEntries('projects'),
 ]);
@@ -14,6 +18,11 @@ const research = selectHomepageEntries(sortLatest(researchEntries), 'research', 
 const notes = selectHomepageEntries(sortLatest(noteEntries), 'note', sources);
 const logs = selectHomepageLogs(sortLatest(logEntries), sources);
 const projects = selectHomepageEntries(sortLatest(projectEntries), 'project', sources, { featured: true, limit: 2 });
+const collection = publicStudioSnapshot({
+  sources: nodes, research: researchEntries, notes: sortLatest(noteEntries),
+  projects: projectEntries, logs: logEntries, files: getFiles(),
+});
+const contents = { research, notes, logs, projects, collection };
 const sections = homepageSections.filter(section => section.visible);
 type SectionGroup = { section: HomepageSection; focus?: HomepageSection; columns?: HomepageSection[] };
 const groups: SectionGroup[] = [];
@@ -28,8 +37,11 @@ for (let i = 0; i < sections.length; i++) {
   } else groups.push({ section });
 }
 ---
-<BaseLayout title="An academic garden">
+<BaseLayout title="Orbital research atlas">
   <div class="container" data-owner-homepage>
-    {groups.map(group => group.columns ? <section class:list={['updates-section', { 'two-column': group.columns.length > 1 }]}>{group.columns.map(section => <HomeSection section={section} research={research} notes={notes} logs={logs} projects={projects}/>)}</section> : <HomeSection section={group.section} focusSection={group.focus} research={research} notes={notes} logs={logs} projects={projects}/>)}
+    {groups.map(group => group.columns ?
+      <section class:list={['updates-section', { 'two-column': group.columns.length > 1 }]}>
+        {group.columns.map(section => <HomeSection section={section} {...contents}/>)}
+      </section> : <HomeSection section={group.section} focusSection={group.focus} {...contents}/>)}
   </div>
 </BaseLayout>
