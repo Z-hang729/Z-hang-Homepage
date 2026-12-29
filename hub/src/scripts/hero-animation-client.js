@@ -1,92 +1,198 @@
-const roots = document.querySelectorAll('[data-hero-animation]');
+const wind = 'solar-wind';
+const mobile = window.matchMedia('(max-width: 720px)');
+const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
-for (const root of roots) {
+for (const root of document.querySelectorAll('[data-hero-animation]')) {
   const stage = root.querySelector('[data-hero-animation-stage]');
-  const dynamic = root.querySelector('[data-hero-animation-dynamic]');
+  const base = stage.querySelector('.magnetosphere-visual');
+  const dynamic = stage.querySelector('[data-hero-animation-dynamic]');
   const status = root.querySelector('[data-hero-animation-status]');
-  const options = [...root.querySelectorAll('[data-animation-id]')];
-  const defaultOption = root.dataset.defaultAnimation || 'solar-wind';
-  let renderScene;
-  let loading;
-  let selectionToken = 0;
-  let renderedId;
+  const motion = root.querySelector('[data-hero-motion-toggle]');
+  const options = new Map([...root.querySelectorAll('[data-animation-id]')].map((item) => [item.dataset.animationId, item]));
 
-  const isChinese = () => document.documentElement.dataset.language === 'zh-CN';
-  const optionLabel = (id) => {
-    const option = options.find((item) => item.dataset.animationId === id);
-    return option ? ((isChinese() ? option.dataset.labelZh : option.dataset.labelEn) || option.textContent?.trim() || id) : id;
+  // Only present() commits a selection. The last alternate can stay mounted behind Wind.
+  let shown = wind;
+  let pending;
+  let failed;
+  let rendered;
+  let loading;
+  let retries = 0;
+  let renderScene;
+  let selectionToken = 0;
+  let userPaused = false;
+  let inView = true;
+
+  const chinese = () => document.documentElement.dataset.language === 'zh-CN';
+  const label = (id) => {
+    const data = options.get(id)?.dataset;
+    // Wind is always the server-rendered fallback, even when omitted from the picker.
+    return chinese() ? data?.labelZh || '太阳风' : data?.labelEn || 'Solar Wind';
   };
-  const optionDescription = (id) => {
-    const option = options.find((item) => item.dataset.animationId === id);
-    return option ? ((isChinese() ? option.dataset.descriptionZh : option.dataset.descriptionEn) || '') : '';
-  };
-  const updateOptionLabels = () => options.forEach((option) => {
-    const label = option.querySelector('[data-animation-label]');
-    if (label) label.textContent = (isChinese() ? option.dataset.labelZh : option.dataset.labelEn) || label.textContent || '';
-    option.setAttribute('aria-label', `${optionLabel(option.dataset.animationId || '')}: ${optionDescription(option.dataset.animationId || '')}`);
-    option.setAttribute('title', optionDescription(option.dataset.animationId || ''));
-  });
-  const setSelected = (id) => {
-    for (const option of options) option.setAttribute('aria-pressed', String(option.dataset.animationId === id));
-  };
-  const showFallback = (id) => {
-    if (stage) stage.classList.toggle('is-dynamic', id !== 'solar-wind');
-    if (dynamic) {
-      dynamic.hidden = id === 'solar-wind' || window.matchMedia?.('(max-width: 720px)').matches;
-      dynamic.setAttribute('aria-hidden', String(dynamic.hidden));
+
+  // Keep the SVG description out of the accessible name so it is read only once.
+  function describeScene(svg) {
+    svg.setAttribute('aria-labelledby', svg.querySelector('title').id);
+    svg.setAttribute('aria-describedby', svg.querySelector('desc').id);
+  }
+
+  function updateStatus() {
+    const zh = chinese();
+    const current = shown === wind && !zh ? 'Solar Wind' : label(shown);
+    let detail = '';
+    if (pending) {
+      detail = zh ? `正在加载${label(pending)}…` : `Loading ${label(pending)}…`;
+    } else if (failed) {
+      const reason = renderScene ? (zh ? '无法显示' : 'could not be displayed') : (zh ? '加载失败' : 'failed to load');
+      detail = zh ? `${label(failed)}${reason}，请重新选择以重试。` : `${label(failed)} ${reason}. Select it again to retry.`;
+    } else if (reduced.matches) {
+      detail = zh ? '系统已开启减弱动态效果。' : 'Reduced motion is on.';
+    } else if (mobile.matches) {
+      detail = zh ? '小屏幕显示静态图。' : 'Static on small screens.';
+    } else if (userPaused) {
+      detail = zh ? '动效已暂停。' : 'Animation paused.';
     }
-  };
-  const updateStatus = (id) => {
-    if (!status) return;
-    const isMobile = window.matchMedia?.('(max-width: 720px)').matches;
-    status.textContent = isChinese()
-      ? (id === 'solar-wind' || !isMobile ? `${optionLabel(id)}已选中。点击其他标签继续探索。` : `${optionLabel(id)}已选中。小屏幕显示静态太阳风插图。`)
-      : (id === 'solar-wind' || !isMobile ? `${optionLabel(id)} selected. Click another label to explore.` : `${optionLabel(id)} selected. A static Solar Wind illustration is shown on small screens.`);
-  };
-  const loadRenderer = async () => {
-    if (!loading) loading = import('./hero-animation-variants.js').then((module) => { renderScene = module.renderHeroAnimation; return renderScene; });
-    return loading;
-  };
-  const choose = async (id) => {
+    const message = zh ? `当前显示${current}。${detail}` : `Showing ${current}. ${detail}`.trimEnd();
+    if (status.textContent !== message) status.textContent = message;
+  }
+
+  function updateMotion() {
+    const zh = chinese();
+    const limited = reduced.matches || mobile.matches;
+    const inactive = !inView || document.hidden;
+    const paused = userPaused || limited || inactive;
+    root.classList.toggle('is-motion-paused', paused);
+    dynamic.classList.toggle('reduced-motion', limited);
+    // Also pause the original CSS animations when paired with the older stylesheet.
+    for (const node of stage.querySelectorAll('.wind-particles, .scene-animated, .scene-cme-cloud')) {
+      node.style.animationPlayState = paused ? 'paused' : '';
+    }
+
+    let action = userPaused ? (zh ? '继续' : 'Resume') : (zh ? '暂停' : 'Pause');
+    let title = zh ? `${action}动画` : `${action} animation`;
+    if (limited) {
+      action = zh ? '静态' : 'Static';
+      title = reduced.matches
+        ? (zh ? '静态图，系统已开启减弱动态效果' : 'Static illustration, reduced motion is on')
+        : (zh ? '小屏幕显示静态图' : 'Static illustration on small screens');
+    } else if (inactive) {
+      action = zh ? '已暂停' : 'Paused';
+      title = zh ? '插图不可见，动画已暂停' : 'Paused while the illustration is out of view';
+    }
+    if (motion.textContent !== action) motion.textContent = action;
+    motion.setAttribute('aria-label', title);
+    motion.setAttribute('aria-pressed', String(paused));
+    motion.setAttribute('aria-disabled', String(limited || inactive));
+    updateStatus();
+  }
+
+  function syncViewport() {
+    // Older mobile CSS forces every alternate to display:none !important. Only
+    // bridge that rule while it is present, without overriding a visible scene.
+    if (!mobile.matches || dynamic.hidden) {
+      dynamic.style.removeProperty('display');
+      dynamic.style.removeProperty('min-height');
+    } else if (!dynamic.style.display && getComputedStyle(dynamic).display === 'none') {
+      dynamic.style.setProperty('display', 'block', 'important');
+      dynamic.style.setProperty('min-height', 'auto');
+    }
+    updateMotion();
+  }
+
+  function present(id) {
+    shown = id;
+    pending = failed = undefined;
+    const alternate = id !== wind;
+    base.hidden = alternate;
+    base.setAttribute('aria-hidden', String(alternate));
+    dynamic.hidden = !alternate;
+    dynamic.setAttribute('aria-hidden', String(!alternate));
+    root.classList.toggle('is-dynamic', alternate);
+    stage.classList.toggle('is-dynamic', alternate);
+    for (const [key, option] of options) option.setAttribute('aria-pressed', String(key === shown));
+    syncViewport();
+  }
+
+  async function choose(id) {
+    if (!options.has(id) || id === pending) return;
     const token = ++selectionToken;
-    if (!id || id === 'solar-wind') {
-      setSelected('solar-wind');
-      showFallback('solar-wind');
-      updateStatus('solar-wind');
+    if (id === shown) {
+      pending = failed = undefined;
+      updateStatus();
       return;
     }
-    setSelected(id);
-    updateStatus(id);
-    showFallback(id);
-    if (!dynamic || dynamic.hidden) return;
+    if (id === wind || id === rendered) {
+      present(id);
+      return;
+    }
+    pending = id;
+    failed = undefined;
     try {
-      const renderer = await loadRenderer();
-      if (token !== selectionToken) return;
-      if (renderer?.(id, dynamic, { reducedMotion: prefersReducedMotion() })) renderedId = id;
+      if (!renderScene) {
+        updateStatus();
+        // Vite fingerprints this standalone module. Some browsers remember a
+        // failed import by URL, so only an explicit retry gets a fresh URL.
+        if (!loading) {
+          const url = new URL('./hero-animation-variants.js', import.meta.url);
+          if (retries) url.searchParams.set('retry', String(retries));
+          loading = import(/* @vite-ignore */ url.href).catch((error) => {
+            retries++;
+            loading = undefined;
+            throw error;
+          });
+        }
+        const module = await loading;
+        if (token !== selectionToken) return;
+        renderScene = module.renderHeroAnimation;
+      }
+      // A renderer may return false or throw after writing. Never touch the
+      // visible scene until its replacement has a complete SVG.
+      const target = document.createElement('div');
+      const svg = renderScene(id, target) && target.querySelector('svg');
+      if (!svg) throw Error('Missing scene');
+      describeScene(svg);
+      dynamic.replaceChildren(svg);
     } catch (error) {
       if (token !== selectionToken) return;
-      // The base illustration remains useful if an optional scene chunk fails.
+      pending = undefined;
+      failed = id;
+      updateStatus();
       console.warn('Hero animation scene unavailable', error);
-      if (status) status.textContent = isChinese() ? `${optionLabel(id)}暂不可用，正在显示太阳风。` : `${optionLabel(id)} is unavailable; showing Solar Wind.`;
-      setSelected('solar-wind');
-      showFallback('solar-wind');
+      return;
     }
-  };
+    rendered = id;
+    present(id);
+  }
 
-  for (const option of options) option.addEventListener('click', () => choose(option.dataset.animationId));
-  updateOptionLabels();
-  document.addEventListener('zh-language-change', () => {
-    updateOptionLabels();
-    updateStatus(options.find((option) => option.getAttribute('aria-pressed') === 'true')?.dataset.animationId || 'solar-wind');
+  function localize() {
+    for (const [id, option] of options) {
+      const description = chinese() ? option.dataset.descriptionZh : option.dataset.descriptionEn;
+      const name = label(id);
+      option.querySelector('[data-animation-label]').textContent = name;
+      option.setAttribute('aria-label', name);
+      option.setAttribute('aria-description', description);
+      option.setAttribute('title', description);
+    }
+    updateMotion();
+  }
+
+  for (const [id, option] of options) option.addEventListener('click', () => choose(id));
+  motion.addEventListener('click', () => {
+    if (motion.getAttribute('aria-disabled') === 'true') return;
+    userPaused = !userPaused;
+    updateMotion();
   });
-  choose(defaultOption);
-  window.addEventListener('resize', () => {
-    const selectedId = options.find((option) => option.getAttribute('aria-pressed') === 'true')?.dataset.animationId || 'solar-wind';
-    showFallback(selectedId);
-    updateStatus(selectedId);
-    if (selectedId !== 'solar-wind' && dynamic && !dynamic.hidden && renderedId !== selectedId) choose(selectedId);
-  }, { passive: true });
+  mobile.addEventListener('change', syncViewport);
+  reduced.addEventListener('change', updateMotion);
+  document.addEventListener('visibilitychange', updateMotion);
+  document.addEventListener('zh-language-change', localize);
+  if (window.IntersectionObserver) {
+    new IntersectionObserver((entries) => {
+      inView = entries.at(-1).isIntersecting;
+      updateMotion();
+    }).observe(stage);
+  }
+  describeScene(base.querySelector('svg'));
+  localize();
+  motion.inert = false;
+  choose(root.dataset.defaultAnimation || wind);
 }
-

@@ -4,20 +4,20 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { HERO_ANIMATIONS } from '../src/lib/hero-animation-library.mjs';
+import { renderHeroAnimation } from '../src/scripts/hero-animation-variants.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
 test('Hero Animation Library exposes ten manually selected scientific scenes', () => {
-  const metadata = read('src/lib/hero-animation-library.mjs');
-  for (const id of [
+  assert.deepEqual(HERO_ANIMATIONS.map(({ id }) => id), [
     'solar-wind', 'solar-corona', 'solar-flare', 'cme',
     'magnetic-reconnection', 'radiation-belt', 'polarization',
     'plasma-waves', 'observation-pipeline', 'research-workflow',
-  ]) assert.match(metadata, new RegExp(`id: ['"]${id}['"]`));
+  ]);
   const client = read('src/scripts/hero-animation-client.js');
-  assert.doesNotMatch(client, /setInterval|setTimeout/);
-  assert.match(client, /import\('\.\/hero-animation-variants\.js'\)/);
+  assert.doesNotMatch(client, /setInterval|setTimeout|requestAnimationFrame/);
+  assert.match(client, /new URL\('\.\/hero-animation-variants\.js', import\.meta\.url\)/);
 });
 
 test('Hero animation keeps a semantic static fallback and accessibility state', () => {
@@ -26,9 +26,12 @@ test('Hero animation keeps a semantic static fallback and accessibility state', 
   assert.match(component, /role="group"/);
   assert.match(component, /aria-pressed/);
   assert.match(component, /aria-live="polite"/);
-  assert.match(styles, /max-width: 720px/);
+  assert.match(styles, /max-width:\s*720px/);
   assert.match(styles, /prefers-reduced-motion/);
-  assert.match(styles, /hero-animation-dynamic\s*\{[\s\S]*?display: none !important/);
+  assert.match(component, /<button\b[^>]*data-hero-motion-toggle[^>]*inert[^>]*aria-pressed="false"/);
+  assert.match(component, /aria-atomic="true"/);
+  assert.match(component, /data-hero-animation-dynamic hidden aria-hidden="true"/);
+  assert.match(component, /aria-pressed=\{animation.id === DEFAULT_HERO_ANIMATION/);
 });
 
 test('Every scientific scene has complete English and Chinese control labels and descriptions', () => {
@@ -44,157 +47,346 @@ test('Every scientific scene has complete English and Chinese control labels and
   }
 });
 
-// Run the shipped controller with a small DOM fixture. Only the optional scene
-// import is replaced, so selections still use the controller's actual logic.
-function heroFixture({ deferredImport = false, language = 'en' } = {}) {
-  const attributes = () => {
-    const values = new Map();
-    return {
-      getAttribute: (name) => values.get(name) ?? null,
-      setAttribute: (name, value) => values.set(name, String(value)),
-    };
-  };
-  const options = HERO_ANIMATIONS.map((scene) => {
-    const listeners = new Map();
-    const label = { textContent: scene.shortLabel };
-    return {
-      ...attributes(),
-      dataset: {
-        animationId: scene.id,
-        labelEn: scene.shortLabel,
-        labelZh: scene.shortLabelZh,
-        descriptionEn: scene.description,
-        descriptionZh: scene.descriptionZh,
-      },
-      get textContent() { return label.textContent; },
-      querySelector: () => label,
-      addEventListener: (name, listener) => listeners.set(name, listener),
-      click: () => listeners.get('click')(),
-    };
-  });
-  const stageClasses = new Set();
-  const stage = {
-    classList: {
-      toggle: (name, enabled) => enabled ? stageClasses.add(name) : stageClasses.delete(name),
-    },
-  };
-  const dynamic = { ...attributes(), hidden: true, innerHTML: '' };
-  const status = { textContent: '' };
-  const elements = {
-    '[data-hero-animation-stage]': stage,
-    '[data-hero-animation-dynamic]': dynamic,
-    '[data-hero-animation-status]': status,
-  };
-  const rootElement = {
-    dataset: { defaultAnimation: 'solar-wind' },
-    querySelector: (selector) => elements[selector],
-    querySelectorAll: () => options,
-  };
-  const windowListeners = new Map();
-  const documentListeners = new Map();
-  const html = { dataset: { language } };
-  const renders = [];
-  let mobile = false;
-  let resolveImport;
-  let importCount = 0;
-  const module = {
-    renderHeroAnimation: (id, target, settings) => {
-      renders.push({ id, settings });
-      target.innerHTML = `<svg data-test-scene="${id}"></svg>`;
-      return true;
-    },
-  };
-  const rendererImport = deferredImport
-    ? new Promise((resolve) => { resolveImport = () => resolve(module); })
-    : Promise.resolve(module);
-  const source = read('src/scripts/hero-animation-client.js').replace(
-    "import('./hero-animation-variants.js')", '__loadHeroRenderer()',
-  );
-  vm.runInNewContext(source, {
-    document: {
-      documentElement: html,
-      querySelectorAll: () => [rootElement],
-      addEventListener: (name, listener) => documentListeners.set(name, listener),
-    },
-    window: {
-      matchMedia: (query) => ({ matches: query === '(max-width: 720px)' && mobile }),
-      addEventListener: (name, listener) => windowListeners.set(name, listener),
-    },
-    __loadHeroRenderer: () => { importCount += 1; return rendererImport; },
-    console,
-  }, { filename: 'hero-animation-client.js' });
+// Execute the shipped controller and SVG renderer. Only import timing, browser
+// events and the DOM surface used by the component are simulated.
+function element(extra = {}) {
+  const attributes = new Map();
+  const classes = new Set();
+  const listeners = new Map();
   return {
-    options, dynamic, status, renders,
-    click: (id) => options.find((option) => option.dataset.animationId === id).click(),
-    selected: () => options.filter((option) => option.getAttribute('aria-pressed') === 'true').map((option) => option.dataset.animationId),
-    resolveImport: () => resolveImport?.(),
-    importCount: () => importCount,
-    resize: (isMobile) => { mobile = isMobile; windowListeners.get('resize')(); },
-    setLanguage: (selected) => {
-      html.dataset.language = selected;
-      documentListeners.get('zh-language-change')();
+    hidden: false, textContent: '', style: {
+      removeProperty(key) { delete this[key]; },
+      setProperty(key, value) { this[key] = value; },
     },
+    classList: {
+      toggle: (key, on) => on ? classes.add(key) : classes.delete(key),
+      contains: (key) => classes.has(key),
+    },
+    setAttribute: (key, value) => attributes.set(key, String(value)),
+    getAttribute: (key) => attributes.get(key),
+    addEventListener: (key, fn) => listeners.set(key, fn),
+    fire: (key) => listeners.get(key)(),
+    ...extra,
   };
 }
 
-const settle = () => new Promise((resolve) => setImmediate(resolve));
+function heroFixture({ deferred = false, width = 1280, language = 'en', defaultId = 'solar-wind',
+  available = HERO_ANIMATIONS, render = renderHeroAnimation, legacyCSS = false } = {}) {
+  const options = available.map(({ id, shortLabel, shortLabelZh, description, descriptionZh }) => {
+    const label = element();
+    const option = element({
+      dataset: { animationId: id, labelEn: shortLabel, labelZh: shortLabelZh, descriptionEn: description, descriptionZh },
+      querySelector: () => label,
+    });
+    option.setAttribute('aria-pressed', String(id === 'solar-wind'));
+    return option;
+  });
+  const scene = (html) => element({
+    html,
+    querySelector: (tag) => ({ id: html.match(new RegExp('<' + tag + ' id="([^"]+)"'))[1] }),
+  });
+  const wind = scene('<title id="mag-title"></title><desc id="mag-desc"></desc>');
+  const base = element({ querySelector: () => wind });
+  const dynamic = element({ hidden: true, replaceChildren(svg) { this.svg = svg; } });
+  const particles = element();
+  const stage = element({
+    querySelector: (key) => ({ '.magnetosphere-visual': base, '[data-hero-animation-dynamic]': dynamic })[key],
+    querySelectorAll: () => [particles, ...(dynamic.svg ? [dynamic.svg] : [])],
+  });
+  const motion = element({ inert: true });
+  const status = {
+    announcements: [],
+    get textContent() { return this.announcements.at(-1); },
+    set textContent(message) { this.announcements.push(message); },
+  };
+  const library = element({
+    dataset: { defaultAnimation: defaultId },
+    querySelector: (key) => ({
+      '[data-hero-animation-stage]': stage,
+      '[data-hero-animation-status]': status,
+      '[data-hero-motion-toggle]': motion,
+    })[key],
+    querySelectorAll: () => options,
+  });
+  const mobile = element({ matches: width <= 720 });
+  const reduced = element({ matches: false });
+  const display = () => dynamic.style.display || (legacyCSS && mobile.matches ? 'none' : 'block');
+  const document = element({
+    documentElement: { dataset: { language } },
+    querySelectorAll: () => [library],
+    createElement: () => element({
+      querySelector(selector) {
+        if (selector === 'svg' && this.innerHTML?.includes('<svg ')) return scene(this.innerHTML);
+      },
+    }),
+  });
+  let observe;
+  class IntersectionObserver {
+    constructor(callback) { observe = callback; }
+    observe(target) { assert.equal(target, stage); }
+  }
+  const renders = [];
+  const imports = [];
+  const warnings = [];
+  const module = { renderHeroAnimation(id, target, settings) {
+    renders.push(id);
+    return render(id, target, settings);
+  } };
+  const source = read('src/scripts/hero-animation-client.js')
+    .replace('import.meta.url', '"https://example.test/Z-hang-Homepage/_astro/client.js"')
+    .replace('import(', '__load(');
+  vm.runInNewContext(source, {
+    document, IntersectionObserver, URL,
+    window: { IntersectionObserver, matchMedia: (query) => ({
+      '(max-width: 720px)': mobile, '(prefers-reduced-motion: reduce)': reduced,
+    })[query] },
+    getComputedStyle: () => ({ display: display() }),
+    __load: (href) => {
+      const request = Promise.withResolvers();
+      imports.push({ ...request, href });
+      if (!deferred) request.resolve(module);
+      return request.promise;
+    },
+    console: { warn: (...args) => warnings.push(args) },
+  }, { filename: 'hero-animation-client.js' });
 
-test('Rapid selections render only the latest choice after the optional scene import resolves', async () => {
-  const page = heroFixture({ deferredImport: true });
+  const option = (id) => options.find((item) => item.dataset.animationId === id);
+  function expectScene(id) {
+    const alternate = id !== 'solar-wind';
+    assert.equal(base.hidden, alternate, id);
+    assert.equal(dynamic.hidden, !alternate, id);
+    assert.equal(base.getAttribute('aria-hidden') ?? 'false', String(alternate));
+    assert.equal(dynamic.getAttribute('aria-hidden') ?? 'true', String(!alternate));
+    assert.equal(library.classList.contains('is-dynamic'), alternate);
+    assert.equal(stage.classList.contains('is-dynamic'), alternate);
+    const svg = alternate ? dynamic.svg : wind;
+    assert.equal(svg.getAttribute('aria-labelledby'), alternate ? id + '-title' : 'mag-title');
+    assert.equal(svg.getAttribute('aria-describedby'), alternate ? id + '-description' : 'mag-desc');
+    if (alternate) {
+      assert.notEqual(display(), 'none', 'The active scene must not be suppressed by the mobile rule');
+      assert.match(dynamic.svg.html, new RegExp('aria-labelledby="' + id + '-title ' + id + '-description"'));
+      assert.match(dynamic.svg.html, /<desc id="[^"]+">[^<]+<\/desc>/);
+    }
+    if (!alternate || !mobile.matches || !legacyCSS) assert.equal(dynamic.style.display, undefined);
+    const selected = options.filter(item => item.getAttribute('aria-pressed') === 'true');
+    assert.deepEqual(selected.map(item => item.dataset.animationId), option(id) ? [id] : []);
+    const zh = document.documentElement.dataset.language === 'zh-CN';
+    const name = alternate ? option(id).dataset[zh ? 'labelZh' : 'labelEn'] : (zh ? '太阳风' : 'Solar Wind');
+    assert.ok(status.textContent.startsWith(zh ? '当前显示' + name + '。' : 'Showing ' + name + '.'), status.textContent);
+    assert.doesNotMatch(status.textContent, /\.[A-Z]/);
+  }
+  function expectPaused(paused) {
+    assert.equal(library.classList.contains('is-motion-paused'), paused);
+    assert.equal(motion.getAttribute('aria-pressed'), String(paused));
+    assert.equal(particles.style.animationPlayState, paused ? 'paused' : '');
+    if (!dynamic.hidden) assert.equal(dynamic.svg.style.animationPlayState, paused ? 'paused' : '');
+  }
+  return {
+    options, option, dynamic, status, motion, renders, imports, warnings, expectScene, expectPaused,
+    click: (id) => option(id).fire('click'),
+    resolve: () => imports.at(-1).resolve(module),
+    reject: () => imports.at(-1).reject(Error('503')),
+    resize: (pixels) => { mobile.matches = pixels <= 720; mobile.fire('change'); },
+    reduce: (value) => { reduced.matches = value; reduced.fire('change'); },
+    hide: (value) => { document.hidden = value; document.fire('visibilitychange'); },
+    intersect: (value) => observe([{ isIntersecting: value }]),
+    language: (value) => { document.documentElement.dataset.language = value; document.fire('zh-language-change'); },
+  };
+}
+
+test('Wind starts without importing alternates and stays visible during a slow or superseded choice', async () => {
+  const page = heroFixture({ deferred: true });
+  await page.click('solar-wind');
+  assert.equal(page.imports.length, 0);
   const first = page.click('solar-corona');
+  page.expectScene('solar-wind');
+  assert.match(page.status.textContent, /Loading Corona/);
   const latest = page.click('solar-flare');
-  assert.deepEqual(page.selected(), ['solar-flare']);
-  assert.match(page.status.textContent, /^Flare selected\./);
-  assert.equal(page.importCount(), 1);
-  page.resolveImport();
+  page.click('solar-flare');
+  page.language('zh-CN');
+  page.resize(390);
+  page.expectScene('solar-wind');
+  assert.match(page.status.textContent, /正在加载耀斑/);
+  assert.doesNotMatch(page.status.textContent, /日冕/);
+  assert.equal(page.imports.length, 1);
+  page.resolve();
   await Promise.all([first, latest]);
-  assert.deepEqual(page.renders.map((render) => render.id), ['solar-flare']);
-  assert.match(page.dynamic.innerHTML, /data-test-scene="solar-flare"/);
-  assert.equal(page.dynamic.getAttribute('aria-hidden'), 'false');
-
-  const restored = heroFixture({ deferredImport: true });
-  const pending = restored.click('solar-corona');
-  await restored.click('solar-wind');
-  restored.resolveImport();
-  await pending;
-  assert.deepEqual(restored.renders, []);
-  assert.deepEqual(restored.selected(), ['solar-wind']);
-  assert.equal(restored.dynamic.hidden, true);
-  assert.equal(restored.dynamic.getAttribute('aria-hidden'), 'true');
-  assert.match(restored.status.textContent, /^Wind selected\./);
+  page.expectScene('solar-flare');
+  page.expectPaused(true);
+  assert.deepEqual(page.renders, ['solar-flare']);
+  assert.doesNotMatch(page.status.textContent, /加载/);
 });
 
-test('A scene selected on a small screen replaces the prior wide-screen scene when the viewport expands', async () => {
-  const page = heroFixture();
+test('Returning to Wind cancels late successes and failures without a stale announcement', async () => {
+  for (const finish of ['resolve', 'reject']) {
+    const page = heroFixture({ deferred: true });
+    const pending = page.click('solar-corona');
+    page.click('solar-wind');
+    page.expectScene('solar-wind');
+    const message = page.status.textContent;
+    page[finish]();
+    await pending;
+    page.expectScene('solar-wind');
+    assert.equal(page.status.textContent, message);
+    assert.deepEqual(page.renders, []);
+    assert.deepEqual(page.warnings, []);
+  }
+});
+
+test('Only the latest failure is reported and the next explicit choice retries the import', async () => {
+  const page = heroFixture({ deferred: true });
+  const first = page.click('solar-corona');
+  const last = page.click('cme');
+  page.reject();
+  await Promise.all([first, last]);
+  page.expectScene('solar-wind');
+  assert.equal(page.warnings.length, 1);
+  assert.match(page.status.textContent, /CME failed to load.*retry/);
+  assert.doesNotMatch(page.status.textContent, /Corona/);
+  page.language('zh-CN');
+  page.resize(320);
+  assert.match(page.status.textContent, /CME加载失败.*重试/);
+  assert.equal(page.imports.length, 1);
+  const retry = page.click('cme');
+  assert.equal(page.imports.length, 2);
+  const [original, fresh] = page.imports.map(request => new URL(request.href));
+  assert.equal(original.pathname, '/Z-hang-Homepage/_astro/hero-animation-variants.js');
+  assert.equal(original.search, '');
+  assert.equal(fresh.pathname, original.pathname);
+  assert.notEqual(fresh.href, original.href, 'Browsers can cache a rejected import by URL');
+  page.reject();
+  await retry;
+  page.expectScene('solar-wind');
+  const next = page.click('solar-flare');
+  assert.equal(new Set(page.imports.map(request => request.href)).size, 3);
+  page.resolve();
+  await next;
+  page.expectScene('solar-flare');
+  assert.doesNotMatch(page.status.textContent, /失败/);
+});
+
+test('Owner defaults and subsets never mark an unloaded default or add a Wind option', async () => {
+  const page = heroFixture({ defaultId: 'cme', available: HERO_ANIMATIONS.slice(2, 4), deferred: true });
+  page.expectScene('solar-wind');
+  assert.match(page.status.textContent, /Loading CME/);
+  page.reject();
+  await new Promise(resolve => setImmediate(resolve));
+  page.expectScene('solar-wind');
+  assert.match(page.status.textContent, /Solar Wind.*CME failed/);
+  assert.equal(page.options.length, 2);
+  const next = page.click('solar-flare');
+  page.resolve();
+  await next;
+  page.expectScene('solar-flare');
+  const initial = heroFixture({ defaultId: 'solar-corona' });
+  initial.expectScene('solar-wind');
+  await new Promise(resolve => setImmediate(resolve));
+  initial.expectScene('solar-corona');
+});
+
+test('A throwing, empty or unsuccessful renderer cannot destroy the previous SVG', async () => {
+  const page = heroFixture({ render(id, target) {
+    if (id === 'radiation-belt') return true;
+    renderHeroAnimation(id, target);
+    if (id === 'solar-flare') throw Error('Partial render');
+    return id !== 'cme';
+  } });
   await page.click('solar-corona');
-  assert.match(page.dynamic.innerHTML, /data-test-scene="solar-corona"/);
-  page.resize(true);
-  await page.click('solar-flare');
-  assert.deepEqual(page.selected(), ['solar-flare']);
-  assert.equal(page.dynamic.hidden, true);
-  assert.equal(page.dynamic.getAttribute('aria-hidden'), 'true');
-  assert.match(page.status.textContent, /^Flare selected\. A static Solar Wind/);
-  assert.deepEqual(page.renders.map((render) => render.id), ['solar-corona']);
-
-  page.setLanguage('zh-CN');
-  const flare = page.options.find((option) => option.dataset.animationId === 'solar-flare');
-  assert.equal(flare.textContent, '耀斑');
-  assert.match(flare.getAttribute('aria-label'), /^耀斑:/);
-  assert.match(page.status.textContent, /^耀斑已选中。小屏幕/);
-  page.resize(false);
-  await settle();
-  assert.deepEqual(page.renders.map((render) => render.id), ['solar-corona', 'solar-flare']);
-  assert.match(page.dynamic.innerHTML, /data-test-scene="solar-flare"/);
-  assert.deepEqual(page.selected(), ['solar-flare']);
-  assert.equal(page.dynamic.hidden, false);
-  assert.equal(page.dynamic.getAttribute('aria-hidden'), 'false');
-  assert.equal(page.status.textContent, '耀斑已选中。点击其他标签继续探索。');
-
-  page.setLanguage('en');
-  assert.equal(flare.textContent, 'Flare');
-  assert.equal(page.status.textContent, 'Flare selected. Click another label to explore.');
-  page.resize(false);
-  await settle();
-  assert.equal(page.renders.length, 2, 'An unchanged selection should keep the existing scene');
+  const original = page.dynamic.svg;
+  for (const id of ['solar-flare', 'cme', 'radiation-belt']) {
+    await page.click(id);
+    page.expectScene('solar-corona');
+    assert.equal(page.dynamic.svg, original);
+    assert.match(page.status.textContent, /could not be displayed.*retry/);
+  }
+  await page.click('solar-corona');
+  assert.doesNotMatch(page.status.textContent, /retry/);
+  await page.click('solar-wind');
+  page.expectScene('solar-wind');
+  await page.click('solar-corona');
+  assert.equal(page.dynamic.svg, original);
+  assert.equal(page.renders.filter(id => id === 'solar-corona').length, 1);
+  await page.click('research-workflow');
+  page.expectScene('research-workflow');
 });
 
+test('Every small-screen choice mounts its actual SVG and retains it across language and breakpoint changes', async () => {
+  for (const width of [320, 390]) {
+    const page = heroFixture({ width, legacyCSS: width === 320 });
+    page.expectScene('solar-wind');
+    page.expectPaused(true);
+    assert.equal(page.imports.length, 0);
+    for (const { id, shortLabelZh, descriptionZh } of HERO_ANIMATIONS.slice(1)) {
+      await page.click(id);
+      page.expectScene(id);
+      page.expectPaused(true);
+      const original = page.dynamic.svg;
+      assert.match(page.status.textContent, /Static on small screens/);
+      page.language('zh-CN');
+      const option = page.option(id);
+      assert.equal(option.querySelector('[data-animation-label]').textContent, shortLabelZh);
+      assert.equal(option.getAttribute('aria-label'), shortLabelZh);
+      assert.equal(option.getAttribute('aria-description'), descriptionZh);
+      assert.match(page.status.textContent, /小屏幕显示静态图/);
+      page.resize(721);
+      page.expectScene(id);
+      page.expectPaused(false);
+      page.language('en');
+      page.resize(width);
+      page.expectScene(id);
+      assert.equal(page.dynamic.svg, original);
+    }
+    assert.equal(page.imports.length, 1);
+    assert.deepEqual(page.renders, HERO_ANIMATIONS.slice(1).map(({ id }) => id));
+    await page.click('solar-wind');
+    page.expectScene('solar-wind');
+    page.expectPaused(true);
+  }
+});
+
+test('Motion controls combine manual pause, media changes, visibility and intersection without restarting a scene', async () => {
+  const page = heroFixture();
+  const toggle = page.motion;
+  assert.equal(toggle.hidden, false);
+  assert.equal(toggle.inert, false);
+  assert.equal(toggle.getAttribute('aria-label'), 'Pause animation');
+  page.expectPaused(false);
+  toggle.fire('click');
+  page.expectPaused(true);
+  assert.equal(toggle.getAttribute('aria-label'), 'Resume animation');
+  await page.click('cme');
+  page.expectPaused(true);
+  page.language('zh-CN');
+  assert.equal(toggle.getAttribute('aria-label'), '继续动画');
+  assert.match(page.status.textContent, /已暂停/);
+  page.resize(720);
+  assert.equal(toggle.getAttribute('aria-disabled'), 'true');
+  assert.match(toggle.getAttribute('aria-label'), /静态/);
+  toggle.fire('click');
+  page.reduce(true);
+  page.resize(1440);
+  page.expectPaused(true);
+  assert.match(page.status.textContent, /减弱动态效果/);
+  page.reduce(false);
+  page.expectPaused(true);
+  assert.equal(toggle.getAttribute('aria-disabled'), 'false');
+  toggle.fire('click');
+  page.expectPaused(false);
+  const announcements = page.status.announcements.length;
+  page.intersect(false);
+  page.expectPaused(true);
+  page.hide(true);
+  page.intersect(true);
+  page.expectPaused(true);
+  page.hide(false);
+  page.expectPaused(false);
+  assert.equal(page.status.announcements.length, announcements, 'Visibility changes must not repeat a selection');
+  page.reduce(true);
+  page.expectPaused(true);
+  page.language('en');
+  assert.match(toggle.getAttribute('aria-label'), /reduced motion/);
+  page.reduce(false);
+  page.expectPaused(false);
+  page.expectScene('cme');
+  assert.deepEqual(page.renders, ['cme']);
+});

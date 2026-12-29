@@ -26,7 +26,11 @@ const selected = animations.some((animation) => animation.id === defaultAnimatio
     <div class="hero-animation-dynamic" data-hero-animation-dynamic hidden aria-hidden="true"></div>
   </div>
   <div class="hero-animation-picker" role="group" aria-label="Choose a scientific illustration">
-    <p class="hero-animation-picker-label">Explore the illustration</p>
+    <p class="hero-animation-picker-label">
+      Explore the illustration
+      <button type="button" class="icon-button" data-hero-motion-toggle data-i18n-skip inert
+        aria-label="Pause animation" aria-pressed="false"></button>
+    </p>
     <div class="hero-animation-options" data-hero-animation-options>
       {animations.map((animation) => (
         <button
@@ -34,8 +38,8 @@ const selected = animations.some((animation) => animation.id === defaultAnimatio
           class="hero-animation-option"
           data-animation-id={animation.id}
           data-i18n-skip
-          aria-pressed={animation.id === selected ? 'true' : 'false'}
-          aria-label={`${animation.label}: ${animation.description}`}
+          aria-pressed={animation.id === DEFAULT_HERO_ANIMATION ? 'true' : 'false'}
+          aria-label={animation.shortLabel}
           data-label-en={animation.shortLabel}
           data-label-zh={animation.shortLabelZh}
           data-description-en={animation.description}
@@ -47,8 +51,8 @@ const selected = animations.some((animation) => animation.id === defaultAnimatio
         </button>
       ))}
     </div>
-    <p class="hero-animation-status" data-i18n-skip data-hero-animation-status aria-live="polite">
-      {animations.find((animation) => animation.id === selected)?.description}
+    <p class="hero-animation-status" data-i18n-skip data-hero-animation-status aria-live="polite" aria-atomic="true">
+      Showing Solar Wind.
     </p>
     <p class="hero-animation-note">Illustrations are conceptual and not to scale.</p>
   </div>
