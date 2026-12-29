@@ -11,20 +11,11 @@ import '../../styles/academic-publishing.css';
 const files=getFiles(),packages=readAcademicRecords('packages',{publicOnly:true}).map(record=>normalizePackage(record,{files})).sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id));
 const publicFiles=files.filter((file: any)=>!file.isFolderBundle&&!file.isDerivative&&!file.derivativeOf);
 const [allNotes,allResearch,allProjects,publications]=await Promise.all([
-  getPublicEntries('notes'),
-  getPublicEntries('research'),
-  getPublicEntries('projects'),
-  getPublications(),
+  getPublicEntries('notes'),getPublicEntries('research'),getPublicEntries('projects'),getPublications(),
 ]);
-const realNotes=sortLatest(allNotes).filter(entry=>!entry.data.demo);
-const realResearch=sortLatest(allResearch).filter(entry=>!entry.data.demo);
-const demoResearch=sortLatest(allResearch).filter(entry=>entry.data.demo);
-const realProjects=sortLatest(allProjects).filter(entry=>!entry.data.demo);
-const demoProjects=sortLatest(allProjects).filter(entry=>entry.data.demo);
-const onlyDemoResearchAndProjects=realResearch.length===0&&realProjects.length===0;
-const figures=readAcademicRecords('figures',{publicOnly:true});
-const references=readAcademicRecords('references',{publicOnly:true});
-const plural=(count:number,singular:string,many=`${singular}s`)=>`${count} ${count===1?singular:many}`;
+const realNotes=sortLatest(allNotes).filter(e=>!e.data.demo);
+const demoResearch=sortLatest(allResearch).filter(e=>e.data.demo),demoProjects=sortLatest(allProjects).filter(e=>e.data.demo);
+const figures=readAcademicRecords('figures',{publicOnly:true}),references=readAcademicRecords('references',{publicOnly:true});
 ---
 <BaseLayout title="Research Reproducibility Packages" description="Research inputs, source code, environment, procedures and outputs linked in versioned documentation.">
  <div class="pub-shell" data-owner-packages data-packages-index><header class="pub-header"><p class="eyebrow">RESEARCH REPRODUCIBILITY</p><h1>Research packages</h1><p>Versioned records connecting input data, source code, environment, procedures and results. Reproducibility claims include their actual verification evidence.</p><nav class="pub-nav" aria-label="Academic publishing"><a href={url('/research/')}>Research</a><a href={url('/files/')}>File Library</a><a href={url('/figures/')}>Figures</a><a href={url('/references/')}>Bibliography</a></nav></header>
@@ -32,79 +23,23 @@ const plural=(count:number,singular:string,many=`${singular}s`)=>`${count} ${cou
    <h2>Experiment records as research progresses</h2>
    <p>Published research packages will appear here when real experiments are ready to share.</p>
    <p>Packages document existing files and procedures. They do not run experiments or automatically claim reproducibility.</p>
-
-   <div class="pkg-guide-grid">
-    <section class="pkg-guide-panel" aria-labelledby="pkg-pending-heading">
-     <h3 id="pkg-pending-heading">
-      <span class="lang-en" data-i18n-skip>What is still pending publication</span>
-      <span class="lang-zh" lang="zh-CN" data-i18n-skip>哪些记录尚有待公开</span>
-     </h3>
-     <p class="pkg-guide-lead">
-      <span class="lang-en" data-i18n-skip>Current published counts: {packages.length} packages · {publications.length} papers · {figures.length} figures · {references.length} shared references.</span>
-      <span class="lang-zh" lang="zh-CN" data-i18n-skip>当前已发布记录：{packages.length} 个复现包 · {publications.length} 篇论文 · {figures.length} 张科学图表 · {references.length} 条共享参考文献。</span>
-     </p>
-     <ul class="pkg-pending-list">
-      <li>
-       <span class="lang-en" data-i18n-skip><strong>Real experiment artifacts:</strong> versioned input/output files referenced by File Library ID with recorded checksums, pinned code revisions, environment notes, and explicit verification evidence.</span>
-       <span class="lang-zh" lang="zh-CN" data-i18n-skip><strong>真实实验材料：</strong>需具备带校验和的文件库输入/输出 ID、固定代码版本、环境与参数记录，以及明确的核验证据，审核后才会列在此处。</span>
-      </li>
-      <li>
-       <span class="lang-en" data-i18n-skip><strong>Boundary with teaching demos:</strong> {onlyDemoResearchAndProjects ? `current Research (${plural(demoResearch.length, 'demo')}) and Projects (${plural(demoProjects.length, 'demo')}) entries are educational templates — not reproducible research outputs, so they are intentionally excluded from this list.` : `labeled demos in Research (${demoResearch.length}) and Projects (${demoProjects.length}) are educational templates — not reproducible research outputs, and are intentionally excluded from this list.`}</span>
-       <span class="lang-zh" lang="zh-CN" data-i18n-skip><strong>与教学示例的边界：</strong>{onlyDemoResearchAndProjects ? `当前研究（${demoResearch.length} 条示例）与项目（${demoProjects.length} 条示例）仅用于展示问题与工作流模板，不能视为可复现成果，因此此处保持空表。` : `研究（${demoResearch.length} 条示例）与项目（${demoProjects.length} 条示例）中的标注示例仅用于模板演示，不能视为可复现成果，不会计入此处。`}</span>
-      </li>
-     </ul>
-    </section>
-
-    <section class="pkg-guide-panel" aria-labelledby="pkg-explore-heading">
-     <h3 id="pkg-explore-heading">
-      <span class="lang-en" data-i18n-skip>Where to find existing materials &amp; teaching demos</span>
-      <span class="lang-zh" lang="zh-CN" data-i18n-skip>如何在现有库发现教学示例与公开材料</span>
-     </h3>
-     <ul class="pkg-link-groups">
-      <li>
-       <span class="pkg-group-label">
-        <span class="lang-en" data-i18n-skip>Public File Library ({plural(publicFiles.length, 'file')})</span>
-        <span class="lang-zh" lang="zh-CN" data-i18n-skip>文件库公开原件（{publicFiles.length} 份）</span>
-       </span>
-       <div class="pkg-inline-links">
-        {publicFiles.slice(0, 3).map((file: any) => <a href={url(stableFilePath(file.id))} data-i18n-skip>{file.displayName}{file.extension ? ` (${String(file.extension).toUpperCase()})` : ''}</a>)}
-        <a href={url('/files/')}>
-         <span class="lang-en" data-i18n-skip>All public files →</span>
-         <span class="lang-zh" lang="zh-CN" data-i18n-skip>查看全部文件 →</span>
-        </a>
-       </div>
-      </li>
-      {realNotes.length > 0 && <li>
-       <span class="pkg-group-label">
-        <span class="lang-en" data-i18n-skip>Published course notes</span>
-        <span class="lang-zh" lang="zh-CN" data-i18n-skip>已公开课程笔记</span>
-       </span>
-       <div class="pkg-inline-links">
-        {realNotes.map(note => <a href={url(entryPath(note))} data-i18n-skip>{note.data.title}</a>)}
-        <a href={url('/notebook/')}>
-         <span class="lang-en" data-i18n-skip>Notebook reader →</span>
-         <span class="lang-zh" lang="zh-CN" data-i18n-skip>笔记本阅读室 →</span>
-        </a>
-       </div>
-      </li>}
-      {(demoProjects.length > 0 || demoResearch.length > 0) && <li>
-       <span class="pkg-group-label">
-        <span class="lang-en" data-i18n-skip>Workflow &amp; research templates (labeled demos, not reproducible outputs)</span>
-        <span class="lang-zh" lang="zh-CN" data-i18n-skip>流程与研究模板（标注示例，非可复现成果）</span>
-       </span>
-       <div class="pkg-inline-links">
-        {demoProjects.map(entry => <a href={url(entryPath(entry))} data-i18n-skip>{entry.data.title}</a>)}
-        {demoResearch.map(entry => <a href={url(entryPath(entry))} data-i18n-skip>{entry.data.title}</a>)}
-       </div>
-      </li>}
-     </ul>
-     <p class="pkg-guide-foot">
-      <a href={url('/academic/')}>
-       <span class="lang-en" data-i18n-skip>Read the full public reader guide on Academic publishing →</span>
-       <span class="lang-zh" lang="zh-CN" data-i18n-skip>查看「学术发布」公开读者导览 →</span>
-      </a>
-     </p>
-    </section>
+   <p class="pkg-boundary">
+    <span class="lang-en" data-i18n-skip><strong>Pending:</strong> real experiment inputs/outputs (by File ID &amp; checksum), pinned code, and verification evidence ({packages.length} packages · {publications.length} papers · {figures.length} figures · {references.length} references). Labeled demos in Research ({demoResearch.length}) and Projects ({demoProjects.length}) are teaching templates — not reproducible outputs.</span>
+    <span class="lang-zh" lang="zh-CN" data-i18n-skip><strong>待公开：</strong>真实实验输入/输出（关联文件库 ID 与校验和）、固定代码版本及核验证据（复现包 {packages.length} · 论文 {publications.length} · 图表 {figures.length} · 文献 {references.length}）。研究（{demoResearch.length} 条示例）与项目（{demoProjects.length} 条示例）中的教学示例不作可复现成果。</span>
+   </p>
+   <div class="pkg-links">
+    <div>
+     <strong class="pkg-label"><span class="lang-en" data-i18n-skip>Public files ({publicFiles.length})</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>公开文件（{publicFiles.length}）</span></strong>
+     <span class="pkg-items">{publicFiles.slice(0, 3).map((file: any) => <a href={url(stableFilePath(file.id))} data-i18n-skip>{file.displayName}</a>)}<a href={url('/files/')}><span class="lang-en" data-i18n-skip>File Library →</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>文件库 →</span></a></span>
+    </div>
+    {realNotes.length > 0 && <div>
+     <strong class="pkg-label"><span class="lang-en" data-i18n-skip>Course notes</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>课程笔记</span></strong>
+     <span class="pkg-items">{realNotes.map(note => <a href={url(entryPath(note))} data-i18n-skip>{note.data.title}</a>)}<a href={url('/notebook/')}><span class="lang-en" data-i18n-skip>Notebook →</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>笔记本 →</span></a></span>
+    </div>}
+    {(demoProjects.length > 0 || demoResearch.length > 0) && <div>
+     <strong class="pkg-label"><span class="lang-en" data-i18n-skip>Demo templates</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>示例模板</span></strong>
+     <span class="pkg-items">{[...demoProjects, ...demoResearch].map(entry => <a href={url(entryPath(entry))} data-i18n-skip>{entry.data.title}</a>)}<a href={url('/academic/')}><span class="lang-en" data-i18n-skip>Reader guide →</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>读者导览 →</span></a></span>
+    </div>}
    </div>
   </section>:<><form class="pub-filters" role="search" onsubmit="return false"><label>Search <input type="search" name="query" placeholder="Title, description or tag"/></label><label>Status <select name="status"><option value="">All statuses</option>{REPRODUCIBILITY_STATUSES.map(status=><option value={status}>{status}</option>)}</select></label></form><p class="pub-count" data-package-count role="status" aria-live="polite">{packages.length} packages</p><div class="pub-grid">{packages.map(record=><article class="pub-card" data-package-card data-package-status={record.status} data-package-search={[record.title,record.description,...record.tags].join(' ').toLocaleLowerCase()}><p class="pub-meta"><time datetime={record.date}>{formatDate(record.date)}</time> · v{record.version}</p><h2><a href={url(packagePath(record))}>{record.title}</a></h2><p>{record.description}</p><p><span class="pub-badge">{record.status}</span></p><p class="pub-meta">{PACKAGE_FILE_ROLES.reduce((count,role)=>count+record[role].length,0)} referenced files · {record.figures.length} figures</p><a href={url(packagePath(record))}>Open package →</a></article>)}</div><p class="pub-empty" data-package-no-results hidden>No research packages match your search.</p></>}
  </div>
@@ -113,28 +48,14 @@ const plural=(count:number,singular:string,many=`${singular}s`)=>`${count} ${cou
  const root=document.querySelector('[data-packages-index]'),form=root?.querySelector('form');if(root&&form){const cards=[...root.querySelectorAll<HTMLElement>('[data-package-card]')];form.addEventListener('input',()=>{const values=new FormData(form),query=String(values.get('query')||'').toLocaleLowerCase().trim(),status=String(values.get('status')||'');let count=0;cards.forEach(card=>{card.hidden=Boolean(query&&!card.dataset.packageSearch!.includes(query)||status&&status!==card.dataset.packageStatus);if(!card.hidden)count++;});root.querySelector('[data-package-count]')!.textContent=`${count} package${count===1?'':'s'}`;root.querySelector<HTMLElement>('[data-package-no-results]')!.hidden=count>0;});}
 </script>
 <style>
- .lang-zh{display:none}
- :global(html[data-language="zh-CN"]) .lang-en{display:none}
- :global(html[data-language="zh-CN"]) .lang-zh{display:inline}
+ .lang-zh{display:none}:global(html[data-language="zh-CN"]) .lang-en{display:none}:global(html[data-language="zh-CN"]) .lang-zh{display:inline}
  .pub-filters label{display:grid;gap:.3rem;font-size:.8rem}.pub-card[hidden]{display:none}
- .pkg-empty{border-left:3px solid var(--accent)}
- .pkg-empty>h2{margin:0 0 .5rem;font:400 1.55rem/1.3 var(--font-serif)}
- .pkg-empty>p{margin:0 0 .55rem;max-width:70ch;color:var(--muted);font-size:.92rem;line-height:1.65}
- .pkg-guide-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin-top:1.25rem;padding-top:1.15rem;border-top:1px solid var(--line)}
- .pkg-guide-panel{min-width:0;padding:1rem 1.05rem;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
- .pkg-guide-panel h3{margin:0 0 .55rem;font:400 1.15rem/1.35 var(--font-serif);color:var(--ink)}
- .pkg-guide-lead{margin:0 0 .7rem;color:var(--muted);font:500 .78rem/1.5 var(--font-mono);overflow-wrap:anywhere}
- .pkg-pending-list,.pkg-link-groups{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:.65rem}
- .pkg-pending-list li{font-size:.86rem;line-height:1.6;color:var(--muted);overflow-wrap:anywhere}
- .pkg-pending-list strong{color:var(--ink);font-weight:600}
- .pkg-group-label{display:block;margin-bottom:.25rem;color:var(--muted);font:600 .74rem/1.4 var(--font-mono);overflow-wrap:anywhere}
- .pkg-inline-links{display:flex;flex-wrap:wrap;gap:.35rem .85rem;font-size:.86rem;line-height:1.5}
- .pkg-inline-links a,.pkg-guide-foot a{color:var(--accent);font-weight:500;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
- .pkg-inline-links a:hover,.pkg-guide-foot a:hover{color:var(--ink)}
- .pkg-inline-links a:focus-visible,.pkg-guide-foot a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
- .pkg-guide-foot{margin:.9rem 0 0;padding-top:.7rem;border-top:1px solid var(--line);font-size:.84rem}
- :global(html[data-language="zh-CN"]) .pkg-guide-lead,
- :global(html[data-language="zh-CN"]) .pkg-group-label{letter-spacing:.03em}
- @media(max-width:780px){.pkg-guide-grid{grid-template-columns:1fr}}
- @media(max-width:600px){.pkg-empty{padding:1rem}.pkg-guide-panel{padding:.85rem}}
+ .pkg-empty{border-left:3px solid var(--accent)}.pkg-empty>h2{margin:0 0 .45rem;font:400 1.45rem/1.3 var(--font-serif)}.pkg-empty>p{margin:0 0 .5rem;max-width:70ch;color:var(--muted);font-size:.9rem;line-height:1.6}
+ .pkg-boundary{margin:.85rem 0 0;padding-top:.8rem;border-top:1px solid var(--line);font-size:.85rem;color:var(--muted);overflow-wrap:anywhere}.pkg-boundary strong{color:var(--ink)}
+ .pkg-links{display:grid;gap:.55rem;margin-top:.85rem;padding-top:.8rem;border-top:1px solid var(--line)}
+ .pkg-links>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:.25rem .75rem}
+ .pkg-label{color:var(--ink);font:600 .76rem/1.4 var(--font-mono);min-width:9.5rem}.pkg-items{display:flex;flex-wrap:wrap;gap:.25rem .75rem;font-size:.85rem;line-height:1.45}
+ .pkg-items a{color:var(--accent);font-weight:500;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}.pkg-items a:hover{color:var(--ink)}.pkg-items a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+ :global(html[data-language="zh-CN"]) .pkg-label{letter-spacing:.03em}
+ @media(max-width:600px){.pkg-empty{padding:1rem}.pkg-label{min-width:0;width:100%}}
 </style>

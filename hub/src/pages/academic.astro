@@ -11,30 +11,18 @@ const modules=[['Figures','/figures/','Scientific figures linked to their origin
 const contextLinks=[['Research','/research/','Questions, methods and dated research logs are the starting context.'],['Projects','/projects/','Projects group the work into a durable research thread.'],['Notes','/notes/','Notes can cite the shared bibliography and link back to research.'],['Files','/files/','The File Library stores one original file record reused by figures and packages.'],['Knowledge map','/knowledge/','See the published relationships across research, notes, files and scholarly records.']];
 
 const [allNotes, allResearch, allProjects, publications] = await Promise.all([
-  getPublicEntries('notes'),
-  getPublicEntries('research'),
-  getPublicEntries('projects'),
-  getPublications(),
+  getPublicEntries('notes'), getPublicEntries('research'), getPublicEntries('projects'), getPublications(),
 ]);
-const notes = sortLatest(allNotes);
-const realNotes = notes.filter(entry => !entry.data.demo);
-const demoNotes = notes.filter(entry => entry.data.demo);
-const research = sortLatest(allResearch);
-const realResearch = research.filter(entry => !entry.data.demo);
-const demoResearch = research.filter(entry => entry.data.demo);
-const projects = sortLatest(allProjects);
-const realProjects = projects.filter(entry => !entry.data.demo);
-const demoProjects = projects.filter(entry => entry.data.demo);
+const notes = sortLatest(allNotes), realNotes = notes.filter(e => !e.data.demo), demoNotes = notes.filter(e => e.data.demo);
+const research = sortLatest(allResearch), realResearch = research.filter(e => !e.data.demo), demoResearch = research.filter(e => e.data.demo);
+const projects = sortLatest(allProjects), realProjects = projects.filter(e => !e.data.demo), demoProjects = projects.filter(e => e.data.demo);
 const files = getFiles().filter((file: any) => !file.isFolderBundle && !file.isDerivative && !file.derivativeOf);
-const figures = readAcademicRecords('figures', { publicOnly: true });
-const references = readAcademicRecords('references', { publicOnly: true });
 const packages = readAcademicRecords('packages', { publicOnly: true });
 const totalDemos = demoResearch.length + demoProjects.length + demoNotes.length;
-const hasScholarlyRecords = packages.length + figures.length + references.length + publications.length > 0;
-const plural = (count: number, singular: string, many = `${singular}s`) => `${count} ${count === 1 ? singular : many}`;
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 ---
 <BaseLayout title="Academic publishing" description="Research context, scholarly sources and reproducible work.">
- <div class="pub-shell">
+ <div class="pub-shell academic-shell">
   <header class="pub-header">
    <p class="pub-kicker">THE RESEARCH PUBLISHING SYSTEM</p>
    <h1>Academic publishing</h1>
@@ -44,114 +32,36 @@ const plural = (count: number, singular: string, many = `${singular}s`) => `${co
    </nav>
   </header>
 
-  <section class="pub-section pub-reader-guide" id="reader-guide" aria-labelledby="reader-guide-heading">
-   <div class="pub-section-heading">
-    <p class="pub-kicker">
-     <span class="lang-en" data-i18n-skip>PUBLIC READER GUIDE</span>
-     <span class="lang-zh" lang="zh-CN" data-i18n-skip>公开读者导览</span>
+  <section class="pub-section reader-guide" id="reader-guide" aria-labelledby="reader-guide-heading">
+   <div class="reader-head">
+    <h2 id="reader-guide-heading"><span class="lang-en" data-i18n-skip>What is public now</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>当前可直接阅读</span></h2>
+    <p class="reader-counts" role="note">
+     <span class="lang-en" data-i18n-skip>{plural(realNotes.length, 'course note')} · {plural(files.length, 'file')} · {realResearch.length} research / {realProjects.length} projects ({plural(totalDemos, 'demo')}) · {publications.length} papers · {packages.length} packages</span>
+     <span class="lang-zh" lang="zh-CN" data-i18n-skip>{realNotes.length} 篇课程笔记 · {files.length} 份文件 · 真实研究 {realResearch.length} / 项目 {realProjects.length}（{totalDemos} 条示例）· 论文 {publications.length} · 复现包 {packages.length}</span>
     </p>
-    <h2 id="reader-guide-heading">
-     <span class="lang-en" data-i18n-skip>Start from what is published now</span>
-     <span class="lang-zh" lang="zh-CN" data-i18n-skip>从当前已公开内容开始阅读</span>
-    </h2>
    </div>
-   <p class="reader-status" role="note">
-    <span class="lang-en" data-i18n-skip>
-     <strong>Published status:</strong> {plural(realNotes.length, 'non-demo course note')} · {plural(files.length, 'public library file')} · {plural(realResearch.length, 'published research entry', 'published research entries')} &amp; {plural(realProjects.length, 'published project')} ({plural(totalDemos, 'labeled demo')}) · {plural(publications.length, 'paper')} · {plural(packages.length, 'reproducibility package')}.
-    </span>
-    <span class="lang-zh" lang="zh-CN" data-i18n-skip>
-     <strong>当前公开状态：</strong>{realNotes.length} 篇非示例课程笔记 · {files.length} 份文件库公开文件 · {realResearch.length} 条真实研究 / {realProjects.length} 条真实项目（另含 {totalDemos} 条标注示例）· {publications.length} 篇发表论文 · {packages.length} 个实验复现包。
-    </span>
-   </p>
-   <div class="reader-paths">
-    <article class="reader-path reader-path-primary">
-     <p class="reader-step">
-      <span class="lang-en" data-i18n-skip>01 · COURSE NOTES</span>
-      <span class="lang-zh" lang="zh-CN" data-i18n-skip>01 · 先读现有课程笔记</span>
-     </p>
-     <h3>
-      <span class="lang-en" data-i18n-skip>Start with published course notes</span>
-      <span class="lang-zh" lang="zh-CN" data-i18n-skip>先从现有课程笔记读起</span>
-     </h3>
-     <p>
-      <span class="lang-en" data-i18n-skip>{realNotes.length > 0 ? 'Current non-demo reading material lives in course notes. Open an entry directly or use the static Notebook reading room.' : 'No non-demo course notes have been published yet; check the Notebook index as entries are added.'}</span>
-      <span class="lang-zh" lang="zh-CN" data-i18n-skip>{realNotes.length > 0 ? '目前可供直接阅读的真实公开内容位于课程笔记，可直接打开具体条目，或经静态笔记本进入阅读。' : '目前尚无已公开的非示例课程笔记，后续补充后会出现在笔记本索引中。'}</span>
-     </p>
-     <ul class="reader-links">
-      {realNotes.map(note => <li>
-       <a href={url(entryPath(note))} data-i18n-skip>{note.data.title}</a>
-       <span class="reader-meta" data-i18n-skip>{[note.data.courseCode, note.data.semester].filter(Boolean).join(' · ')}</span>
-      </li>)}
-      <li>
-       <a href={url('/notebook/')}>
-        <span class="lang-en" data-i18n-skip>Open static Notebook reading room →</span>
-        <span class="lang-zh" lang="zh-CN" data-i18n-skip>进入静态笔记本阅读室 →</span>
-       </a>
-      </li>
-     </ul>
-    </article>
-
-    <article class="reader-path">
-     <p class="reader-step">
-      <span class="lang-en" data-i18n-skip>02 · DEMOS &amp; RESEARCH QUESTIONS</span>
-      <span class="lang-zh" lang="zh-CN" data-i18n-skip>02 · 教学示例与研究问题</span>
-     </p>
-     <h3>
-      <span class="lang-en" data-i18n-skip>Read teaching demos &amp; method templates</span>
-      <span class="lang-zh" lang="zh-CN" data-i18n-skip>如何看教学示例与研究问题</span>
-     </h3>
-     <p>
-      <span class="lang-en" data-i18n-skip>{realResearch.length === 0 && realProjects.length === 0 ? 'Research and Projects currently contain labeled teaching demos only — not completed studies or released tools. Open them to inspect how questions, derivations, logs, and workflow layouts are organized.' : 'Published research and project entries are listed alongside labeled teaching demos; check each Demo tag to distinguish templates from real records.'}</span>
-      <span class="lang-zh" lang="zh-CN" data-i18n-skip>{realResearch.length === 0 && realProjects.length === 0 ? '当前研究与项目栏目仅含标注示例，并非已完成课题或已发布软件；可直接打开查看研究问题、推导、日志与工作流模板的组织方式。' : '研究与项目栏目中既有真实公开条目，也保留标注示例；请结合「示例」标记区分真实记录与模板。'}</span>
-     </p>
-     <ul class="reader-links">
-      {research.slice(0, 2).map(entry => <li>
-       <a href={url(entryPath(entry))} data-i18n-skip>{entry.data.title}</a>
-       {entry.data.demo && <span class="reader-demo-tag"><span class="lang-en" data-i18n-skip>Demo</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>示例</span></span>}
-      </li>)}
-      {projects.slice(0, 2).map(entry => <li>
-       <a href={url(entryPath(entry))} data-i18n-skip>{entry.data.title}</a>
-       {entry.data.demo && <span class="reader-demo-tag"><span class="lang-en" data-i18n-skip>Demo</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>示例</span></span>}
-      </li>)}
-      {demoNotes.slice(0, 1).map(entry => <li>
-       <a href={url(entryPath(entry))} data-i18n-skip>{entry.data.title}</a>
-       <span class="reader-demo-tag"><span class="lang-en" data-i18n-skip>Note demo</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>笔记示例</span></span>
-      </li>)}
-     </ul>
-    </article>
-
-    <article class="reader-path">
-     <p class="reader-step">
-      <span class="lang-en" data-i18n-skip>03 · FILES &amp; REPRODUCIBILITY EVIDENCE</span>
-      <span class="lang-zh" lang="zh-CN" data-i18n-skip>03 · 公开附件与复现证据</span>
-     </p>
-     <h3>
-      <span class="lang-en" data-i18n-skip>Check public files &amp; pending evidence</span>
-      <span class="lang-zh" lang="zh-CN" data-i18n-skip>如何看公开附件与复现证据</span>
-     </h3>
-     <p>
-      <span class="lang-en" data-i18n-skip>{hasScholarlyRecords ? `Original attachments are hosted once in the File Library (${plural(files.length, 'public file')}). Published scholarly records currently include ${plural(packages.length, 'package')}, ${plural(figures.length, 'figure')}, ${plural(references.length, 'reference')}, and ${plural(publications.length, 'paper')}; demos are not counted as reproducible results.` : `Original attachments are hosted once in the File Library (${plural(files.length, 'public file')}). Reproducibility packages (${packages.length}), figures (${figures.length}), references (${references.length}), and papers (${publications.length}) currently have no published real entries; demos are not counted as reproducible results.`}</span>
-      <span class="lang-zh" lang="zh-CN" data-i18n-skip>{hasScholarlyRecords ? `公开原件统一存放在文件库（当前 ${files.length} 份）。当前已发布学术记录含 ${packages.length} 个复现包、${figures.length} 张图表、${references.length} 条文献与 ${publications.length} 篇论文；教学示例不作为可复现成果计入。` : `公开原件统一存放在文件库（当前 ${files.length} 份）。复现包（${packages.length}）、图表（${figures.length}）、文献库（${references.length}）与论文（${publications.length}）暂无真实已发布条目；教学示例不作为可复现成果计入。`}</span>
-     </p>
-     <ul class="reader-links">
-      {files.slice(0, 3).map((file: any) => <li>
-       <a href={url(stableFilePath(file.id))} data-i18n-skip>{file.displayName}</a>
-       {file.extension && <span class="reader-meta" data-i18n-skip>{String(file.extension).toUpperCase()}</span>}
-      </li>)}
-      <li>
-       <a href={url('/files/')}>
-        <span class="lang-en" data-i18n-skip>Browse File Library ({files.length}) →</span>
-        <span class="lang-zh" lang="zh-CN" data-i18n-skip>浏览文件库（{files.length} 份）→</span>
-       </a>
-      </li>
-      <li>
-       <a href={url('/packages/')}>
-        <span class="lang-en" data-i18n-skip>Reproducibility packages status →</span>
-        <span class="lang-zh" lang="zh-CN" data-i18n-skip>查看复现包公开边界与说明 →</span>
-       </a>
-      </li>
-     </ul>
-    </article>
+   <div class="reader-rows">
+    <div class="reader-row reader-row-primary">
+     <strong class="reader-label"><span class="lang-en" data-i18n-skip>1. Course notes</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>1. 课程笔记</span></strong>
+     <div class="reader-items">
+      {realNotes.map(note => <a href={url(entryPath(note))} data-i18n-skip>{note.data.title}</a>)}
+      <a href={url('/notebook/')}><span class="lang-en" data-i18n-skip>Notebook →</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>静态笔记本 →</span></a>
+     </div>
+    </div>
+    <div class="reader-row">
+     <strong class="reader-label"><span class="lang-en" data-i18n-skip>2. Teaching demos</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>2. 教学示例</span><span class="reader-tag"><span class="lang-en" data-i18n-skip>not results</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>非成果</span></span></strong>
+     <div class="reader-items">
+      {[...demoResearch.slice(0, 2), ...demoProjects.slice(0, 2), ...demoNotes.slice(0, 1)].map(entry => <a href={url(entryPath(entry))} data-i18n-skip>{entry.data.title}</a>)}
+     </div>
+    </div>
+    <div class="reader-row">
+     <strong class="reader-label"><span class="lang-en" data-i18n-skip>3. Files &amp; evidence</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>3. 公开附件与复现</span></strong>
+     <div class="reader-items">
+      {files.slice(0, 3).map((file: any) => <a href={url(stableFilePath(file.id))} data-i18n-skip>{file.displayName}</a>)}
+      <a href={url('/files/')}><span class="lang-en" data-i18n-skip>Files ({files.length}) →</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>文件库（{files.length}）→</span></a>
+      <a href={url('/packages/')}><span class="lang-en" data-i18n-skip>Packages ({packages.length}) →</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>复现包（{packages.length}）→</span></a>
+     </div>
+    </div>
    </div>
   </section>
 
@@ -188,28 +98,20 @@ const plural = (count: number, singular: string, many = `${singular}s`) => `${co
 </BaseLayout>
 
 <style>
- .lang-zh{display:none}
- :global(html[data-language="zh-CN"]) .lang-en{display:none}
- :global(html[data-language="zh-CN"]) .lang-zh{display:inline}
- .pub-reader-guide{margin-top:0}
- .reader-status{margin:0 0 1rem;padding:.75rem 1rem;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:6px;background:var(--surface);color:var(--muted);font-size:.86rem;line-height:1.6;overflow-wrap:anywhere}
- .reader-status strong{color:var(--ink)}
- .reader-paths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
- .reader-path{display:flex;flex-direction:column;gap:.55rem;min-width:0;padding:1.15rem;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
- .reader-path-primary{border-top:2px solid var(--accent)}
- .reader-step{margin:0;color:var(--accent);font:600 .68rem/1.4 var(--font-mono);letter-spacing:.1em}
- .reader-path h3{margin:0;font:400 1.25rem/1.3 var(--font-serif);color:var(--ink)}
- .reader-path>p:not(.reader-step){margin:0;font-size:.86rem;line-height:1.6;color:var(--muted);overflow-wrap:anywhere}
- .reader-links{list-style:none;margin:auto 0 0;padding:.7rem 0 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:.45rem}
- .reader-links li{display:flex;flex-wrap:wrap;align-items:baseline;gap:.35rem .55rem;min-width:0;font-size:.84rem;line-height:1.45}
- .reader-links a{color:var(--accent);font-weight:500;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
- .reader-links a:hover{color:var(--ink)}
- .reader-links a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
- .reader-meta{color:var(--muted);font:500 .72rem/1.35 var(--font-mono);overflow-wrap:anywhere}
- .reader-demo-tag{padding:1px 5px;border:1px solid var(--solar);border-color:color-mix(in srgb,var(--solar) 55%,var(--line));border-radius:3px;background:color-mix(in srgb,var(--solar) 12%,var(--surface));color:var(--solar-text);font:600 .68rem/1.35 var(--font-mono)}
- :global(html[data-language="zh-CN"]) .reader-step,
- :global(html[data-language="zh-CN"]) .reader-meta,
- :global(html[data-language="zh-CN"]) .reader-demo-tag{letter-spacing:.03em}
- @media(max-width:900px){.reader-paths{grid-template-columns:1fr}}
- @media(max-width:600px){.reader-status{padding:.65rem .8rem;font-size:.82rem}.reader-path{padding:.95rem}}
+ .lang-zh{display:none}:global(html[data-language="zh-CN"]) .lang-en{display:none}:global(html[data-language="zh-CN"]) .lang-zh{display:inline}
+ .reader-guide{margin:0 0 1.75rem;padding:.95rem 1.1rem;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;background:var(--surface)}
+ .reader-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.3rem 1rem;margin-bottom:.75rem}
+ .reader-head h2{margin:0;font:400 1.2rem/1.25 var(--font-serif);color:var(--ink)}
+ .reader-counts{margin:0;color:var(--muted);font:500 .76rem/1.45 var(--font-mono);overflow-wrap:anywhere}
+ .reader-rows{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem}
+ .reader-row{display:flex;flex-direction:column;gap:.4rem;min-width:0;padding:.65rem .75rem;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+ .reader-row-primary{border-top:2px solid var(--accent)}
+ .reader-label{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;font:600 .78rem/1.35 var(--font-mono);color:var(--ink)}
+ .reader-tag{padding:1px 5px;border:1px solid color-mix(in srgb,var(--solar) 55%,var(--line));border-radius:3px;background:color-mix(in srgb,var(--solar) 12%,var(--surface));color:var(--solar-text);font:600 .68rem/1.3 var(--font-mono)}
+ .reader-items{display:flex;flex-wrap:wrap;gap:.3rem .75rem;font-size:.84rem;line-height:1.45}
+ .reader-items a{color:var(--accent);font-weight:500;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+ .reader-items a:hover{color:var(--ink)}.reader-items a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+ :global(html[data-language="zh-CN"]) :is(.reader-counts,.reader-label,.reader-tag){letter-spacing:.03em}
+ @media(max-width:860px){.reader-rows{grid-template-columns:1fr;gap:.5rem}}
+ @media(max-width:600px){.academic-shell{padding-top:1.15rem}.academic-shell .pub-header{margin-bottom:1rem}.academic-shell .pub-header h1{font-size:1.95rem;margin:0 0 .45rem}.academic-shell .pub-header>p:not(.pub-kicker){font-size:.86rem;line-height:1.48;margin-bottom:0}.academic-shell .pub-context-nav{margin:.7rem 0 0;gap:.35rem}.academic-shell .pub-context-nav a{padding:.26rem .55rem;font-size:.78rem}.reader-guide{padding:.75rem .8rem;margin-bottom:1.25rem}.reader-head{margin-bottom:.55rem}.reader-row{padding:.55rem .65rem;gap:.3rem}.reader-items{font-size:.82rem;gap:.25rem .65rem}}
 </style>

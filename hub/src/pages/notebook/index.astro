@@ -9,6 +9,7 @@ const realNotes = notes.filter((note) => !note.data.demo);
 const demoNotes = notes.filter((note) => note.data.demo);
 const courses = [...new Set(realNotes.map((note) => note.data.course).filter(Boolean))];
 const semesters = [...new Set(realNotes.map((note) => note.data.semester).filter(Boolean))];
+const primaryNote = realNotes[0];
 const linkedFileCount = (slug: string) =>
   getFiles({ kind: 'notes', slug }).filter((file: any) => !file.isFolderBundle && !file.isDerivative && !file.derivativeOf).length;
 ---
@@ -20,7 +21,8 @@ const linkedFileCount = (slug: string) =>
       <h1>Research notebook.</h1>
       <p class="intro-description">A calm, static reader for course notes and working ideas. Pages are rendered from the published archive; this view never executes notebook code.</p>
       <nav class="notebook-links" aria-label="Notebook navigation">
-        <a class="button" href={url('/notes/')}>Browse all notes →</a>
+        {primaryNote && <a class="button" href={url(`/notes/${primaryNote.id}/`)}><span class="lang-en" data-i18n-skip>Read {primaryNote.data.title} →</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>直接阅读 {primaryNote.data.title} →</span></a>}
+        <a class={primaryNote ? 'button-secondary' : 'button'} href={url('/notes/')}>Browse all notes →</a>
         <a class="button-secondary" href={url('/workflow/')}>See the research workflow</a>
       </nav>
     </header>
@@ -35,16 +37,12 @@ const linkedFileCount = (slug: string) =>
     {notes.length ? <>
       <section aria-labelledby="notebook-index-heading">
         <div class="notebook-heading">
-          <div>
-            <p class="eyebrow">STATIC READER</p>
-            <h2 id="notebook-index-heading">Open a notebook.</h2>
-          </div>
-          <p class="muted">Updated entries appear first.</p>
+          <h2 id="notebook-index-heading">Open a notebook.</h2>
+          <p class="muted">
+            <span class="lang-en" data-i18n-skip>Published course notes first; teaching demos are separated below.</span>
+            <span class="lang-zh" lang="zh-CN" data-i18n-skip>优先展示已公开真实课程笔记，教学示例单列在下方。</span>
+          </p>
         </div>
-        <p class="notebook-scope-note">
-          <span class="lang-en" data-i18n-skip>Published non-demo course notes appear first for direct reading. Teaching demos are kept separately below so real coursework and site examples stay distinct.</span>
-          <span class="lang-zh" lang="zh-CN" data-i18n-skip>以下默认优先展示当前已公开的真实课程笔记；标注教学示例单列在下方，便于区分真实课程内容与站点结构示例。</span>
-        </p>
 
         {realNotes.length ? <div class:list={['notebook-list', { 'notebook-list-single': realNotes.length === 1 }]}>
           {realNotes.map((note) => {
@@ -57,83 +55,52 @@ const linkedFileCount = (slug: string) =>
               <h3 data-i18n-skip>{note.data.title}</h3>
               <p>{note.data.description}</p>
               <div class="notebook-entry-footer">
-                <span>
-                  <span data-i18n-skip>{note.data.course}</span> · <span>{note.data.semester}</span>
-                  {note.data.instructor && <> · <span data-i18n-skip>{note.data.instructor}</span></>}
-                  {note.data.courseType && <> · <span data-i18n-skip>{note.data.courseType}</span></>}
-                </span>
-                {filesCount > 0 && <span class="notebook-file-count">
-                  <span class="lang-en" data-i18n-skip>{filesCount} {filesCount === 1 ? 'library file' : 'library files'}</span>
-                  <span class="lang-zh" lang="zh-CN" data-i18n-skip>{filesCount} 份关联文件</span>
-                </span>}
+                <span><span data-i18n-skip>{note.data.course}</span> · <span>{note.data.semester}</span>{note.data.instructor && <> · <span data-i18n-skip>{note.data.instructor}</span></>}</span>
+                {filesCount > 0 && <span class="notebook-file-count"><span class="lang-en" data-i18n-skip>{filesCount} {filesCount === 1 ? 'library file' : 'library files'}</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>{filesCount} 份关联文件</span></span>}
                 {note.data.progress > 0 && <span><span>Course progress</span> {note.data.progress}%</span>}
                 <span aria-hidden="true">↗</span>
               </div>
             </a>;
           })}
-        </div> : <section class="empty-state notebook-real-empty" aria-labelledby="notebook-real-empty-heading">
-          <h3 id="notebook-real-empty-heading">
-            <span class="lang-en" data-i18n-skip>No published non-demo course notes yet.</span>
-            <span class="lang-zh" lang="zh-CN" data-i18n-skip>尚无已公开的非示例课程笔记。</span>
-          </h3>
-          <p>
-            <span class="lang-en" data-i18n-skip>When real course notes are reviewed and published, they will appear first here.</span>
-            <span class="lang-zh" lang="zh-CN" data-i18n-skip>真实课程笔记审核发布后，将优先展示在此处。</span>
-          </p>
-        </section>}
+        </div> : <p class="empty-state notebook-real-empty"><span class="lang-en" data-i18n-skip>No published non-demo course notes yet.</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>尚无已公开的非示例课程笔记。</span></p>}
       </section>
 
       {demoNotes.length > 0 && <section class="notebook-demos" id="notebook-demos" aria-labelledby="notebook-demos-heading">
         <div class="notebook-heading">
-          <div>
-            <p class="eyebrow">
-              <span class="lang-en" data-i18n-skip>LEARNING REFERENCE</span>
-              <span class="lang-zh" lang="zh-CN" data-i18n-skip>学习与结构参考</span>
-            </p>
-            <h2 id="notebook-demos-heading">
-              <span class="lang-en" data-i18n-skip>Teaching demos</span>
-              <span class="lang-zh" lang="zh-CN" data-i18n-skip>标注教学示例</span>
-            </h2>
-          </div>
-          <p class="muted">
-            <span class="lang-en" data-i18n-skip>Kept for notation, diagram, and layout reference — not completed coursework.</span>
-            <span class="lang-zh" lang="zh-CN" data-i18n-skip>仅供查看公式、图表与笔记版式示例，不代表已修课程记录。</span>
-          </p>
+          <h2 id="notebook-demos-heading"><span class="lang-en" data-i18n-skip>Teaching demos</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>标注教学示例</span></h2>
+          <p class="muted"><span class="lang-en" data-i18n-skip>Format &amp; notation reference only — not coursework.</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>仅供学习版式与公式示例，非已修课程。</span></p>
         </div>
         <div class:list={['notebook-list', { 'notebook-list-single': demoNotes.length === 1 }]}>
           {demoNotes.map((note) => <a class="notebook-entry notebook-entry-demo" href={url(`/notes/${note.id}/`)}>
             <div class="notebook-entry-meta">
-              <span class="notebook-meta-badges">
-                <span class="notebook-demo-badge"><span class="lang-en" data-i18n-skip>Demo</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>示例</span></span>
-                <span>{note.data.category}</span>
-              </span>
+              <span class="notebook-meta-badges"><span class="notebook-demo-badge"><span class="lang-en" data-i18n-skip>Demo</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>示例</span></span><span>{note.data.category}</span></span>
               <time datetime={new Date(note.data.updated).toISOString()}>{formatDate(note.data.updated)}</time>
             </div>
             <h3 data-i18n-skip>{note.data.title}</h3>
             <p>{note.data.description}</p>
-            <div class="notebook-entry-footer">
-              <span><span data-i18n-skip>{note.data.course}</span> · <span>{note.data.semester}</span></span>
-              <span aria-hidden="true">↗</span>
-            </div>
+            <div class="notebook-entry-footer"><span><span data-i18n-skip>{note.data.course}</span> · <span>{note.data.semester}</span></span><span aria-hidden="true">↗</span></div>
           </a>)}
         </div>
       </section>}
 
       <p class="notebook-next">
-        <span class="lang-en" data-i18n-skip>Looking for original course attachments or how notes connect across the site? Open the </span>
-        <span class="lang-zh" lang="zh-CN" data-i18n-skip>需要查阅公开原始附件，或了解课程笔记与其他栏目的关系？可前往 </span>
-        <a href={url('/files/')}><span class="lang-en" data-i18n-skip>File Library</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>文件库</span></a>
-        <span class="lang-en" data-i18n-skip> or the </span>
-        <span class="lang-zh" lang="zh-CN" data-i18n-skip> 或 </span>
-        <a href={url('/academic/')}><span class="lang-en" data-i18n-skip>Academic publishing guide</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>学术发布读者导览</span></a><span class="lang-en" data-i18n-skip>.</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>。</span>
+        <a href={url('/files/')}><span class="lang-en" data-i18n-skip>File Library →</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>查看公开附件（文件库）→</span></a>
+        <a href={url('/academic/')}><span class="lang-en" data-i18n-skip>Academic publishing guide →</span><span class="lang-zh" lang="zh-CN" data-i18n-skip>学术发布读者导览 →</span></a>
       </p>
     </> : <section class="empty-state" aria-labelledby="notebook-empty-heading"><p class="eyebrow">READING ROOM</p><h2 id="notebook-empty-heading">No published notes yet.</h2><p>When a note is ready to share, it will appear here without changing the original source file.</p></section>}
   </div>
 </BaseLayout>
 
 <style>
-  .lang-zh{display:none}
-  :global(html[data-language="zh-CN"]) .lang-en{display:none}
-  :global(html[data-language="zh-CN"]) .lang-zh{display:inline}
-  .notebook-page{padding-bottom:6rem}.notebook-links{display:flex;flex-wrap:wrap;gap:.7rem;margin-top:1.7rem}.notebook-summary{display:flex;flex-wrap:wrap;gap:1.5rem 3rem;padding:1.2rem 0;margin-bottom:2.4rem;border-block:1px solid var(--line)}.notebook-summary div{display:flex;flex-direction:column;gap:.2rem}.notebook-summary strong{font:700 1.35rem var(--font-mono);color:var(--accent)}.notebook-summary>div>span{font-size:.72rem;color:var(--muted)}.notebook-heading{display:flex;align-items:end;justify-content:space-between;gap:1rem;margin-bottom:.75rem}.notebook-heading h2{font:2rem var(--font-serif);margin:.5rem 0 0}.notebook-scope-note{margin:0 0 1.2rem;max-width:70ch;font-size:.88rem;line-height:1.6;color:var(--muted)}.notebook-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.notebook-list-single{grid-template-columns:minmax(0,46rem)}.notebook-entry{display:flex;flex-direction:column;gap:.55rem;padding:1.3rem;border:1px solid var(--line);background:var(--surface);border-radius:8px;min-height:190px;min-width:0}.notebook-entry:hover,.notebook-entry:focus-visible{border-color:var(--accent)}.notebook-entry-real{border-top:2px solid var(--accent)}.notebook-entry-demo{border-style:dashed;border-color:var(--line);border-color:color-mix(in srgb,var(--solar) 44%,var(--line));background:var(--surface);background:color-mix(in srgb,var(--surface) 74%,var(--bg))}.notebook-entry-demo:hover,.notebook-entry-demo:focus-visible{border-style:solid;border-color:var(--accent)}.notebook-entry-meta,.notebook-entry-footer{display:flex;flex-wrap:wrap;gap:.45rem 1rem;color:var(--muted);font:11px/1.45 var(--font-mono)}.notebook-entry-meta{justify-content:space-between;align-items:center}.notebook-meta-badges{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.45rem}.notebook-demo-badge{padding:1px 6px;border:1px solid var(--solar);border-color:color-mix(in srgb,var(--solar) 55%,var(--line));border-radius:3px;background:color-mix(in srgb,var(--solar) 12%,var(--surface));color:var(--solar-text);font-weight:600}.notebook-entry h3{font:1.5rem/1.3 var(--font-serif);margin:.3rem 0 0;overflow-wrap:break-word}.notebook-entry p{font-size:.9rem;line-height:1.65;color:var(--muted);margin:0;overflow-wrap:anywhere}.notebook-entry-footer{margin-top:auto;padding-top:.85rem;border-top:1px solid var(--line);color:var(--accent);overflow-wrap:anywhere}.notebook-file-count{color:var(--ink)}.notebook-entry-footer>span:last-child{margin-left:auto}.notebook-real-empty{padding:1.4rem;text-align:left;border-radius:6px}.notebook-real-empty h3{font:1.25rem var(--font-serif);color:var(--ink);margin:0 0 .4rem}.notebook-real-empty p{margin:0;font-size:.9rem}.notebook-demos{margin-top:2.4rem;padding-top:2rem;border-top:1px solid var(--line)}.notebook-next{margin:2rem 0 0;font-size:.86rem;line-height:1.65;color:var(--muted)}.notebook-next a{color:var(--accent);font-weight:500;text-decoration:underline;text-underline-offset:3px}.notebook-next a:hover{color:var(--ink)}@media(max-width:650px){.notebook-heading{display:block}.notebook-heading>.muted{margin-top:.45rem}.notebook-list,.notebook-list-single{grid-template-columns:1fr}.notebook-entry{min-height:0;padding:1rem}.notebook-summary{gap:1rem 1.75rem;margin-bottom:1.8rem}.notebook-demos{margin-top:1.8rem;padding-top:1.5rem}}
+  .lang-zh{display:none}:global(html[data-language="zh-CN"]) .lang-en{display:none}:global(html[data-language="zh-CN"]) .lang-zh{display:inline}
+  .notebook-page{padding-bottom:4.5rem}.notebook-page .page-intro{padding:2rem 0 1.15rem;margin-bottom:1rem}.notebook-page .page-intro>.eyebrow{margin-bottom:.35rem}.notebook-page .page-intro h1{font-size:clamp(1.7rem,4vw,2.75rem);line-height:1.12;margin:0 0 .5rem}.notebook-page .page-intro .intro-description{font-size:.9rem;line-height:1.55;margin:0}
+  .notebook-links{display:flex;flex-wrap:wrap;gap:.45rem .55rem;margin-top:.85rem}.notebook-links a{padding:.5rem .85rem;font-size:.82rem;line-height:1.3}
+  .notebook-summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:.3rem 1.25rem;padding:.6rem 0;margin-bottom:1.1rem;border-block:1px solid var(--line)}.notebook-summary div{display:inline-flex;align-items:baseline;gap:.35rem}.notebook-summary strong{font:700 .95rem var(--font-mono);color:var(--accent)}.notebook-summary>div>span{font-size:.78rem;color:var(--muted)}
+  .notebook-heading{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.25rem 1rem;margin-bottom:.75rem}.notebook-heading h2{font:1.55rem/1.2 var(--font-serif);margin:0}.notebook-heading>.muted{margin:0;font-size:.84rem;line-height:1.5}
+  .notebook-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem}.notebook-list-single{grid-template-columns:minmax(0,44rem)}
+  .notebook-entry{display:flex;flex-direction:column;gap:.45rem;padding:1.1rem;border:1px solid var(--line);background:var(--surface);border-radius:8px;min-width:0}.notebook-entry:hover,.notebook-entry:focus-visible{border-color:var(--accent)}.notebook-entry-real{border-top:2px solid var(--accent)}.notebook-entry-demo{border-style:dashed;border-color:color-mix(in srgb,var(--solar) 44%,var(--line));background:color-mix(in srgb,var(--surface) 74%,var(--bg))}.notebook-entry-demo:hover,.notebook-entry-demo:focus-visible{border-style:solid;border-color:var(--accent)}
+  .notebook-entry-meta,.notebook-entry-footer{display:flex;flex-wrap:wrap;gap:.4rem .85rem;color:var(--muted);font:11px/1.4 var(--font-mono)}.notebook-entry-meta{justify-content:space-between;align-items:center}.notebook-meta-badges{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.4rem}.notebook-demo-badge{padding:1px 6px;border:1px solid color-mix(in srgb,var(--solar) 55%,var(--line));border-radius:3px;background:color-mix(in srgb,var(--solar) 12%,var(--surface));color:var(--solar-text);font-weight:600}
+  .notebook-entry h3{font:1.35rem/1.28 var(--font-serif);margin:.15rem 0 0;overflow-wrap:break-word}.notebook-entry p{font-size:.88rem;line-height:1.55;color:var(--muted);margin:0;overflow-wrap:anywhere}.notebook-entry-footer{margin-top:auto;padding-top:.7rem;border-top:1px solid var(--line);color:var(--accent);overflow-wrap:anywhere}.notebook-file-count{color:var(--ink)}.notebook-entry-footer>span:last-child{margin-left:auto}
+  .notebook-real-empty{padding:1rem;text-align:left;border-radius:6px;margin:0;font-size:.88rem}.notebook-demos{margin-top:1.75rem;padding-top:1.35rem;border-top:1px solid var(--line)}.notebook-next{display:flex;flex-wrap:wrap;gap:.5rem 1.25rem;margin:1.35rem 0 0;font-size:.84rem}.notebook-next a{color:var(--accent);font-weight:500;text-decoration:underline;text-underline-offset:3px}.notebook-next a:hover{color:var(--ink)}
+  @media(max-width:650px){.notebook-page .page-intro{padding:.9rem 0 .75rem;margin-bottom:.75rem}.notebook-page .page-intro .intro-description{font-size:.83rem;line-height:1.45}.notebook-links{margin-top:.65rem;gap:.4rem}.notebook-links a{padding:.42rem .72rem;font-size:.78rem}.notebook-summary{padding:.45rem 0;margin-bottom:.75rem;gap:.2rem .85rem}.notebook-heading{margin-bottom:.55rem}.notebook-heading h2{font-size:1.3rem}.notebook-heading>.muted{font-size:.8rem}.notebook-list,.notebook-list-single{grid-template-columns:1fr}.notebook-entry{padding:.9rem}.notebook-demos{margin-top:1.35rem;padding-top:1.1rem}}
 </style>
