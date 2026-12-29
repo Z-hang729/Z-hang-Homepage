@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {fileDiscoveryState} from '../src/lib/content-publication.mjs';
 import {publicKnowledgeGraph} from '../src/lib/knowledge.mjs';
+import {compareFiles,libraryFolders} from '../src/file-preview/library-model.mjs';
 
 test('only original, public file metadata belongs in discovery', () => {
   assert.equal(fileDiscoveryState({}), 'public');
@@ -12,6 +13,22 @@ test('only original, public file metadata belongs in discovery', () => {
   for (const flags of [{visibility:'unlisted'}, {demo:true}, {parentFileId:'parent'}, {derivativeOf:'parent'}]) {
     assert.equal(fileDiscoveryState(flags), 'unlisted');
   }
+});
+
+test('a large folder list preserves ordering, display labels and the explicit ZIP association', () => {
+  const originals = Array.from({length:1200}, (_, i) => ({
+    id: 'file-' + i, originalName: 'File ' + (1200 - i), relativePath: 'course/unit-' + i % 47 + '/item-' + i,
+  }));
+  const first = {id:'zip-1',folderId:'course',isFolderBundle:true};
+  const second = {...first,id:'zip-2'};
+  const extra = [{id:'a',folderId:'course',folderName:'Old'}, {id:'b',folderId:'course',folderName:'Final'}];
+  const visible = [...originals,...extra,{id:'solo',originalName:'solo.txt'}];
+  const groups = libraryFolders([first,...visible,second],visible);
+  assert.equal(groups.length,48);
+  assert.deepEqual(groups[0].files, originals.filter((_,i)=>i%47===0));
+  assert.equal(groups[1].id,'course/unit-1');
+  assert.deepEqual(groups.at(-1),{id:'course',name:'Final',files:extra,bundle:first});
+  assert.deepEqual([...originals].sort((a,b)=>compareFiles(a,b,'name')),originals.slice().reverse());
 });
 
 test('graph flags inherited examples without exporting metadata or auxiliary file relationships', () => {

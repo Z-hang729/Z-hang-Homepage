@@ -46,7 +46,7 @@ const searchType=/^\/research\/[^/]+\/logs\//.test(current)?'Research log':curre
       try {
         const preference = localStorage.getItem('zh-theme');
         const root = document.documentElement;
-        if (preference === 'auto') root.dataset.themeAuto = '';
+        if (preference === 'auto') root.dataset.followSystem = '';
         if (preference === 'light' || (preference === 'auto' && matchMedia('(prefers-color-scheme: light)').matches)) {
           root.dataset.theme = 'light';
           document.querySelector('meta[name="theme-color"]').content = '#f3f7fb';
@@ -55,10 +55,14 @@ const searchType=/^\/research\/[^/]+\/logs\//.test(current)?'Research log':curre
     </script>
     <noscript>
       <style is:inline>
-        .site-header { position: static; }
-        .header-inner { flex-wrap: wrap; padding-block: 12px; }
-        .header-actions, [data-theme-auto], .hero-animation-picker, [data-hero-motion-toggle] { display: none; }
-        #main-nav { display: flex; flex-flow: row wrap; position: static; border: 0; box-shadow: none; padding: 0; max-width: 100%; }
+        body .site-header { position: static; }
+        .site-header .header-inner { flex-wrap: wrap; padding-block: 12px; }
+        .site-header .header-actions, .site-footer [data-theme-auto], .hero-animation-picker, .hero-instrument [data-hero-motion-toggle],
+        .site-search, .knowledge-map [data-knowledge-status], .knowledge-map [data-knowledge-load] { display: none !important; }
+        .site-header #main-nav {
+          display: flex; flex-flow: row wrap; position: static; border: 0; box-shadow: none;
+          padding: 0; max-width: 100%; max-height: none; overflow: visible;
+        }
       </style>
     </noscript>
   </head>

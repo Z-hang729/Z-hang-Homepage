@@ -8,13 +8,20 @@ import { withChrome } from './lib/qa-chrome.mjs';
 const preview = new URL(process.env.QA_URL || 'http://127.0.0.1:4322');
 assert.ok(['localhost','127.0.0.1'].includes(preview.hostname));
 let fault, rejected = 0;
+let uiGate, indexGate;
 const counts = new Map();
+const resources = [];
 const server = createServer(async (req, res) => {
   try {
     const target = new URL(req.url, preview);
     if (target.origin !== preview.origin || req.method !== 'GET') return res.writeHead(403).end();
     const path = target.pathname;
+    if (/\/(pagefind|search-client)\//.test(path)) {
+      resources.push([path, req.headers.referer && new URL(req.headers.referer).pathname]);
+    }
     counts.set(path, (counts.get(path) ?? 0) + 1);
+    if (uiGate && path.endsWith('/pagefind-ui.js')) await uiGate.promise;
+    if (indexGate && path.endsWith('/pagefind-entry.json')) await indexGate.promise;
     if (fault && path.endsWith(fault)) {
       rejected++;
       return res.writeHead(503, { 'Content-Type': 'text/plain' }).end('Temporary outage');
@@ -37,6 +44,10 @@ try {
     const current = "new URL(location.href).searchParams";
     const course = '/notes/electrodynamics/';
     const courseHit = result + '?.href===' + JSON.stringify(url(course));
+    const visibleType = `[...document.querySelectorAll('.pagefind-ui__result')].some(row =>
+      row.querySelector('a')?.href === ${JSON.stringify(url(course))} &&
+      [...row.querySelectorAll('.global-search-meta,[data-pagefind-ui-meta=type]')].some(el =>
+        el.checkVisibility() && el.innerText.includes('Notes')))`;
     const query = encodeURIComponent('电磁学');
     const share = '/search/?src=read&src=share&q=' + query + '#main';
     const open = () => e("document.querySelector('[data-search-open]').click()");
@@ -55,6 +66,8 @@ try {
     await go(share);
     await until(courseHit);
     assert.equal(await e(input + '.value'), '电磁学');
+    await e("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>window.copiedQuery=value}});document.querySelector('.search-page [data-share]').click()");
+    assert.equal(await e('window.copiedQuery'), url(share), 'Copy the exact deep link without writing to the system clipboard');
     assert.equal(await e("document.querySelectorAll('.pagefind-ui__result-link').length"), 1);
     assert.ok(!await e("document.querySelector('dialog[open]')!==null"));
     await fit(390);
@@ -114,12 +127,15 @@ try {
     for(const route of ['/notes/?q=Physics&siteQ=Maxwell&view=timeline#archive-results',
       '/files/?q=pdf&siteQ=Maxwell&group=pdf&view=list#file-resources','/about/?q=Maxwell']) {
       counts.clear();
+      resources.length = 0;
       await go(route);
-      assert.ok(![...counts.keys()].some(p=>/\/(pagefind|search-client)\//.test(p)));
+      assert.ok(![...counts.keys()].some(p=>/\/(pagefind|search-client)\//.test(p)), JSON.stringify({route, resources}));
+      assert.equal(await e("performance.getEntriesByType('resource').filter(r=>r.name.includes('/pagefind/')||r.name.includes('/search-client/')).length"), 0);
       const before = await e('location.href');
       await open();
       await until(`document.activeElement===${input} && ${input}.value==='Maxwell'`);
       await until("!!document.querySelector('.pagefind-ui__result-link')");
+      await until(visibleType);
       await fit(320);
       await key('Escape',27);
       await until("!document.querySelector('#search-dialog').open && document.activeElement===document.querySelector('[data-search-open]')");
@@ -129,8 +145,20 @@ try {
       await oneWidget();
       await set('FITS');
       assert.equal(await e(`${current}.get('q')`), route.startsWith('/about/') ? 'FITS' : new URL(before).searchParams.get('q'));
+      assert.equal(await e("document.querySelector('[data-search-page-link]').href"), url('/search/?q=FITS'));
+      await until("document.querySelector('.pagefind-ui__message')?.innerText.includes('results for FITS') && document.querySelector('.search-demo') && !document.querySelector('.pagefind-ui__loading')");
       await key('Escape',27);
+      await until("!document.querySelector('#search-dialog').open && document.activeElement===document.querySelector('[data-search-open]')");
     }
+    await go('/files/?q=pdf&siteQ=' + query + '&group=pdf&view=list#file-resources');
+    await open();
+    await until(courseHit);
+    await e("document.querySelector('[data-search-page-link]').click()");
+    await until("location.pathname.endsWith('/search/') && " + courseHit);
+    assert.equal(await e('location.href'), url('/search/?q=' + query));
+    await e('history.back()');
+    await until("location.pathname.endsWith('/files/') && document.querySelector('[data-file-search]')?.value==='pdf'");
+    assert.equal(await e('location.search + location.hash'), '?q=pdf&siteQ=' + query + '&group=pdf&view=list#file-resources');
     await go('/search/');
     await until(input);
     assert.equal(await e("document.querySelector('[data-library-search-command]').href"), url('/files/?focus=search'));
@@ -139,6 +167,36 @@ try {
     console.log('Lazy modal, Escape, legacy q, siteQ and file shortcut passed.');
 
     await viewport(390);
+    // Deliberately stall script and index separately. Repeated opens must
+    // share the same pending widget, and typing must not wait on the index.
+    counts.clear();
+    uiGate = Promise.withResolvers();
+    indexGate = Promise.withResolvers();
+    await go('/about/');
+    await open();
+    await key('k',75,2);
+    await key('k',75,4);
+    await until("document.querySelector('[data-search-loading]').checkVisibility()");
+    assert.equal(await e("document.querySelectorAll('script[src$=\"pagefind-ui.js\"]').length"),1);
+    // Close and reopen within the same browser task, before the native
+    // dialog close event is delivered on the next frame.
+    await e("document.querySelector('[data-search-close]').click(); document.querySelector('[data-search-open]').click()");
+    await e("new Promise(resolve => requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))");
+    assert.equal(await e("document.querySelector('[data-search-open]').getAttribute('aria-expanded')"),'true');
+    uiGate.resolve();
+    await until('document.activeElement===' + input);
+    await set('电磁学');
+    await wait(300);
+    assert.equal(await e(input + '.value'), '电磁学');
+    assert.ok(!await e("document.querySelector('#search-dialog').innerText.includes('No results')"));
+    indexGate.resolve();
+    await until(courseHit);
+    await oneWidget();
+    assert.equal(counts.get(base + '/pagefind/pagefind-ui.js'),1);
+    assert.equal(counts.get(base + '/pagefind/pagefind-entry.json'),1);
+    await key('Escape',27);
+    uiGate = indexGate = undefined;
+    console.log('Single flight during overlapping opens, with usable input before the index arrived.');
     fault = '.pf_index';
     await go('/notes/?siteQ=Maxwell&q=Physics');
     await open();
@@ -182,12 +240,15 @@ try {
     }
     await call('Emulation.setScriptExecutionDisabled', { value: true });
     await go('/search/');
+    assert.ok(await e("document.querySelector('#main-nav a').checkVisibility() && !document.querySelector('[data-search-open]').checkVisibility()"));
     assert.deepEqual(await e("[...document.querySelectorAll('[data-search-routes] a')].filter(a=>a.offsetWidth>0).map(a=>a.pathname)"),
       ['/research/','/notes/','/files/','/projects/'].map(path=>base+path));
     assert.deepEqual(errors, []);
     console.log('JavaScript-off navigation passed. No uncaught errors.');
   }, address);
 } finally {
+  uiGate?.resolve();
+  indexGate?.resolve();
   server.closeAllConnections();
   server.close();
 }

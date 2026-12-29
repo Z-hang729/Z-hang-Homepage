@@ -29,7 +29,9 @@ const { endpoint, base, nodeCount, edgeCount } = Astro.props;
         <output data-zoom-level>100%</output>
         <button class="icon-button" type="button" data-zoom-in aria-label="Zoom in">+</button>
       </div>
-      <div class="knowledge-map-graph" data-knowledge-graph role="group" aria-label="Interactive knowledge graph"></div>
+      <div class="knowledge-map-graph" data-knowledge-graph role="group" aria-label="Interactive knowledge graph"
+        tabindex="0" aria-describedby="map-keys"></div>
+      <p class="sr-only" id="map-keys">Use arrow keys to pan, plus or minus to zoom, and Home to reset.</p>
     </div>
     <div class="knowledge-map-list" data-knowledge-list-view hidden aria-label="Knowledge map list"></div>
     <aside class="knowledge-map-details" data-knowledge-details hidden aria-live="polite"></aside>
@@ -264,6 +266,28 @@ const { endpoint, base, nodeCount, edgeCount } = Astro.props;
     stage.addEventListener('keydown', event => {
       if (event.key === 'Escape') dismiss(true);
     });
+    host.addEventListener('keydown', event => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      switch (event.key) {
+        case 'ArrowRight': pan.x -= 40; break;
+        case 'ArrowLeft': pan.x += 40; break;
+        case 'ArrowUp': pan.y += 40; break;
+        case 'ArrowDown': pan.y -= 40; break;
+        case '+': case '=': scale(.25); break;
+        case '-': scale(-.25); break;
+        case 'Home': resetViewport(); break;
+        default: return;
+      }
+      event.preventDefault();
+      if (!drawing) drawing = requestAnimationFrame(transform);
+    });
+    // An unfocused map must not intercept page scrolling or browser zoom.
+    host.addEventListener('wheel', event => {
+      if (!host.matches(':focus-within') || event.ctrlKey || event.metaKey || !event.deltaY) return;
+      const before = zoom;
+      scale(event.deltaY > 0 ? -.1 : .1);
+      if (zoom !== before) event.preventDefault();
+    }, { passive: false });
     host.addEventListener('pointerdown', event => {
       if (!event.isPrimary || event.button !== 0 || (event.target as Element).closest('.knowledge-node')) return;
       const matrix = plane?.ownerSVGElement?.getScreenCTM();

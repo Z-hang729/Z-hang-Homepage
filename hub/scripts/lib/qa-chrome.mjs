@@ -1,7 +1,8 @@
 /** A fresh, loopback-only Chrome profile for public build checks. No browser user state. */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 
@@ -19,12 +20,12 @@ export async function withChrome(run, address = process.env.QA_URL || 'http://12
   mkdirSync(directory, { recursive: true });
   const profile = mkdtempSync(join(directory, 'chrome-'));
   const child = spawn(chrome, [
-    '--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-background-networking',
+    '--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-extensions',
     '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank',
   ], { windowsHide: true, stdio: 'ignore' });
   const done = new Promise(resolve => child.on('close', resolve));
   const portFile = join(profile, 'DevToolsActivePort');
-  let socket;
+  let socket, testError;
   try {
     for (let i = 0; !existsSync(portFile) && i < 150; i++) await wait(100);
     const port = Number(readFileSync(portFile, 'utf8').split('\n')[0]);
@@ -82,12 +83,25 @@ export async function withChrome(run, address = process.env.QA_URL || 'http://12
     };
     for (const name of ['Page', 'Runtime', 'Network']) await call(name + '.enable');
     return await run({ call, evaluate, viewport, key, go, until, url, errors, requests, on, directory, base });
+  } catch (error) {
+    testError = error;
+    throw error;
   } finally {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ method: 'Browser.close', id: 0 }));
     socket?.close();
-    const timer = setTimeout(() => child.kill(), 2500);
+    const timer = setTimeout(() => child.kill(), 12000);
     await done;
     clearTimeout(timer);
-    if (dirname(resolve(profile)) === directory) rmSync(profile, { recursive: true, force: true, maxRetries: 4, retryDelay: 150 });
+    // Chrome may keep a cache handle briefly after the process exits on Windows.
+    // Never let cleanup mask a failed assertion or remove a redirected profile.
+    try {
+      const target = realpathSync(profile);
+      assert.equal(dirname(target), realpathSync(directory));
+      assert.equal(target, resolve(profile));
+      await rm(target, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 });
+    } catch (error) {
+      if (testError) throw new AggregateError([testError, error], 'Browser check and profile cleanup both failed');
+      throw error;
+    }
   }
 }

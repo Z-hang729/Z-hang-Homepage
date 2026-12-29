@@ -41,8 +41,10 @@ export function restart() {
       job.resolve(value);
     };
     active.postMessage({ method: 'start', args: [settings] });
+    return true;
   } catch {
     fail();
+    return false;
   }
 }
 

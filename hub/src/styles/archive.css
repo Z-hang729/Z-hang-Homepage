@@ -10,6 +10,10 @@
 [data-owner-archive] .page-intro > :is(h1, .eyebrow, .intro-description, .archive-tools) {
   grid-column: 1; margin: 0;
 }
+[data-owner-archive] .intro-description { max-width: 40rem; }
+[data-owner-archive] .intro-description > span {
+  display: block; margin-top: .35rem; font: 435 .96rem/1.4 var(--font-sans); color: var(--muted);
+}
 .archive-tools { display: flex; flex-wrap: wrap; gap: 0 1rem; }
 .archive-tools a, [data-archive-empty] a {
   display: inline-flex; align-items: center; color: var(--accent); min-height: 38px;

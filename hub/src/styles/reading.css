@@ -101,10 +101,14 @@
   .reading-header { margin: 1.15rem 0 .8rem; }
   .reading-header h1 { font-size: clamp(1.75rem, 8vw, 2.4rem); }
   .article-description { font-size: 1.02rem; }
-  .course-summary { padding: .9rem; }
-  .course-summary a { flex-grow: 1; padding-inline: .65rem; }
+  .course-summary { padding: .9rem; font-size: .9rem; }
+  .course-summary .article-resources { display: grid; grid-template-columns: minmax(0, .64fr) minmax(0, 1.36fr); align-items: stretch; }
+  .course-summary a { padding-inline: .38rem; font-size: .89rem; gap: .32em; }
   .article-resources { gap: .45rem .85rem; }
   .reading-progress { margin: .8rem 0 1.2rem; }
   .reading-neighbors { grid-template-columns: 1fr; }
   .reading-neighbors a:last-child { text-align: start; }
+}
+@media (max-width: 385px) {
+  .course-summary .article-resources { grid-template-columns: minmax(0, 1fr); }
 }

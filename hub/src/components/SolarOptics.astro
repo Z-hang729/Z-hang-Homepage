@@ -55,12 +55,15 @@ import surface from '../assets/photosphere.webp?url';
     <marker id="obs-ion" orient="auto-start-reverse" markerWidth="9" markerHeight="9" refX="6" refY="3" markerUnits="userSpaceOnUse">
       <path d="m0 0 8 3-8 3 2-3Z" fill="#ffe1ad"/>
     </marker>
-    <clipPath id="obs-limb"><circle r="100"/></clipPath>
+    <!-- Reference the paint server, not a cloned image element per <use>. -->
+    <pattern id="obs-texture" width="1" height="1" viewBox="0 0 200 200">
+      <image width="200" height="200" href={surface}/>
+    </pattern>
     <g id="obs-sun">
       <circle r="203" fill="url(#obs-warm)"/>
       <circle r="137" fill="url(#obs-warm)"/>
       <circle r="100" fill="url(#obs-light)"/>
-      <image x="-100" y="-100" width="200" height="200" href={surface} clip-path="url(#obs-limb)" opacity=".92"/>
+      <circle r="100" fill="url(#obs-texture)" opacity=".92"/>
       <circle r="100" fill="none" stroke="#ffd87c" stroke-width=".85"/>
       <circle r="101" fill="none" stroke="#ff6a26" stroke-width="2.7" opacity=".42"/>
     </g>

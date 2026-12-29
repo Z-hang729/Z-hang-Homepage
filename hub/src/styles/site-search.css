@@ -16,8 +16,14 @@
   padding: .95rem 1.15rem; margin: .75rem 0;
 }
 .search-state [data-search-failure] { border-inline-start: 3px solid var(--solar); }
+.search-state [data-search-loading]:not([hidden]) {
+  display: flex; align-items: center; margin: 0; height: calc(64px * var(--pagefind-ui-scale));
+}
+@media (scripting: none) { .search-state { display: none; } }
 .search-help { display: flex; align-items: center; flex-wrap: wrap; gap: 0 1rem; color: var(--muted); margin: 0 0 .9rem; font-size: .94rem; }
 .search-help a { text-align: start; }
+.search-help > span { flex: 1 1 25rem; }
+.search-help .text-button { color: var(--solar-text); }
 .site-search #global-search .pagefind-ui__search-input {
   color: var(--ink); border-color: var(--edge); font: 435 1.1rem/1.4 var(--font-sans);
 }
@@ -34,9 +40,15 @@
 .site-search #global-search :is(.pagefind-ui__result-excerpt,.pagefind-ui__result-title,.pagefind-ui__result-tags,.pagefind-ui__result-tag) {
   min-width: 0; max-width: 100%; overflow-wrap: anywhere; white-space: normal;
 }
-/* The same public metadata is presented above the excerpt by processResult. */
-.site-search #global-search .pagefind-ui__result-tag:is([data-pagefind-ui-meta=type],[data-pagefind-ui-meta=catalog],[data-pagefind-ui-meta=updated],[data-pagefind-ui-meta=date],[data-pagefind-ui-meta=related]) { display: none; }
+/* Heading-only hits omit the top-level excerpt. Keep their native metadata
+   above the subresults, including the Demo badge. Only hide duplicates. */
+.site-search #global-search .pagefind-ui__result-inner:has(.global-search-meta)
+  .pagefind-ui__result-tag:is([data-pagefind-ui-meta=type],[data-pagefind-ui-meta=catalog],[data-pagefind-ui-meta=updated],[data-pagefind-ui-meta=date],[data-pagefind-ui-meta=related]) { display: none; }
+.site-search #global-search .pagefind-ui__result-inner:not(:has(.global-search-meta)) > .pagefind-ui__result-nested { order: 1; }
 .site-search #global-search .pagefind-ui__result-tag { color: var(--secondary); font-size: .85rem; padding: .35rem .6rem; }
+.site-search #global-search .pagefind-ui__result-tag[data-pagefind-ui-meta=catalog] {
+  color: var(--demo); font-weight: 600; border: 1px dashed currentColor; order: -1;
+}
 .site-search #global-search .pagefind-ui__result { padding: 1rem 0; }
 .site-search #global-search .pagefind-ui__result-title { font: 600 1.35rem/1.3 var(--font-serif); }
 .site-search #global-search .pagefind-ui__result-link { color: var(--accent); overflow-wrap: anywhere; }

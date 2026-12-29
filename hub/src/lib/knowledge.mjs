@@ -199,10 +199,21 @@ export function knowledgePublicationIndex(nodes) {
   });
 }
 
+// Public Markdown, generated links and the graph share one discovery rule.
+// Keep the full publication model used by Owner validation independent.
+export function knowledgeDiscoveryIndex(nodes) {
+  const states = knowledgePublicationIndex(nodes);
+  for (const node of nodes) {
+    if (node.type !== 'file' || states.get(node.id) !== 'public') continue;
+    const metadata = node.metadata || node;
+    states.set(node.id, metadata.isFolderBundle ? 'unlisted' : fileDiscoveryState(metadata));
+  }
+  return states;
+}
+
 export function publicKnowledgeGraph(graph) {
-  const states = knowledgePublicationIndex(graph.nodes);
-  const publicNodes = graph.nodes.filter(node => states.get(node.id) === 'public' &&
-    (node.type !== 'file' || (!node.metadata?.isFolderBundle && fileDiscoveryState(node.metadata || node) === 'public')));
+  const states = knowledgeDiscoveryIndex(graph.nodes);
+  const publicNodes = graph.nodes.filter(node => states.get(node.id) === 'public');
   const ids = new Set(publicNodes.map(node => node.id));
   // Use the same iterative parent walk for demo logs and nested chapters. Do
   // not export raw metadata or bodies to the public graph.

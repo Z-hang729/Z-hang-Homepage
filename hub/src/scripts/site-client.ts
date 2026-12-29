@@ -12,21 +12,21 @@ const toast = (message: string) => {
   }
 };
 const themeToggle = document.querySelector<HTMLButtonElement>(".theme-toggle");
-const autoToggle = document.querySelector<HTMLButtonElement>("[data-theme-auto]");
+const autoToggle = document.querySelector<HTMLButtonElement>("button[data-theme-auto]");
 const systemLight = matchMedia("(prefers-color-scheme: light)");
 const updateThemeLabel = () => {
   if (!themeToggle) return;
   const dark = document.documentElement.dataset.theme === "dark";
   themeToggle.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
-  autoToggle?.setAttribute("aria-pressed", String(document.documentElement.hasAttribute("data-theme-auto")));
+  autoToggle?.setAttribute("aria-pressed", String(document.documentElement.hasAttribute("data-follow-system")));
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0b1424" : "#f3f7fb");
 };
-function selectTheme(next: "dark" | "light" | "auto") {
-  document.documentElement.toggleAttribute("data-theme-auto", next === "auto");
+function selectTheme(next: "dark" | "light" | "auto", remember = true) {
+  document.documentElement.toggleAttribute("data-follow-system", next === "auto");
   document.documentElement.dataset.theme = next === "auto" ? (systemLight.matches ? "light" : "dark") : next;
-  try {
-    localStorage.setItem("zh-theme", next);
-  } catch {}
+  if (remember) {
+    try { localStorage.setItem("zh-theme", next); } catch {}
+  }
   updateThemeLabel();
   document.dispatchEvent(new Event("themechange"));
 }
@@ -36,7 +36,14 @@ autoToggle?.addEventListener("click", () => selectTheme(
   autoToggle.getAttribute("aria-pressed") === "true" ? (systemLight.matches ? "light" : "dark") : "auto"
 ));
 systemLight.addEventListener("change", () => {
-  if (document.documentElement.hasAttribute("data-theme-auto")) selectTheme("auto");
+  if (document.documentElement.hasAttribute("data-follow-system")) selectTheme("auto", false);
+});
+window.addEventListener("pageshow", event => {
+  if (!event.persisted) return;
+  try {
+    const saved = localStorage.getItem("zh-theme");
+    if (saved === "dark" || saved === "light" || saved === "auto") selectTheme(saved, false);
+  } catch {}
 });
 const menuToggle = document.querySelector<HTMLButtonElement>(".menu-toggle");
 const mainNav = document.querySelector<HTMLElement>("#main-nav");
@@ -120,6 +127,8 @@ const retry = root.querySelector<HTMLButtonElement>("[data-search-retry]")!;
 const loading = root.querySelector<HTMLElement>("[data-search-loading]")!;
 const failure = root.querySelector<HTMLElement>("[data-search-failure]")!;
 const routes = document.querySelector<HTMLElement>("[data-search-routes]");
+const copyQuery = root.querySelector<HTMLButtonElement>("[data-share]");
+const fullSearch = root.querySelector<HTMLAnchorElement>("[data-search-page-link]");
 const trigger = document.querySelector<HTMLButtonElement>("[data-search-open]");
 // Only archive and library pages own their local q. Other old shares still use q.
 const siteQueryKey = document.querySelector("[data-owner-archive], [data-file-library]") ? "siteQ" : "q";
@@ -131,7 +140,12 @@ let focusRequested = false;
 let restoring = false;
 
 function updateBrowse(value: string) {
-  if (routes) routes.hidden = state === "ready" && !!value.trim();
+  const term = value.trim();
+  if (routes) routes.hidden = state === "ready" && !!term;
+  if (copyQuery) copyQuery.hidden = !term;
+  // Moving to the dedicated page carries just the global term. The library
+  // or archive retains its own q, filters and anchor in its history entry.
+  if (fullSearch) fullSearch.search = term ? new URLSearchParams({ q: term }).toString() : "";
 }
 
 function restoreSearch() {
@@ -158,7 +172,7 @@ function unavailable() {
     input.value = "";
     input.dispatchEvent(new Event("input", { bubbles: true }));
   }
-  updateBrowse("");
+  updateBrowse(sharedTerm());
   if (shouldFocus && (inlineSearch || dialog?.open)) retry.focus();
   focusRequested = false;
 }
@@ -174,7 +188,7 @@ async function mountSearch() {
     const { client, UI, bundlePath } = await searchAssets();
     if (input) {
       // Only the index failed. Reuse the mounted widget and its handlers.
-      client.restart();
+      if (!client.restart()) return;
       void client.filters();
     } else {
       client.onFailure(unavailable);
@@ -200,8 +214,10 @@ async function mountSearch() {
     host.hidden = false;
     host.removeAttribute("aria-busy");
     state = "ready";
-    restoreSearch();
-    if (focusRequested && (inlineSearch || dialog?.open)) input.focus();
+    if (inlineSearch || dialog?.open) {
+      restoreSearch();
+      if (focusRequested) input.focus();
+    }
     focusRequested = false;
   } catch {
     if (!input) host.replaceChildren();
@@ -216,6 +232,7 @@ function openSearch(event?: Event) {
       : document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : trigger;
     dialog.showModal();
     trigger?.setAttribute("aria-expanded", "true");
+    updateBrowse(sharedTerm());
   }
   if (state === "ready") {
     restoreSearch();
@@ -278,6 +295,9 @@ document.querySelectorAll("[data-search-open]").forEach(el => el.addEventListene
 dialog?.querySelector("[data-search-close]")?.addEventListener("click", () => dialog.close());
 dialog?.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
 dialog?.addEventListener("close", () => {
+  // The native close event is queued. A quick reopen (even while assets are
+  // loading) already owns focus and the disclosure state.
+  if (dialog.open) return;
   focusRequested = false;
   trigger?.setAttribute("aria-expanded", "false");
   returnTarget?.focus();

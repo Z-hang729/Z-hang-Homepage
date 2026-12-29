@@ -8,6 +8,21 @@ if(library){
  const advanced=library.querySelector('[data-library-advanced]'),activeCount=library.querySelector('[data-library-active-count]');
  const narrow=matchMedia('(max-width: 600px)'),tree=library.querySelector('[data-library-tree]');
  const treeItems=new Map([...tree.querySelectorAll('[data-file-tree-item]')].map(item=>[item.dataset.fileTreeItem,item]));
+ // Each card is a static public record. Parse its facets once, and move the
+ // original nodes when sorting so focus controls and Owner bindings survive.
+ const records=new Map(cards.map(card=>{
+  const data=card.dataset;
+  return [card,{
+   id:data.fileId,displayName:data.fileDisplayName,size:Number(data.fileSize),
+   updatedAt:data.fileUpdated,uploadedAt:data.fileAdded,updated:Date.parse(data.fileUpdated),
+   text:normalize(data.fileName),group:data.fileGroup,folder:data.fileFolder,
+   categories:(data.fileCategories||data.fileCategory).split(' '),
+   tags:JSON.parse(data.fileTags||'[]').map(normalize),
+  }];
+ }));
+ const branches=[...tree.querySelectorAll('[data-file-tree-branch]')].map(branch=>({
+  branch,ids:[...branch.querySelectorAll('[data-file-tree-item]')].map(item=>item.dataset.fileTreeItem),
+ }));
  const selects=[...filters,sort],key=field=>field.dataset.libraryFilter||'sort';
  const keys=['q',...selects.map(key),'view'];
  const validView=value=>views.some(button=>button.dataset.libraryViewButton===value)?value:'grid';
@@ -34,21 +49,43 @@ if(library){
   history[replace?'replaceState':'pushState'](history.state,'',next);
   editing=typing;
  }
+ function show(element,visible){
+  const hidden=!visible;
+  if(element.hidden!==hidden)element.hidden=hidden;
+ }
  function apply(){
   const values=Object.fromEntries(filters.map(field=>[field.dataset.libraryFilter,field.value])),terms=normalize(search.value).trim().split(/\s+/).filter(Boolean),visible=new Set();
-  for(const card of cards){const data=card.dataset,group=data.fileGroup,folder=data.fileFolder,tags=JSON.parse(data.fileTags||'[]');const matches=terms.every(term=>normalize(data.fileName).includes(term))&&(!values.group||values.group===group||(values.group==='documents'&&group==='pdf'))&&(!values.category||(data.fileCategories||data.fileCategory).split(' ').includes(values.category))&&(!values.folder||folder===values.folder||folder.startsWith(values.folder+'/'))&&(!values.tag||tags.some(tag=>normalize(tag)===normalize(values.tag)))&&(!values.days||Date.parse(data.fileUpdated)>=Date.now()-Number(values.days)*86400000);card.hidden=!matches;if(matches)visible.add(data.fileId);}
-  for(const [id,item] of treeItems)item.hidden=!visible.has(id);
-  [...library.querySelectorAll('[data-file-tree-branch]')].reverse().forEach(branch=>branch.hidden=![...branch.querySelectorAll('[data-file-tree-item]')].some(item=>!item.hidden));
+  const tag=normalize(values.tag),since=Date.now()-Number(values.days)*86400000;
+  for(const [card,record] of records){
+   const matches=terms.every(term=>record.text.includes(term))
+    &&(!values.group||values.group===record.group||(values.group==='documents'&&record.group==='pdf'))
+    &&(!values.category||record.categories.includes(values.category))
+    &&(!values.folder||record.folder===values.folder||record.folder.startsWith(values.folder+'/'))
+    &&(!values.tag||record.tags.includes(tag))
+    &&(!values.days||record.updated>=since);
+   show(card,matches);
+   if(matches)visible.add(record.id);
+  }
+  for(const [id,item] of treeItems)show(item,visible.has(id));
+  for(const {branch,ids} of branches)show(branch,ids.some(id=>visible.has(id)));
   activeCount.textContent=String(filters.filter(field=>field.value).length);
   count.textContent=`${visible.size} of ${cards.length} ${cards.length===1?'file':'files'}`;empty.hidden=visible.size>0||cards.length===0;container.hidden=visible.size===0||!tree.hidden;
  }
  function order(){
-  const record=card=>({displayName:card.dataset.fileDisplayName,size:Number(card.dataset.fileSize),updatedAt:card.dataset.fileUpdated,uploadedAt:card.dataset.fileAdded});
-  cards.sort((a,b)=>compareFiles(record(a),record(b),sort.value)).forEach(card=>{
-   container.append(card);
-   const item=treeItems.get(card.dataset.fileId);
-   item?.parentElement.append(item);
-  });
+  const previous=cards.slice(),by=sort.value;
+  cards.sort((a,b)=>compareFiles(records.get(a),records.get(b),by));
+  if(cards.every((card,index)=>card===previous[index]))return;
+  const batch=document.createDocumentFragment(),folders=new Map();
+  for(const card of cards){
+   batch.append(card);
+   const item=treeItems.get(records.get(card).id);
+   if(!item)continue;
+   const parent=item.parentElement;
+   if(!folders.has(parent))folders.set(parent,document.createDocumentFragment());
+   folders.get(parent).append(item);
+  }
+  container.append(batch);
+  for(const [parent,children] of folders)parent.append(children);
  }
  function restore(){
   editing=false;

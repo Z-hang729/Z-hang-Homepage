@@ -34,6 +34,8 @@ const isResearch = kind === 'research';
 // Resolve only public card text at build time. The browser still loads i18n on demand.
 const translations = { ...EXTRA_UI_TRANSLATIONS, ...READING_TRANSLATIONS };
 const notes = entries.filter(entry => entry.collection === 'notes');
+// The first visible course cover is often the largest paint in the archive.
+const leadNote = notes.find(entry => !entry.data.demo);
 const semesters = groupSemesters(notes.map(({ data }) => data.semester));
 const courses = [...new Set(notes.map(({ data }) => data.course).filter(Boolean))].sort();
 const tags = [...new Set(entries.flatMap(entry => entry.data.tags))].sort();
@@ -124,7 +126,7 @@ const tools = [
     <div class="archive-body">
       {isResearch && <p class="archive-timeline-order" id="research-timeline-order" data-research-timeline-order hidden>Most recent start dates first.</p>}
       <div class="card-grid" id="archive-results" data-cards data-layout="grid">
-        {entries.map(entry => <ContentCard entry={entry} archiveSearch={archiveSearchText(entry.data, translations)}/>)}
+        {entries.map(entry => <ContentCard entry={entry} priorityCover={entry === leadNote} archiveSearch={archiveSearchText(entry.data, translations)}/>)}
       </div>
       <div class="empty-state" data-empty data-archive-empty role="status" aria-live="polite" hidden={published > 0} data-pagefind-ignore>
         <span data-empty-message={noEntries[kind]}>{noEntries[kind]}</span>

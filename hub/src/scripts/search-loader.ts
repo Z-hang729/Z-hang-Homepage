@@ -1,7 +1,7 @@
 type PagefindUI = new (options: Record<string, unknown>) => { destroy(): void };
 type SearchClient = {
   onFailure: (callback: () => void) => void;
-  restart: () => void;
+  restart: () => boolean;
   filters: () => Promise<unknown>;
 };
 
@@ -11,15 +11,8 @@ let failedImports = 0;
 
 function append(node: HTMLScriptElement | HTMLLinkElement) {
   return new Promise<void>((resolve, reject) => {
-    const timeout = setTimeout(() => finish(false), 20000);
-    const finish = (ok: boolean) => {
-      clearTimeout(timeout);
-      node.onload = node.onerror = null;
-      if (ok) resolve();
-      else reject(Error("Search asset unavailable"));
-    };
-    node.onload = () => finish(true);
-    node.onerror = () => finish(false);
+    node.onload = () => resolve();
+    node.onerror = () => reject(Error("Search asset unavailable"));
     document.head.append(node);
   });
 }
@@ -30,17 +23,25 @@ async function load() {
   style.href = root + "pagefind/pagefind-ui.css";
   const script = document.createElement("script");
   script.src = root + "pagefind/pagefind-ui.js";
+  // On an explicit open, prioritize the input over the adapter and index.
+  script.fetchPriority = "high";
   // PagefindUI imports bundlePath + "pagefind.js" on focus. Resolve that
   // exact module first so a failed import cannot strand its internal wait loop.
   const bundlePath = root + "search-client/" + (failedImports ? `pagefind.js?retry=${failedImports}&module=` : "");
   const path = bundlePath + "pagefind.js";
-  const api: Promise<SearchClient> = import(/* @vite-ignore */ path).catch((error) => {
+  let timer: number | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = window.setTimeout(() => reject(Error("Search load timed out")), 20000);
+  });
+  const ui = append(script);
+  const css = append(style);
+  const api: Promise<SearchClient> = Promise.race([import(/* @vite-ignore */ path), deadline]).catch((error) => {
     // Browsers remember failed module URLs. Only explicit retries reach load() again.
     failedImports++;
     throw error;
   });
   try {
-    const [client] = await Promise.all([api, append(style), append(script)]);
+    const [client] = await Promise.race([Promise.all([api, css, ui]), deadline]);
     const UI = (window as Window & { PagefindUI?: PagefindUI }).PagefindUI;
     if (!UI) throw Error("Missing Pagefind UI");
     return { client, UI, bundlePath };
@@ -49,6 +50,9 @@ async function load() {
     script.remove();
     flight = undefined;
     throw error;
+  } finally {
+    clearTimeout(timer);
+    style.onload = style.onerror = script.onload = script.onerror = null;
   }
 }
 

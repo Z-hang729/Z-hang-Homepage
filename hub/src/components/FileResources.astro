@@ -5,7 +5,7 @@ import {getFiles} from '../lib/file-records';
 import {allEntries,entryPath} from '../lib/content';
 import {url} from '../lib/site';
 import {stableFilePath,originalDownloadURL,fileRelations,withFileRelations,formatFileSize} from '../lib/files.mjs';
-import {folderDownloadMode,fileFolder} from '../file-preview/library-model.mjs';
+import {folderDownloadMode,libraryFolders} from '../file-preview/library-model.mjs';
 interface Props {kind?:string;slug?:string;files?:any[];title?:string;library?:boolean;}
 const {kind,slug,title='Files',library=false}=Astro.props;
 const contentKinds = ['research', 'notes', 'projects'] as const;
@@ -28,8 +28,7 @@ const root:Tree={dirs:new Map(),files:[]};
 for(const file of visibleFiles){const parts=file.relativePath.split('/');let node=root;for(const part of parts.slice(0,-1)){if(!node.dirs.has(part))node.dirs.set(part,{dirs:new Map(),files:[]});node=node.dirs.get(part)!;}node.files.push(file);}
 const escape=(s:string)=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 function treeHTML(tree:Tree,path=''):string{return '<ul>'+[...tree.dirs].sort(([a],[b])=>a.localeCompare(b)).map(([name,node])=>{const folder=path?`${path}/${name}`:name;return '<li data-file-tree-branch="'+escape(folder)+'"><details open><summary>'+escape(name)+'</summary>'+treeHTML(node,folder)+'</details></li>';}).join('')+tree.files.map(file=>'<li data-file-tree-item="'+escape(file.id)+'"><span aria-hidden="true" class="file-tree-type">'+escape(file.extension.toUpperCase()||'FILE')+'</span><a href="'+escape(url(stableFilePath(file.id)))+'">'+escape(file.displayName)+'</a><small>'+escape(formatFileSize(file.size))+'</small></li>').join('')+'</ul>';}
-const folderKey=(file:any)=>file.folderId||fileFolder(file);
-const folders=[...new Map(visibleFiles.filter(file=>folderKey(file)).map(file=>[folderKey(file),{id:folderKey(file),name:file.folderName||fileFolder(file)||'Folder',bundle:files.find(bundle=>file.folderId&&bundle.folderId===file.folderId&&bundle.isFolderBundle),files:visibleFiles.filter(item=>folderKey(item)===folderKey(file))}])).values()];
+const folders = libraryFolders<(typeof files)[number]>(files, visibleFiles);
 const folderFiles=(files:any[])=>JSON.stringify(files.map(file=>({id:file.id,name:file.relativePath,url:url(originalDownloadURL(file)),page:url(stableFilePath(file.id)),size:file.size,sha256:file.sha256||null})));
 ---
 {(visibleFiles.length>0||library)&&<section class:list={['article-section','file-resources',{'file-resources-library':library}]} id="file-resources">

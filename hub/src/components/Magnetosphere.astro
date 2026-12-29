@@ -72,9 +72,17 @@ const inner = [
       <path d="M-60 0L60 0" transform="translate(526 217) rotate(101)" stroke="#ffe49f" stroke-dasharray="3 5" opacity=".9"/>
       <use href="#obs-earth" x="526" y="217"/>
     </g>
+    <!-- One schematic sampling pass upstream of the bow shock. -->
+    <path d="M201 365Q342 277 293 81" fill="none" stroke="#ffdfa7" stroke-width="1.25"
+      stroke-dasharray="2 5" marker-end="url(#obs-ion)" opacity=".82"/>
+    <g transform="translate(288 267) rotate(-57)" stroke="#ffe1a6" fill="#14182a">
+      <path d="M-3 -4H4V4H-3ZM0 -4V-8M0 4V8M-3 -15H3V-8H-3ZM-3 8H3V15H-3Z"/>
+      <path d="M4 0H10M-4 0H-8M-9 -4Q-5 0 -9 4" fill="none"/>
+    </g>
     <g class="optical-labels">
-      <path d="M137 50H209L242 87M313 363H365L384 302M461 57H544L561 104M528 291H580L548 243"/>
+      <path d="M137 50H209L242 87M313 363H365L384 302M461 57H544L561 104M528 291H580L548 243M134 380H189L201 365"/>
       <text x="142" y="42">SOLAR WIND</text>
+      <text x="110" y="398">SAMPLING PATH</text>
       <text x="290" y="381">BOW SHOCK</text>
       <text x="461" y="49">MAGNETOPAUSE</text>
       <text x="530" y="309">EARTH</text>

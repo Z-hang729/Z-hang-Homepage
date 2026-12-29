@@ -41,11 +41,39 @@ export function fileMatches(file,{query='',group='',category='',tag='',folder=''
  if(days&&Date.parse(file.updatedAt)<now-Number(days)*86400000)return false;
  return true;
 }
+let names;
 export function compareFiles(a,b,sort='updated'){
- const name=()=>String(a.displayName||a.originalName).localeCompare(String(b.displayName||b.originalName),undefined,{numeric:true,sensitivity:'base'});
+ const name=()=>{
+  names??=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
+  return names.compare(String(a.displayName||a.originalName),String(b.displayName||b.originalName));
+ };
  if(sort==='name')return name();
  if(sort==='size')return b.size-a.size||name();
  const key=sort==='added'?'uploadedAt':'updatedAt';return String(b[key]).localeCompare(String(a[key]))||name();
+}
+/**
+ * Inputs have already passed the publication boundary. Preserve encounter
+ * order, the last display label and the first explicitly associated bundle.
+ * @template {{folderId?:string,folderName?:string,isFolderBundle?:boolean,relativePath?:string}} T
+ * @param {T[]} files
+ * @param {T[]} visibleFiles
+ * @returns {{ id: string, name: string, bundle?: T, files: T[] }[]}
+ */
+export function libraryFolders(files,visibleFiles){
+ const snapshots=new Map(),groups=new Map();
+ for(const file of files){
+  if(file.isFolderBundle&&file.folderId&&!snapshots.has(file.folderId))snapshots.set(file.folderId,file);
+ }
+ for(const file of visibleFiles){
+  const path=fileFolder(file),id=file.folderId||path;
+  if(!id)continue;
+  const group=groups.get(id)||{id,files:[]};
+  group.name=file.folderName||path||'Folder';
+  group.bundle=file.folderId?snapshots.get(file.folderId):undefined;
+  group.files.push(file);
+  groups.set(id,group);
+ }
+ return [...groups.values()];
 }
 export function folderDownloadMode(files){return files.length<=FOLDER_ZIP_BUDGET.files&&files.reduce((total,file)=>total+Number(file.size||0),0)<=FOLDER_ZIP_BUDGET.bytes?'zip':'manifest';}
 export function folderManifest(files,{name='Folder',origin='https://example.com',createdAt=new Date().toISOString()}={}){

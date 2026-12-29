@@ -2,7 +2,8 @@ type Language = 'en' | 'zh-CN';
 const languageKey = 'zh-language';
 const toggle = document.querySelector<HTMLButtonElement>('[data-language-toggle]');
 const configuration = document.documentElement.dataset.defaultLanguage === 'zh-CN' ? 'zh-CN' : 'en';
-const stored = (() => { try { return localStorage.getItem(languageKey); } catch { return null; } })();
+const savedLanguage = () => { try { return localStorage.getItem(languageKey); } catch { return null; } };
+const stored = savedLanguage();
 const initial = stored === 'en' || stored === 'zh-CN' ? stored : configuration;
 let active: Language = 'en';
 let requested: Language = active;
@@ -46,4 +47,9 @@ async function select(next: Language, remember: boolean) {
 toggle?.setAttribute('aria-pressed', 'false');
 toggle?.setAttribute('aria-label', 'Switch to Chinese');
 toggle?.addEventListener('click', () => select(requested === 'en' ? 'zh-CN' : 'en', true));
+document.defaultView?.addEventListener('pageshow', event => {
+  if (!event.persisted) return;
+  const saved = savedLanguage();
+  if ((saved === 'en' || saved === 'zh-CN') && saved !== active) void select(saved, false);
+});
 if (initial === 'zh-CN') void select(initial, false);

@@ -4,8 +4,8 @@ import { url, tagSlug, formatDate } from '../lib/site';
 import { displayImagePath, displayImages } from '../lib/display-images';
 import { contentRouteState, isDiscoverableContentLink } from '../lib/content';
 import { publicResearchNotePaths, researchDatasetPath } from '../lib/research-discovery.mjs';
-interface Props { entry:any; compact?:boolean; archiveSearch?: string; }
-const { entry, compact = false, archiveSearch } = Astro.props;
+interface Props { entry:any; compact?:boolean; archiveSearch?: string; priorityCover?: boolean; }
+const { entry, compact = false, archiveSearch, priorityCover = false } = Astro.props;
 const d=entry.data;
 const kind=entry.collection;
 const research = kind === 'research';
@@ -25,6 +25,7 @@ const resourceLinks = workspacePath ? [
 ].filter((item): item is { label: string; href: string } => Boolean(item.href && isDiscoverableContentLink(item.href))) : [];
 const covers = d.cover && !compact ? await displayImages(d.cover, 'cover') : [];
 const cover = covers.at(-1);
+const eager = priorityCover && !archiveExample && Boolean(cover);
 const coverCandidates = covers.length > 1
   ? covers.map(image => `${url(displayImagePath(image.digest))} ${image.width}w`).join(', ')
   : undefined;
@@ -38,7 +39,8 @@ const coverCandidates = covers.length > 1
       src={url(cover ? displayImagePath(cover.digest) : d.cover)}
       srcset={coverCandidates}
       sizes={coverCandidates ? '(max-width: 600px) calc(100vw - 40px), 390px' : undefined}
-      alt="" loading="lazy" decoding="async" width={cover?.width || 600} height={cover?.height || 320}
+      alt="" loading={eager ? 'eager' : 'lazy'} fetchpriority={eager ? 'high' : undefined}
+      decoding="async" width={cover?.width || 600} height={cover?.height || 320}
     /> : <div class={`card-placeholder ${kind}`}><Icon name={kind==='notes'?'book':'code'} size={48}/></div>}
     <span class="cover-index">{kind === 'research' ? 'FIELD NOTES' : kind === 'notes' ? 'THE NOTEBOOK' : 'BUILT WITH CURIOSITY'}</span>
   </a>}

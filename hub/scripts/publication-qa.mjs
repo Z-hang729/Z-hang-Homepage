@@ -69,7 +69,8 @@ try {
 
   await put(`notes/${visible}/index.md`, record(visible, {...note, searchAliases: ['visibilityqapublicsearch'],
     documents: [{title: 'Hidden chapter marker', path: hiddenChapter + '.md', url: chapterURL(hiddenChapter)}]},
-  `[[note:${unlisted}]]\n\n[Draft chapter](${chapterURL(hiddenChapter)})\n\n[Ordinary related note](${publicNote(unlisted)})`));
+  `[[note:${unlisted}]]\n\n[Draft chapter](${chapterURL(hiddenChapter)})\n\n[Ordinary related note](${publicNote(unlisted)})\n\n` +
+  fileCases.map(([kind]) => `[[file:visibilityqa-file-${kind}]]`).join('\n\n')));
   await put(`notes/${draft}/index.md`, record(draft, {...note, ...hidden, searchAliases: ['visibilityqadraftsearch']}));
   await put(`notes/${example}/index.md`, record(example, {...note, demo: true, tags: [visible]}));
   await put(`notes/${unlisted}/index.md`, record(unlisted, {...note, ...direct, searchAliases: ['visibilityqaunlistedsearch']}));

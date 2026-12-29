@@ -29,7 +29,7 @@ const published = entries.filter(entry => !entry.data.demo);
     <div class="tag-results">
       {[...published, ...examples].map(entry => <a class="tag-result" href={url(entryPath(entry))}>
         <div>
-          <span class="eyebrow">{entry.collection}</span>
+          <span class="eyebrow">{{notes:'Notes',research:'Research',projects:'Projects'}[entry.collection]}</span>
           {entry.data.demo && <span class="demo-label">Demo</span>}
           <h2 data-i18n-skip>{entry.data.title}</h2>
           <p>{entry.data.description}</p>
