@@ -316,30 +316,46 @@ export function createHeroObservatoryEngine(stage, canvas, options = {}) {
     ctx.fillStyle = diskGrad;
     ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
 
-    // Dual differentially-rotating & drifting layers of the site's original photosphere.webp
+    // Co-centered spherical photosphere mapping from the site's original 448×448
+    // circular photosphere.webp (black outside r > 1.015). Never tile or drift
+    // adjacent copies across the disk, so neither black corners nor source limb
+    // edges can ever enter the clipped solar sphere at any time, angle, or zoom.
     const img = loadPhotosphereTexture();
     if (img && photosphereReady && img.naturalWidth > 0) {
-      const tile = radius * 2.18;
-      // Primary equatorial drift + slow axial roll
+      // Primary photosphere disk: strictly co-centered at (cx, cy) and slightly
+      // oversized (radius * 1.06 => max sampled source r = 1 / 1.06 ≈ 0.943 < 1.0)
+      // so the entire clipped sphere maps continuously inside the bright disk.
+      const primarySize = radius * 2.12;
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.rotate(t * rotationRate * 0.42);
-      const driftX = ((t * radius * rotationRate * 0.65) % tile + tile) % tile;
-      const driftY = Math.sin(t * 0.35) * radius * 0.06;
-      ctx.globalAlpha = 0.88;
-      ctx.drawImage(img, -tile * 0.5 + driftX - tile, -tile * 0.5 + driftY, tile, tile);
-      ctx.drawImage(img, -tile * 0.5 + driftX, -tile * 0.5 + driftY, tile, tile);
+      ctx.rotate(t * rotationRate * 0.55);
+      ctx.globalAlpha = 0.93;
+      ctx.drawImage(img, -primarySize * 0.5, -primarySize * 0.5, primarySize, primarySize);
       ctx.restore();
 
-      // Secondary counter-sheared convective supergranulation layer for real boiling depth
+      // Secondary inner-core convective shear layer: samples only the central
+      // r <= 0.82 interior (scale >= 1.35, bounded wobble <= 0.085*R, subtle
+      // ±1.5% anisotropic plasma shear) to create living supergranulation boiling
+      // without ever exposing the source limb rim or black corners.
+      const shearScale = 1.38 + 0.03 * Math.sin(t * 0.65);
+      const secondarySize = radius * 2 * shearScale;
+      const sx = 1 + 0.015 * Math.sin(t * 0.55);
+      const sy = 1 - 0.015 * Math.sin(t * 0.55);
+      const wobbleX = Math.sin(t * 0.42) * radius * 0.06;
+      const wobbleY = Math.cos(t * 0.34) * radius * 0.06;
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.rotate(-t * rotationRate * 0.28 + 1.1);
-      const driftX2 = ((t * radius * rotationRate * 0.92) % tile + tile) % tile;
+      ctx.rotate(-t * rotationRate * 0.34 + 1.35);
+      ctx.scale(sx, sy);
       ctx.globalCompositeOperation = 'screen';
-      ctx.globalAlpha = 0.34 + 0.08 * Math.sin(t * 1.1);
-      ctx.drawImage(img, -tile * 0.5 - driftX2 + tile, -tile * 0.5, tile, tile);
-      ctx.drawImage(img, -tile * 0.5 - driftX2, -tile * 0.5, tile, tile);
+      ctx.globalAlpha = 0.24 + 0.06 * Math.sin(t * 1.15);
+      ctx.drawImage(
+        img,
+        -secondarySize * 0.5 + wobbleX,
+        -secondarySize * 0.5 + wobbleY,
+        secondarySize,
+        secondarySize
+      );
       ctx.restore();
     }
 
@@ -423,8 +439,9 @@ export function createHeroObservatoryEngine(stage, canvas, options = {}) {
     const ox = px * 5;
     const oy = py * 4;
 
-    // 1. Living Sun at (28, 217) with radius 132 (matching Magnetosphere.astro)
-    drawLivingSun(28 + ox * 0.4, 217 + oy * 0.4, 132, t, {
+    // 1. Living Sun locked to SVG center (28, 217) with radius 132 so hover parallax
+    // never separates the Canvas solar disk from the underlying SVG limb.
+    drawLivingSun(28, 217, 132, t, {
       coronaGlow: 1.05,
       prominenceScale: 1.0,
       rotationRate: 0.11,
@@ -535,8 +552,8 @@ export function createHeroObservatoryEngine(stage, canvas, options = {}) {
   function drawSolarCorona(t, px, py) {
     const ox = px * 5;
     const oy = py * 4;
-    // Living curved solar limb at (351, 733) radius 490
-    drawLivingSun(351 + ox * 0.3, 733 + oy * 0.3, 490, t, {
+    // Living curved solar limb locked to SVG center (351, 733) radius 490
+    drawLivingSun(351, 733, 490, t, {
       coronaGlow: 0.95,
       prominenceScale: 1.2,
       rotationRate: 0.065,
@@ -598,8 +615,8 @@ export function createHeroObservatoryEngine(stage, canvas, options = {}) {
   function drawSolarFlare(t, px, py) {
     const ox = px * 5;
     const oy = py * 4;
-    // Living solar limb at (380, 906), R=625
-    drawLivingSun(380 + ox * 0.25, 906 + oy * 0.25, 625, t, {
+    // Living solar limb locked to SVG center (380, 906), R=625
+    drawLivingSun(380, 906, 625, t, {
       coronaGlow: 0.9,
       prominenceScale: 1.15,
       rotationRate: 0.055,
@@ -668,58 +685,65 @@ export function createHeroObservatoryEngine(stage, canvas, options = {}) {
   function drawCME(t, px, py) {
     const ox = px * 5;
     const oy = py * 4;
-    // Living Sun at (42, 217), R=147
-    drawLivingSun(42 + ox * 0.35, 217 + oy * 0.35, 147, t, {
-      coronaGlow: 1.1,
-      prominenceScale: 1.25,
-      rotationRate: 0.12,
-    });
 
+    // 1. Expanding CME-driven shock front & restrained helical flux-rope accents
+    // drawn cleanly outside the solar limb (x > 189) before the Sun disk so
+    // the solar silhouette stays crisp and lines never overwhelm the flux rope.
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    // Continuously expanding & recycling helical flux rope & shock sheath
     for (let wave = 0; wave < 2; wave++) {
-      const cycle = (t * 0.2 + wave * 0.5) % 1;
-      const frontX = lerp(230, 710, cycle);
-      const radiusY = lerp(74, 198, cycle);
+      const cycle = (t * 0.19 + wave * 0.5) % 1;
+      const frontX = lerp(290, 720, cycle);
+      const radiusY = lerp(82, 192, cycle);
       const alpha = Math.sin(cycle * Math.PI);
 
       // Leading CME-driven shock front
-      ctx.strokeStyle = `rgba(128, 242, 255, ${(0.58 * alpha).toFixed(3)})`;
-      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = `rgba(128, 242, 255, ${(0.52 * alpha).toFixed(3)})`;
+      ctx.lineWidth = 2.1;
       ctx.beginPath();
-      ctx.ellipse(frontX - radiusY * 0.42 + ox, 217 + oy, radiusY * 0.58, radiusY, 0, -Math.PI * 0.48, Math.PI * 0.48);
+      ctx.ellipse(frontX - radiusY * 0.42 + ox, 217 + oy, radiusY * 0.56, radiusY, 0, -Math.PI * 0.46, Math.PI * 0.46);
       ctx.stroke();
 
-      // Rotating helical magnetic flux-rope windings inside the expanding bubble
-      const coilCount = mobileMode ? 8 : 14;
+      // Subtle helical flux-rope windings complementing (not cluttering) the SVG rope
+      const coilCount = mobileMode ? 5 : 8;
       for (let i = 0; i < coilCount; i++) {
         const frac = i / (coilCount - 1);
-        const angle = (frac - 0.5) * 2.55;
-        const cx = frontX - radiusY * 0.62 + Math.cos(angle) * radiusY * 0.5 + ox;
-        const cy = 217 + Math.sin(angle) * radiusY * 0.68 + oy;
-        const spin = t * 1.4 + i * 0.4;
+        const angle = (frac - 0.5) * 2.3;
+        const cx = frontX - radiusY * 0.56 + Math.cos(angle) * radiusY * 0.44 + ox;
+        if (cx < 228) continue;
+        const cy = 217 + Math.sin(angle) * radiusY * 0.64 + oy;
+        const spin = t * 1.2 + i * 0.45;
         ctx.save();
         ctx.translate(cx, cy);
-        ctx.rotate(angle + Math.sin(spin) * 0.12);
-        ctx.strokeStyle = `rgba(255, 214, 128, ${(0.42 * alpha).toFixed(3)})`;
-        ctx.lineWidth = 1.3;
+        ctx.rotate(angle + Math.sin(spin) * 0.1);
+        ctx.strokeStyle = `rgba(255, 214, 128, ${(0.22 * alpha).toFixed(3)})`;
+        ctx.lineWidth = 1.15;
         ctx.beginPath();
-        ctx.ellipse(0, 0, 16 + cycle * 26, 7 + cycle * 11, 0, 0, TWO_PI);
+        ctx.ellipse(0, 0, 14 + cycle * 22, 6 + cycle * 9, 0, 0, TWO_PI);
         ctx.stroke();
         ctx.restore();
       }
     }
+    ctx.restore();
 
-    // Ejecta plasma filaments streaming outward inside the CME cavity
-    const pCount = mobileMode ? 24 : 46;
+    // 2. Coherent Living Sun locked to SVG center (42, 217), R=147 (syncs with PROBE_REGIONS.cme)
+    drawLivingSun(42, 217, 147, t, {
+      coronaGlow: 1.05,
+      prominenceScale: 1.15,
+      rotationRate: 0.12,
+    });
+
+    // 3. Ejecta plasma filaments emerging off the coronal limb (x >= 196) into the CME cavity
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const pCount = mobileMode ? 22 : 40;
     for (let i = 0; i < pCount; i++) {
-      const u = (t * (0.32 + (i % 5) * 0.04) + i * 0.137) % 1;
+      const u = (t * (0.31 + (i % 5) * 0.04) + i * 0.137) % 1;
       const spread = ((i % 11) - 5) / 5;
-      const x = lerp(172, 740, u) + ox;
-      const y = 217 + spread * (42 + u * 145) + Math.sin(t * 3 + i) * 6 + oy;
+      const x = lerp(196, 738, u) + ox;
+      const y = 217 + spread * (44 + u * 142) + Math.sin(t * 2.8 + i) * 5.5 + oy;
       const fade = Math.sin(u * Math.PI);
-      drawGlowDot(x, y, 4.8, `rgba(255, 224, 146, ${(0.76 * fade).toFixed(3)})`, 'rgba(255, 118, 36, 0)');
+      drawGlowDot(x, y, 4.4, `rgba(255, 224, 146, ${(0.72 * fade).toFixed(3)})`, 'rgba(255, 118, 36, 0)');
     }
     ctx.restore();
   }
@@ -987,14 +1011,15 @@ export function createHeroObservatoryEngine(stage, canvas, options = {}) {
   function drawObservationPipeline(t, px, py) {
     const ox = px * 3;
     const oy = py * 3;
-    // Living mini Sun at (-8, 191) R=64 and processed output solar image at (647, 192) R=38
-    drawLivingSun(-8 + ox * 0.3, 191 + oy * 0.3, 64, t, {
+    // Living mini Sun at (-8, 191) R=64 and processed output solar image at (647, 192) R=38,
+    // locked to SVG centers so the output disk stays centered inside its reticle brackets.
+    drawLivingSun(-8, 191, 64, t, {
       coronaGlow: 0.9,
       prominenceScale: 0.75,
       rotationRate: 0.14,
       spicules: false,
     });
-    drawLivingSun(647 + ox * 0.5, 192 + oy * 0.5, 38, t, {
+    drawLivingSun(647, 192, 38, t, {
       coronaGlow: 0.72,
       prominenceScale: 0.55,
       rotationRate: 0.14,
