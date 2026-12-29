@@ -14,13 +14,16 @@ const stats=[['Files',files.length],['Documents',files.filter(file=>['documents'
   <dl class="library-stats" aria-label="Library statistics">{stats.map(([label,value])=><div><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
   <div class="library-controls" data-pagefind-ignore>
    <label class="file-search"><span>Search files</span><input type="search" data-file-search placeholder="Filename, course, research, tag or folder…" autocomplete="off" aria-controls="file-resources"/></label>
-   <div class="library-filters">
+   <details data-library-advanced>
+    <summary data-library-advanced-toggle><span>Filters</span> (<span data-library-active-count aria-live="polite">0</span>)</summary>
+    <div class="library-filters">
     <label><span>File type</span><select data-library-filter="group" aria-controls="file-resources"><option value="">All file types</option>{Object.entries(FILE_GROUP_LABELS).map(([value,label])=><option value={value}>{label}</option>)}</select></label>
     <label><span>Collection</span><select data-library-filter="category" aria-controls="file-resources"><option value="">All collections</option>{Object.entries(FILE_CATEGORY_LABELS).map(([value,label])=><option value={value}>{label}</option>)}</select></label>
     <label><span>Folder</span><select data-library-filter="folder" aria-controls="file-resources"><option value="">All folders</option>{folders.map(folder=><option value={folder}>{folder}</option>)}</select></label>
     <label><span>Tag</span><select data-library-filter="tag" aria-controls="file-resources"><option value="">All tags</option>{tags.map(tag=><option value={tag}>{tag}</option>)}</select></label>
     <label><span>Updated</span><select data-library-filter="days" aria-controls="file-resources"><option value="">Any time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="365">Last year</option></select></label>
-   </div>
+    </div>
+   </details>
    <div class="library-view-row"><div class="library-views" role="group" aria-label="Library view"><button type="button" data-library-view-button="grid" aria-pressed="true" aria-controls="file-resources">Grid</button><button type="button" data-library-view-button="list" aria-pressed="false" aria-controls="file-resources">List</button><button type="button" data-library-view-button="folders" aria-pressed="false" aria-controls="file-resources">Folders</button></div><label class="library-sort"><span>Sort</span><select data-library-sort aria-controls="file-resources"><option value="updated">Recently updated</option><option value="added">Recently added</option><option value="name">Name A–Z</option><option value="size">Largest first</option></select></label><button type="button" class="library-reset" data-library-reset>Clear filters</button></div>
   </div>
   <FileResources files={allFiles} title="Browse files" library/>

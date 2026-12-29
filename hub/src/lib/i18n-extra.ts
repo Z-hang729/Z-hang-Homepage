@@ -310,6 +310,8 @@ export const EXTRA_UI_TRANSLATIONS: Record<string, string> = {
   'Topics that connect research, course notes, and projects.': '联系研究、课程笔记与项目的主题。',
   'Referenced by': '被以下内容引用', 'Shared tags': '共有标签',
   'Course files': '课程文件', Attachments: '附件', 'Reading progress': '阅读进度', 'Course notes archive progress': '课程笔记归档进度',
+  'User-recorded course progress': '用户记录的课程进度', 'Read notes': '阅读笔记',
+  'View or download original': '查看或下载原件',
   'Research workspace ↗': '研究工作台 ↗', 'Paper ↗': '论文 ↗', 'Dataset ↗': '数据集 ↗', 'Documentation ↗': '文档 ↗',
   'Research plan ↗': '研究计划 ↗', 'Research log ↓': '研究日志 ↓', 'Notes ↗': '笔记 ↗',
   'Research resources': '研究资料', Started: '开始于', Collaborators: '合作者',

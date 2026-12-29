@@ -10,16 +10,17 @@ const {kind,slug,title='Files',library=false}=Astro.props;
 const contentKinds = ['research', 'notes', 'projects'] as const;
 const entries = new Map((await allEntries()).map(entry => [entryPath(entry), entry]));
 const relatedEntry = (kind: typeof contentKinds[number], slug: string) => entries.get(`/${kind}/${slug}/`);
-const files = (Astro.props.files || getFiles({kind,slug})).map(file => contentKinds.reduce(
+const files = (Astro.props.files || getFiles({kind,slug})).filter(file => file.visibility === 'public').map(file => contentKinds.reduce(
   (record, kind) => withFileRelations(record, kind, fileRelations(record, kind).filter((slug: string) => relatedEntry(kind, slug))),
-  file,
+  {...file, coverFileId: undefined},
 ));
 const visibleFiles = files.filter(file => !file.isFolderBundle && !file.isDerivative && !file.derivativeOf);
 const relations = (file: any) => contentKinds.flatMap(kind => fileRelations(file, kind).flatMap((slug: string) => {
   const entry = relatedEntry(kind, slug);
   if (!entry) return [];
-  const course = entry.collection === 'notes' ? `${entry.data.course} ${entry.data.courseCode || ''}` : '';
-  return [{title: entry.data.title, href: entryPath(entry), search: `${entry.data.description} ${course} ${entry.data.tags.join(' ')}`}];
+  const course = entry.collection === 'notes' ? [entry.data.course, entry.data.courseCode, entry.data.semester] : [];
+  const search = [entry.data.description, ...course, ...entry.data.tags, ...entry.data.searchAliases].join(' ');
+  return [{title: entry.data.title, href: entryPath(entry), search}];
 }));
 type Tree={dirs:Map<string,Tree>;files:any[]};
 const root:Tree={dirs:new Map(),files:[]};

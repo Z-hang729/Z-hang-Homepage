@@ -11,7 +11,8 @@ import {connectionsFor} from '../lib/knowledge.mjs';
 import {getChapterNeighbors,chapterIdentity} from '../lib/notes.mjs';
 import {articleNavigation} from '../lib/article-navigation.mjs';
 import { getFiles } from '../lib/file-records';
-import { originalDownloadURL } from '../lib/files.mjs';
+import { fileRelations, originalDownloadURL, stableFilePath } from '../lib/files.mjs';
+import { noteOriginal } from '../file-preview/library-model.mjs';
 import { researchDatasetPath } from '../lib/research-discovery.mjs';
 import { url, siteConfig, profile } from '../lib/site';
 import { allEntries, contentRouteState, dateLabel, entryPath, escapeXML, getDocuments, getPublicLogs, isDiscoverableContentLink, readingMinutes, tagSlug } from '../lib/content';
@@ -60,7 +61,9 @@ const links = data.links.filter(link => isDiscoverableContentLink(link.url));
 const pdfs = attachments.filter((file) => file.type?.toLowerCase() === 'pdf' || /\.pdf(?:[?#]|$)/i.test(file.url));
 const otherFiles = attachments.filter((file) => !pdfs.includes(file));
 const explicitFiles=new Set([...(data.relatedFiles||[]),...(data.relations||[]).filter((relation:any)=>relation.target.startsWith('file:')).map((relation:any)=>relation.target.slice(5).split('#')[0])]);
-const storedFiles = getFiles().filter(file=>explicitFiles.has(file.id)||(!documentPath&&getFiles({kind:entry.collection,slug:entry.id}).some(item=>item.id===file.id)));
+const storedFiles = getFiles().filter(file=>explicitFiles.has(file.id)||(!documentPath&&fileRelations(file,entry.collection).includes(entry.id)));
+const showReaderActions = noteData && !documentPath && !noindex && !demo;
+const original = showReaderActions ? noteOriginal(storedFiles) : undefined;
 const courseMaterialCount = noteData && !documentPath ? new Set([
   ...storedFiles.map((file) => url(originalDownloadURL(file))),
   ...attachments.filter((file) => !['markdown', 'mdx'].includes(file.type?.toLowerCase() || '')).map((file) => url(file.url)),
@@ -117,7 +120,11 @@ function treeHTML(tree: Tree): string {
       {noteData && !documentPath && <div class="course-summary">
         {noteData.instructor && <p><span>Instructor</span> · <span data-i18n-skip>{noteData.instructor}</span></p>}
         <p><span>Available here</span> · <span>{chapters.length} reading {chapters.length === 1 ? 'chapter' : 'chapters'}</span> · <span>{courseMaterialCount} attached {courseMaterialCount === 1 ? 'file' : 'files'}</span></p>
-        <div class="course-progress"><span>Course progress <strong>{noteData.progress}%</strong></span><progress value={noteData.progress} max="100" aria-label="Course progress">{noteData.progress}%</progress></div>
+        <div class="course-progress"><span>User-recorded course progress <strong>{noteData.progress}%</strong></span><progress value={noteData.progress} max="100" aria-label="User-recorded course progress">{noteData.progress}%</progress></div>
+        {showReaderActions && <div class="article-resources" data-note-reader-actions data-pagefind-ignore>
+          <a class="button" href="#note-body">Read notes</a>
+          {original && <a class="button-secondary" href={url(stableFilePath(original.id))} title={original.displayName}><span>View or download original</span> {original.extension.toUpperCase()}</a>}
+        </div>}
       </div>}
       <div class="article-tags">{data.tags.map(tag => !noindex && publicTags.has(tagSlug(tag)) ? <a class="tag" href={url(`/tags/${tagSlug(tag)}/`)} data-pagefind-filter="tag">{tag}</a> : <span class="tag">{tag}</span>)}</div>
       <div class="article-resources" data-pagefind-ignore>
@@ -138,7 +145,7 @@ function treeHTML(tree: Tree): string {
     <div class:list={['reading-layout',{'notes-reading-layout':entry.collection==='notes'&&chapters.length>0}]}>
       {entry.collection==='notes'&&chapters.length>0&&<CourseNavigation course={{id:entry.id,title:entry.data.title,url:entryPath(entry)}} chapters={chapters} activePath={documentPath}/>}
       <article class="reading-main" data-owner-detail data-owner-kind={entry.collection} data-owner-slug={entry.id} data-content-id={contentId} data-owner-document={documentPath ? `hub${documentPath}` : undefined}>
-        <div class="prose" data-owner-body><Content /></div>
+        <div class="prose" data-owner-body id={showReaderActions ? 'note-body' : undefined} tabindex={showReaderActions ? -1 : undefined}><Content /></div>
         {readableDocuments.length > 0 && <section class="article-section" id="files"><h2>Course files</h2><p class="section-description">Browse the original folder structure. Markdown opens in the reader; the original files are available under Attachments.</p><nav class="file-tree" aria-label="Imported document files" set:html={treeHTML(fileTree)} /></section>}
         {entry.collection==='research'&&!documentPath&&<ResearchTimeline project={entry} logs={logs}/>}
         {attachments.length > 0 && <section class="article-section" id="attachments"><h2>Attachments</h2>{pdfs.map((file) => <PDFViewer src={file.url} title={file.title} />)}{otherFiles.length > 0 && <ul class="resource-list">{otherFiles.map((file) => <li><a href={url(file.url)} download>{file.title} ↓</a>{file.type && <span>{file.type.toUpperCase()}</span>}</li>)}</ul>}</section>}

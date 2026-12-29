@@ -8,6 +8,11 @@ export const FOLDER_ZIP_BUDGET={bytes:256*1024**2,files:100};
 const normalized=value=>String(value||'').normalize('NFKC').toLocaleLowerCase();
 export function fileFolder(file){const path=String(file.relativePath||file.originalName||'').replace(/\\/g,'/');return path.includes('/')?path.slice(0,path.lastIndexOf('/')):'';}
 export function fileCategories(file){return [...new Set([file.category||'general',...['research','notes','projects'].filter(kind=>fileRelations(file,kind).length)])];}
+// Prefer one PDF for the reader shortcut. The full attachment list stays intact.
+export function noteOriginal(files){
+ const documents=files.filter(file=>file.visibility==='public'&&!file.isFolderBundle&&!file.isDerivative&&!file.derivativeOf&&['pdf','documents','notes'].includes(fileGroup(file)));
+ return documents.find(file=>fileGroup(file)==='pdf')??documents[0];
+}
 export function fileMatches(file,{query='',group='',category='',tag='',folder='',days='',now=Date.now(),extra=''}={}){
  const terms=normalized(query).trim().split(/\s+/).filter(Boolean),search=fileSearchText(file,extra).normalize('NFKC');
  if(terms.some(term=>!search.includes(term)))return false;

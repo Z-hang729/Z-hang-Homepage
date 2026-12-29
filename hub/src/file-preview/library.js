@@ -4,22 +4,101 @@ document.querySelectorAll('[data-file-copy],[data-file-copy-text]').forEach(butt
 const library=document.querySelector('[data-file-library]');
 if(library){
  const search=library.querySelector('[data-file-search]'),filters=[...library.querySelectorAll('[data-library-filter]')],sort=library.querySelector('[data-library-sort]'),cards=[...library.querySelectorAll('[data-file-card]')],container=library.querySelector('[data-library-cards]'),count=library.querySelector('[data-library-count]'),empty=library.querySelector('[data-library-empty]'),views=[...library.querySelectorAll('[data-library-view-button]')];
- const normalize=value=>String(value||'').normalize('NFKC').toLocaleLowerCase(),query=new URL(location.href).searchParams;
- search.value=query.get('q')||'';
- for(const field of filters){const value=query.get(field.dataset.libraryFilter);if(value&&[...field.options].some(option=>option.value===value))field.value=value;}
- if(['updated','added','name','size'].includes(query.get('sort')))sort.value=query.get('sort');
- function setView(view){if(!['grid','list','folders'].includes(view))view='grid';library.dataset.libraryView=view;views.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.libraryViewButton===view)));if(view==='folders'){const tree=library.querySelector('[data-library-tree]');if(tree)tree.open=true;}try{sessionStorage.setItem('zh-library-view',view);}catch{}}
- try{setView(query.get('view')||sessionStorage.getItem('zh-library-view')||'grid');}catch{setView('grid');}
- function updateURL(){const next=new URL(location.href);for(const key of ['q','group','category','folder','tag','days','sort','view'])next.searchParams.delete(key);if(search.value.trim())next.searchParams.set('q',search.value.trim());for(const field of filters)if(field.value)next.searchParams.set(field.dataset.libraryFilter,field.value);if(sort.value!=='updated')next.searchParams.set('sort',sort.value);if(library.dataset.libraryView!=='grid')next.searchParams.set('view',library.dataset.libraryView);history.replaceState(null,'',next);}
+ const normalize=value=>String(value||'').normalize('NFKC').toLocaleLowerCase();
+ const advanced=library.querySelector('[data-library-advanced]'),activeCount=library.querySelector('[data-library-active-count]');
+ const narrow=matchMedia('(max-width: 600px)'),tree=library.querySelector('[data-library-tree]');
+ const treeItems=new Map([...tree.querySelectorAll('[data-file-tree-item]')].map(item=>[item.dataset.fileTreeItem,item]));
+ const selects=[...filters,sort],key=field=>field.dataset.libraryFilter||'sort';
+ const keys=['q',...selects.map(key),'view'];
+ const validView=value=>views.some(button=>button.dataset.libraryViewButton===value)?value:'grid';
+ let editing=false;
+ function setView(value){
+  const view=validView(value);
+  library.dataset.libraryView=view;
+  views.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.libraryViewButton===view)));
+  tree.hidden=view!=='folders';
+  if(!tree.hidden)tree.open=true;
+  try{sessionStorage.setItem('zh-library-view',view);}catch{}
+ }
+ function updateURL(typing=false){
+  const next=new URL(location.href),params=next.searchParams;
+  const values={q:search.value.trim(),view:library.dataset.libraryView};
+  for(const field of selects)values[key(field)]=field.selectedIndex>0?field.value:'';
+  const replace=typing&&editing;
+  if(!typing)editing=false;
+  if(keys.every(name=>name==='view'?validView(params.get(name))===values.view:(params.get(name)||'')===values[name]))return;
+  for(const name of keys){
+   if(values[name])params.set(name,values[name]);
+   else params.delete(name);
+  }
+  history[replace?'replaceState':'pushState'](history.state,'',next);
+  editing=typing;
+ }
  function apply(){
   const values=Object.fromEntries(filters.map(field=>[field.dataset.libraryFilter,field.value])),terms=normalize(search.value).trim().split(/\s+/).filter(Boolean),visible=new Set();
   for(const card of cards){const data=card.dataset,group=data.fileGroup,folder=data.fileFolder,tags=JSON.parse(data.fileTags||'[]');const matches=terms.every(term=>normalize(data.fileName).includes(term))&&(!values.group||values.group===group||(values.group==='documents'&&group==='pdf'))&&(!values.category||(data.fileCategories||data.fileCategory).split(' ').includes(values.category))&&(!values.folder||folder===values.folder||folder.startsWith(values.folder+'/'))&&(!values.tag||tags.some(tag=>normalize(tag)===normalize(values.tag)))&&(!values.days||Date.parse(data.fileUpdated)>=Date.now()-Number(values.days)*86400000);card.hidden=!matches;if(matches)visible.add(data.fileId);}
-  library.querySelectorAll('[data-file-tree-item]').forEach(item=>item.hidden=!visible.has(item.dataset.fileTreeItem));
+  for(const [id,item] of treeItems)item.hidden=!visible.has(id);
   [...library.querySelectorAll('[data-file-tree-branch]')].reverse().forEach(branch=>branch.hidden=![...branch.querySelectorAll('[data-file-tree-item]')].some(item=>!item.hidden));
-  count.textContent=`${visible.size} of ${cards.length} ${cards.length===1?'file':'files'}`;empty.hidden=visible.size>0||cards.length===0;container.hidden=visible.size===0;updateURL();
+  activeCount.textContent=String(filters.filter(field=>field.value).length);
+  count.textContent=`${visible.size} of ${cards.length} ${cards.length===1?'file':'files'}`;empty.hidden=visible.size>0||cards.length===0;container.hidden=visible.size===0||!tree.hidden;
  }
- function order(){const record=card=>({displayName:card.dataset.fileDisplayName,size:Number(card.dataset.fileSize),updatedAt:card.dataset.fileUpdated,uploadedAt:card.dataset.fileAdded});cards.sort((a,b)=>compareFiles(record(a),record(b),sort.value)).forEach(card=>container.append(card));}
- let frame;search.addEventListener('input',()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(apply);});filters.forEach(field=>field.addEventListener('change',apply));sort.addEventListener('change',()=>{order();apply();});views.forEach(button=>button.addEventListener('click',()=>{setView(button.dataset.libraryViewButton);updateURL();}));library.querySelectorAll('[data-library-reset]').forEach(button=>button.addEventListener('click',()=>{search.value='';filters.forEach(field=>field.value='');apply();search.focus();}));order();apply();if(query.get('focus')==='search')requestAnimationFrame(()=>search.focus());
+ function order(){
+  const record=card=>({displayName:card.dataset.fileDisplayName,size:Number(card.dataset.fileSize),updatedAt:card.dataset.fileUpdated,uploadedAt:card.dataset.fileAdded});
+  cards.sort((a,b)=>compareFiles(record(a),record(b),sort.value)).forEach(card=>{
+   container.append(card);
+   const item=treeItems.get(card.dataset.fileId);
+   item?.parentElement.append(item);
+  });
+ }
+ function restore(){
+  editing=false;
+  const params=new URLSearchParams(location.search);
+  search.value=params.get('q')||'';
+  for(const field of selects){
+   const value=params.get(key(field));
+   field.value=[...field.options].some(option=>option.value===value)?value:field.options[0].value;
+  }
+  setView(params.get('view'));
+  order();
+  apply();
+ }
+ // Old links without a view mean Grid. Only a bare visit can inherit another
+ // view; pin that preference for Back and reload, leaving plain /files/ intact.
+ const initial=new URL(location.href);
+ if(!keys.some(name=>initial.searchParams.has(name))){
+  let preference;
+  try{preference=sessionStorage.getItem('zh-library-view');}catch{}
+  if(validView(preference)!=='grid'){
+   initial.searchParams.set('view',preference);
+   history.replaceState(history.state,'',initial);
+  }
+ }
+ advanced.open=!narrow.matches;
+ narrow.addEventListener('change',()=>{advanced.open=!narrow.matches;});
+ window.addEventListener('popstate',restore);
+ window.addEventListener('pageshow',event=>{if(event.persisted)restore();});
+ search.addEventListener('input',()=>{apply();updateURL(true);});
+ search.addEventListener('blur',()=>{editing=false;});
+ search.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing)editing=false;});
+ selects.forEach(field=>field.addEventListener('change',()=>{
+  if(field===sort)order();
+  apply();
+  updateURL();
+ }));
+ views.forEach(button=>button.addEventListener('click',()=>{
+  setView(button.dataset.libraryViewButton);
+  apply();
+  updateURL();
+ }));
+ library.querySelectorAll('[data-library-reset]').forEach(button=>button.addEventListener('click',()=>{
+  search.value='';
+  filters.forEach(field=>field.value='');
+  apply();
+  updateURL();
+  search.focus();
+ }));
+ restore();
+ if(initial.searchParams.get('focus')==='search')requestAnimationFrame(()=>search.focus());
 }
 const saveBlob=(blob,name)=>{const href=URL.createObjectURL(blob),anchor=document.createElement('a');anchor.href=href;anchor.download=name;anchor.click();setTimeout(()=>URL.revokeObjectURL(href),60000);};
 const saveManifest=(files,name)=>saveBlob(new Blob([JSON.stringify(folderManifest(files,{name,origin:location.origin}),null,2)],{type:'application/json'}),`${name.replace(/[\\/:*?"<>|]/g,'-')||'folder'}-manifest.json`);
