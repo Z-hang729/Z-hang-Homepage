@@ -6,7 +6,7 @@
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  unicode-range: U+5706, U+5C3E, U+5EF6, U+5F13;
+  unicode-range: U+4E34, U+5375, U+53CC, U+55B7, U+5706, U+5C3E, U+5EF6, U+5F13, U+60AC;
 }
 
 @font-face {
@@ -15,7 +15,7 @@
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  unicode-range: U+6FC0, U+753B;
+  unicode-range: U+6C34, U+6C89, U+6DC0, U+6FC0, U+753B;
 }
 
 @font-face {
@@ -24,5 +24,14 @@
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  unicode-range: U+7EF3, U+8BC4;
+  unicode-range: U+7AD6, U+7EA7, U+7EF3, U+7FA4, U+7FBD, U+87BA, U+89E6, U+8BC4, U+8C03;
+}
+
+@font-face {
+  font-family: "Site Kai";
+  src: url("../assets/kai/optics-han-4.woff2?no-inline") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+8D85, U+950B, U+9798, U+9A71;
 }

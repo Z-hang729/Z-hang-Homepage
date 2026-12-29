@@ -10,7 +10,7 @@ root = Path(__file__).resolve().parents[1]
 kai = run_path(str(root / "scripts" / "build-kai-font.py"))
 folder = kai["FONT_DIRECTORY"]
 # A short, explicit public UI vocabulary. Never collect text from a user's records.
-needed = {ord(char) for char in "弓激延尾圆绳评画"}
+needed = {ord(char) for char in "弓激延尾圆绳评画临卵双喷悬水沉淀竖级群羽螺触调超锋鞘驱"}
 with TTFont(folder / "core.woff2") as core:
     needed.difference_update(core.getBestCmap())
 
