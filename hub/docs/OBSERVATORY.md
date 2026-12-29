@@ -33,7 +33,7 @@ npm run test:publication
 
 ## 维护要点
 
-- `src/styles/global.css` 管理配色、文字和公共控件。档案、阅读、文件和研究页面各自引入专用样式。英文 WOFF2 未做修改，出处与许可见 [字体说明](../public/fonts/NOTICE.txt)。
+- `src/styles/global.css` 管理配色、文字和公共控件。档案、阅读、文件和研究页面各自引入专用样式。英文常用字形由改名的 Z-hang Observatory 字体子集提供，其余字形回退到未修改的 Adobe 原版。更新时按[字体说明](../public/fonts/NOTICE.txt)重新生成并用 `--check` 核验。常规构建直接使用已提交的 WOFF2 和 CSS，无需 Python。
 - `HeroAnimationLibrary.astro` 保留服务端太阳风图。其余场景首次选择时才加载。太阳表面是程序绘制的示意纹理，`node scripts/render-solar-texture.mjs` 可重新生成。小型中文补充分片使用 `scripts/build-optics-font.py` 和原有 Site Kai 字形，常规构建无需 Python。
 - 搜索专页和弹窗互斥。档案和文件库保留局部 `q`，站内检索用 `siteQ`，其他页面沿用 `q`。从弹窗打开专页时只传递全站检索词，原页的过滤条件由浏览历史保留。专页“复制搜索词链接”复制当前网址。Pagefind 的临时标签与类型勾选仅在当前控件中生效。
 - 原 Pagefind UI 的 `bundlePath` 指向 `public/search-client/`。这个浏览器 Worker 只调用构建生成的 Pagefind API，检测分片请求失败并按需读取结果正文。它不持有第二份索引，也不改变页面的网络接口。升级 Pagefind 后应运行完整故障注入测试。

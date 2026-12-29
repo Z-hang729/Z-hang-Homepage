@@ -33,8 +33,8 @@
 
   --font-han: "Site Kai", "KaiTi", "STKaiti", "DFKai-SB", "Microsoft YaHei";
   --font-chinese: var(--font-han);
-  --font-serif: "Source Serif 4", Georgia, "Times New Roman", var(--font-chinese), serif;
-  --font-sans: "Source Sans 3", "Segoe UI", Arial, var(--font-chinese), sans-serif;
+  --font-serif: "Z-hang Observatory Serif", "Source Serif 4", Georgia, "Times New Roman", var(--font-chinese), serif;
+  --font-sans: "Z-hang Observatory Sans", "Source Sans 3", "Segoe UI", Arial, var(--font-chinese), sans-serif;
   --font-mono: "SFMono-Regular", Consolas, ui-monospace, var(--font-chinese), monospace;
   --border: var(--line);
   --warning: var(--demo);
@@ -206,7 +206,7 @@ img { height: auto; }
 .search-trigger, .language-toggle, .theme-toggle { background: var(--quiet); border-color: var(--line); }
 .search-trigger { padding-inline: 12px; font-size: .9rem; }
 .search-trigger kbd { font: .76rem var(--font-mono); border: 1px solid var(--line); color: var(--muted); padding: 0 4px; border-radius: 4px; }
-.language-toggle { padding-inline: 10px; gap: 4px; font: 600 .85rem "Source Sans 3", "Segoe UI", Arial, sans-serif; }
+.language-toggle { padding-inline: 10px; gap: 4px; font: 600 .85rem "Z-hang Observatory Sans", "Source Sans 3", "Segoe UI", Arial, sans-serif; }
 .language-toggle [aria-hidden] { color: var(--muted); }
 .icon-button:hover, .search-trigger:hover, .language-toggle:hover { background: var(--accent-soft); color: var(--accent); border-color: var(--edge); }
 #main-nav .mobile-contact, .menu-toggle, [data-theme="dark"] .theme-moon, [data-theme="light"] .theme-sun { display: none; }

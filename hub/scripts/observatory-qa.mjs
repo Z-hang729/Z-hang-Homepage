@@ -59,22 +59,44 @@ await withChrome(async ({ call, evaluate, go, until, viewport, requests, key, er
   await until('!' + running);
   await call('Emulation.setEmulatedMedia', { features: [] });
   const sample = 'Electromagnetism 电磁学 / Z-hang / 2^32';
-  await evaluate(`for(const role of ['serif','sans']){
-    const p=document.createElement('p');p.id='sample-'+role;
-    p.textContent=${JSON.stringify(sample)};p.style.fontFamily='var(--font-'+role+')';document.body.append(p)
+  const science = 'ÅČé A\u030Ae\u0301 ΔλμΩπ ±×−≈≤≥∞∂∫√→²';
+  const roles = [
+    ['serif', '400 20px var(--font-serif)', 'ZHangObservatorySerif-Regular', 'SourceSerif4-Regular'],
+    ['sans', '435 20px var(--font-sans)', 'ZHangObservatorySans', 'SourceSans3Upright'],
+    ['semibold', '600 20px var(--font-serif)', 'ZHangObservatorySerif-Semibold', 'SourceSerif4-Semibold'],
+    ['italic', 'italic 400 20px var(--font-serif)', 'ZHangObservatorySerif-Italic', 'SourceSerif4-It'],
+  ];
+  const samples = (id, value) => evaluate(`for(const [role,style] of ${JSON.stringify(roles)}){
+    const p=document.createElement('p');p.id='${id}-'+role;
+    p.textContent=${JSON.stringify(value)};p.style.font=style;document.body.append(p)
   }`);
+  await samples('sample', sample);
+  await samples('science', science);
   await ready();
   const glyphs = {};
-  for (const [role, prefix] of [['serif', 'SourceSerif4'], ['sans', 'SourceSans3']]) {
+  for (const [role, , ps] of roles) {
     const mix = await fonts('#sample-' + role);
-    assert.equal(mix.find(font => font.postScriptName.startsWith(prefix))?.glyphCount, sample.length - 3);
+    assert.equal(mix.find(font => font.isCustomFont && font.postScriptName === ps)?.glyphCount, sample.length - 3);
     assert.equal(mix.find(font => font.familyName === 'Site Kai')?.glyphCount, 3);
+    const scientific = await fonts('#science-' + role);
+    assert.equal(scientific.find(font => font.isCustomFont && font.postScriptName === ps)?.glyphCount,
+      science.normalize('NFC').length, role);
     glyphs[role] = mix.map(({ postScriptName, glyphCount }) => [postScriptName, glyphCount]);
   }
   await evaluate("document.querySelector('[data-language-toggle]').click()");
   await until("document.documentElement.lang==='zh-CN'");
   await ready();
   assert.ok(!requests.some(item => /\/han-\d/.test(item)), 'The Chinese default view should not fetch entire rare Han shards');
+  const originals = () => requests.filter(item => /\/Source(?:Serif4|Sans3VF).*\.woff2/.test(item));
+  assert.deepEqual(originals(), [], 'Common text and Han must not load the full Adobe files');
+  // U+0259 is outside the subsets. Its accent must stay in the same font.
+  await samples('rare', '\u0259\u0301');
+  await ready();
+  for (const [role, , , original] of roles) {
+    const face = await fonts('#rare-' + role);
+    assert.equal(face.find(font => font.isCustomFont && font.postScriptName === original)?.glyphCount, 2, role);
+  }
+  assert.equal(new Set(originals()).size, 4);
   for (const width of [320, 390, 768, 961, 1024, 1440]) {
     await viewport(width);
     await go('/');

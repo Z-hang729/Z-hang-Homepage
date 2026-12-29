@@ -17,6 +17,29 @@ SIL Open Font License 1.1, see OFL-source-sans.md
 https://github.com/adobe-fonts/source-sans/blob/3.052R/LICENSE.md
 
 The Adobe WOFF2 files are unmodified. The build adds cache identifiers to filenames.
+
+Z-hang Observatory web subsets, revision 1
+These modified fonts are distributed under the SIL Open Font License 1.1.
+They retain the original copyrights, trademark notices and attribution.
+The upstream credits do not imply endorsement of these derivatives.
+
+Z-hang Observatory Serif, from Source Serif 4, 4.005R (OFL-source-serif.md)
+  ZHangObservatorySerif-Regular.woff2  from SourceSerif4-Regular.ttf.woff2
+  ZHangObservatorySerif-Semibold.woff2 from SourceSerif4-Semibold.ttf.woff2
+  ZHangObservatorySerif-Italic.woff2   from SourceSerif4-It.ttf.woff2
+Z-hang Observatory Sans, from Source Sans 3, 3.052R (OFL-source-sans.md)
+  ZHangObservatorySans.woff2           from SourceSans3VF-Upright.ttf.woff2
+  The original embedded notice credits Adobe, 2023.
+
+Common text uses the renamed subsets first. The original faces are second
+in the stack, with their full cmap for rare characters and combining marks
+that need to be shaped together. The subsets keep
+default web shaping, tabular figures and the upright weight axis (200–900).
+To regenerate from the pinned local originals, run from hub with Python 3.12.14,
+fontTools 4.69.1 and Brotli 1.2.1. Append --check for read-only verification.
+
+  uv run --no-project --python 3.12.14 --with fonttools==4.69.1 --with brotli==1.2.1 python scripts/build-observatory-fonts.py
+
 The Chinese Web fonts are the site's existing LXGW WenKai GB Lite subsets.
 The small optics-han subsets are generated from those webfonts with
 scripts/build-optics-font.py. Their family name remains Site Kai.
