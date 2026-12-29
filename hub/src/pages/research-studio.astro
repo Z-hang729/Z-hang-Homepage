@@ -1,10 +1,13 @@
 ---
-import { getPublicEntries, getPublicLogs } from '../lib/content';
+import { getPublicEntries, getPublicLogs, sortLatest } from '../lib/content';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { readKnowledgeNodes } from '../../scripts/knowledge-source.mjs';
+import { readAcademicRecords } from '../lib/academic-records.mjs';
+import { publicStudioSnapshot } from '../lib/research-discovery.mjs';
 import { buildDatasetCatalog, datasetCatalogSummary } from '../lib/dataset-catalog.mjs';
 import { buildExperimentRuns, summarizeRuns } from '../lib/research-runs.mjs';
 import { buildProvenanceBoard, provenanceSummary } from '../lib/provenance-board.mjs';
-import { publicEntry, researchCalendar } from '../lib/research-platform.mjs';
+import { publicEntry } from '../lib/research-platform.mjs';
 import { getFiles } from '../lib/file-records';
 import { url } from '../lib/site';
 import '../styles/academic-publishing.css';
@@ -12,43 +15,96 @@ import '../styles/academic-publishing.css';
 const [research, notes, projects, logs] = await Promise.all([
   getPublicEntries('research'), getPublicEntries('notes'), getPublicEntries('projects'), getPublicLogs(),
 ]);
-const files = getFiles();
+const snapshot = publicStudioSnapshot({
+  research, notes: sortLatest(notes), projects, logs, files: getFiles(), sources: readKnowledgeNodes(),
+});
 const publicResearch = research.filter(publicEntry);
-const datasets = buildDatasetCatalog(publicResearch as any, { files: files as any });
+const datasets = buildDatasetCatalog(publicResearch as any);
 const runs = buildExperimentRuns(publicResearch);
-const provenance = buildProvenanceBoard({ researchEntries: publicResearch as any, files: files as any });
-const events = researchCalendar({ research: publicResearch, notes, projects, logs });
-const tasks = publicResearch.reduce((total, entry) => total + (Array.isArray(entry.data.tasks) ? entry.data.tasks.length : 0), 0);
-const cards = [
-  ['Research protocol', '/research/', 'Questions, hypotheses, tasks and dated plans.', `${publicResearch.length} research records`],
-  ['Experiment runs', '/experiments/', 'Run status, parameters, environments and provenance.', `${summarizeRuns(runs).total} explicit runs`],
-  ['Dataset catalog', '/datasets/', 'Metadata, file integrity and lineage from one File Library.', `${datasetCatalogSummary(datasets).total} datasets`],
-  ['Code & figure provenance', '/provenance/', 'Trace research, experiments, code, figures and source files.', `${provenanceSummary(provenance).total} cards`],
-  ['Research health', '/research/health/', 'A quiet review queue for stale records, open work and missing evidence.', 'Weekly review'],
-  ['Academic calendar', '/calendar/', 'Published dates, milestones and experiment windows with ICS export.', `${events.length} dated records`],
-  ['Unified search', '/search/', 'Search by type, status, tag, date, relation and stable ID.', 'Faceted discovery'],
-  ['Static notebook', '/notebook/', 'Read-only notebook and workflow views; no code executes in the browser.', 'Safe rendering'],
-  ['Publication tracker', '/owner/publications/', 'Private submission stages, next actions and manuscript references.', 'Owner only'],
-  ['Citation exports', '/export/', 'Portable JSON, BibTeX, CITATION.cff and manifest records.', 'Reproducible export'],
-];
+const figures = readAcademicRecords('figures', { publicOnly: true }).filter(publicEntry);
+const provenance = buildProvenanceBoard({ researchEntries: publicResearch as any, figures });
+const summary = [
+  [snapshot.courses, 'course note', 'course notes'],
+  [snapshot.research, 'public research record', 'public research records'],
+  [snapshot.tasks, 'research task', 'research tasks'],
+  [snapshot.originals, 'public original file', 'public original files'],
+  [snapshot.events, 'dated event', 'dated events'],
+] as const;
+const groups = [
+  { id: 'read', title: 'Find and read', tools: [
+    ['Unified search', '/search/', 'Find records by topic, date or ID.'],
+    ['Static notebook', '/notebook/', 'Read course notes and workflows.'],
+    ['Academic calendar', '/calendar/', 'Browse dates or export an ICS calendar.'],
+  ] },
+  { id: 'review', title: 'Plans, runs and checks', tools: [
+    ['Research protocol', '/research/', 'Read questions, plans and milestones.'],
+    ['Experiment runs', '/experiments/', 'Check parameters and run status.', summarizeRuns(runs).total],
+    ['Research health', '/research/health/', 'Review open tasks and gaps in the evidence.'],
+  ] },
+  { id: 'evidence', title: 'Evidence, reproducibility and exports', tools: [
+    ['Dataset catalog', '/datasets/', 'Check data sources and file integrity.', datasetCatalogSummary(datasets).total],
+    ['Code & figure provenance', '/provenance/', 'Trace figures and code to their sources.', provenanceSummary(provenance).total],
+    ['Citation exports', '/export/', 'Get BibTeX, CITATION.cff or JSON.'],
+  ] },
+] as const;
 ---
-<BaseLayout title="Research studio" description="A unified control surface for research planning, evidence, reproducibility and scholarly publishing.">
+<BaseLayout title="Research studio" description="Read course materials and explore public research records.">
   <div class="container pub-shell research-studio">
-    <header class="page-intro pub-header">
-      <p class="eyebrow">RESEARCH STUDIO · v2</p>
-      <h1>One place for the work around the work.</h1>
-      <p class="intro-description">Ten connected tools for planning, recording, checking and sharing research. Each view is derived from the existing academic archive and File Library, so one record stays one record.</p>
-      <nav class="pub-nav" aria-label="Research studio navigation"><a href={url('/research/')}>Research archive</a><a href={url('/files/')}>File Library</a><a href={url('/academic/')}>Academic system</a><a href={url('/owner/')}>Owner workspace</a></nav>
+    <header class="pub-header">
+      <h1>Research studio</h1>
+      <p class="intro-description">Read course materials and explore public research records.</p>
     </header>
-    <section class="pub-section" aria-labelledby="studio-modules">
-      <div class="pub-section-heading"><p class="pub-kicker">TEN CONNECTED FUNCTIONS</p><h2 id="studio-modules">Choose the surface you need.</h2></div>
-      <div class="pub-grid">{cards.map(([title, href, description, metric], index) => <article class="pub-card research-studio-card"><div class="research-studio-number">{String(index + 1).padStart(2, '0')}</div><h3><a href={url(href)}>{title}</a></h3><p>{description}</p><span class="pub-meta">{metric}</span></article>)}</div>
+
+    <section class="studio-reader" aria-label="Public materials and research status">
+      {snapshot.course ? (
+        <nav class="pub-actions" aria-label="Course materials">
+          <a class="text-link" href={url(snapshot.course.path)}>
+            <span>Course notes <span data-i18n-skip>· {snapshot.course.title}</span></span>
+          </a>
+          {snapshot.handout
+            ? <a class="text-link" href={url(snapshot.handout.path)}>
+                <span>View handout <span data-i18n-skip>· {snapshot.handout.title}</span></span>
+              </a>
+            : <span>No public handout yet.</span>}
+          {snapshot.courses > 1 && <a class="text-link" href={url('/notes/')}>All course notes</a>}
+        </nav>
+      ) : <p>No course notes have been published yet.</p>}
+      <p class="pub-meta studio-summary" id="studio-snapshot">
+        {summary.map(([count, one, many]) => <span><strong>{count}</strong> <span>{count === 1 ? one : many}</span></span>)}
+      </p>
+      {(!snapshot.research || snapshot.examples > 0) && (
+        <p role="note">
+          {!snapshot.research && <span>No public research results yet.</span>}{' '}
+          {snapshot.examples > 0 && <span>{snapshot.examples} <span>{snapshot.examples === 1 ? 'teaching example excluded from these counts.' : 'teaching examples excluded from these counts.'}</span></span>}
+        </p>
+      )}
     </section>
-    <section class="pub-section research-studio-snapshot" aria-labelledby="studio-snapshot">
-      <div class="pub-section-heading"><p class="pub-kicker">CURRENT ARCHIVE SNAPSHOT</p><h2 id="studio-snapshot">Only recorded facts.</h2></div>
-      <div class="pub-grid"><div class="pub-card"><strong>{publicResearch.length}</strong><span>public research records</span></div><div class="pub-card"><strong>{tasks}</strong><span>recorded research tasks</span></div><div class="pub-card"><strong>{files.length}</strong><span>File Library originals</span></div><div class="pub-card"><strong>{events.length}</strong><span>dated archive events</span></div></div>
-      <p class="pub-empty" role="note"><strong>Publication boundary:</strong> empty states are intentional. Drafts, private files and unpublished manuscript details stay in Owner and are never promoted into this public studio.</p>
-    </section>
+    <nav class="pub-nav" aria-label="Research studio navigation">
+      <a href={url('/research/')}>Research archive</a>
+      <a href={url('/files/')}>File Library</a>
+      <a href={url('/academic/')}>Academic system</a>
+      <a href={url('/owner/')}>Owner workspace</a>
+    </nav>
+
+    <div class="studio-groups" id="studio-modules">
+      {groups.map(group => (
+        <section class="pub-section studio-group" aria-labelledby={`studio-${group.id}`}>
+          <div class="pub-section-heading"><h2 id={`studio-${group.id}`}>{group.title}</h2></div>
+          <div class="pub-grid">
+            {group.tools.map(([title, href, description, count]) => (
+              <article class="pub-card studio-tool">
+                <h3><a href={url(href)}>{title}</a>{count !== undefined && <span class="pub-count"> ({count})</span>}</h3>
+                <p>{description}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+      ))}
+      <aside class="pub-card studio-tool studio-owner" aria-labelledby="studio-owner-title">
+        <h2 id="studio-owner-title"><a href={url('/owner/publications/')} aria-describedby="studio-owner-access">Publication tracker</a></h2>
+        <p id="studio-owner-access">Owner sign-in required.</p>
+      </aside>
+    </div>
   </div>
 </BaseLayout>
 <style>
