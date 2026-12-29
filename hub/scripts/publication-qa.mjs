@@ -139,15 +139,26 @@ try {
   assert.match(await toRead('calendar.ics'), /visibilityqa-public-observation/);
   assert.match(await toRead('rss.xml'), /visibilityqa-public-observation/);
   const fragments = path.join(fixture, 'dist/pagefind/fragment');
+  const searchRecords = new Map();
   let publicAliasFound = false;
   for (const file of await readdir(fragments)) {
     const fragment = gunzipSync(await readFile(path.join(fragments, file))).toString('utf8');
+    const record = JSON.parse(fragment.slice(fragment.indexOf('{')));
+    searchRecords.set(record.url, record.meta);
     publicAliasFound ||= fragment.includes('visibilityqapublicsearch');
     for (const marker of [...unlistedOnly, ...forbidden, 'visibilityqaunlistedsearch', 'visibilityqadraftsearch']) {
       assert.ok(!fragment.includes(marker), `${marker} unexpectedly present in Pagefind`);
     }
   }
   assert.ok(publicAliasFound, 'Pagefind still indexes the public search alias');
+  assert.equal(searchRecords.get(publicNote(visible))?.title, visible);
+  assert.notEqual(searchRecords.get(publicNote(visible))?.catalog, 'Demo');
+  assert.equal(searchRecords.get(publicNote(example))?.catalog, 'Demo');
+  for (const path of ['/admin/', '/owner/', '/owner/publications/']) assert.ok(!searchRecords.has(path), path);
+  const searchPage = await toRead('search/index.html');
+  assert.equal((searchPage.match(/id="global-search"/g) || []).length, 1);
+  assert.doesNotMatch(searchPage, /id="search-dialog"|npm run (?:build|preview)/);
+  assert.match(searchPage, /data-search-routes/);
   console.log(`Publication fixture passed: ${discoveryOutputs.length} discovery outputs plus Pagefind. Direct routes, noindex and inherited restrictions checked.`);
 } finally {
   await unlink(modules).catch(error => { if (error.code !== 'ENOENT') throw error; });

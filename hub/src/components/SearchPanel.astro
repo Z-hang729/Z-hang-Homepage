@@ -1,0 +1,19 @@
+---
+import { url } from '../lib/site';
+interface Props { inline?: boolean; }
+const { inline = false } = Astro.props;
+---
+<div class="site-search" data-site-search data-pagefind-ignore>
+  <div class="search-state" data-search-state role="status" aria-live="polite" aria-atomic="true">
+    <span data-search-loading hidden>Loading search…</span>
+    <span data-search-failure hidden>Search is temporarily unavailable. Check your connection and try again.</span>
+    {import.meta.env.DEV && <small hidden data-search-dev>Local search uses the last Pagefind build. Run npm run build and npm run preview.</small>}
+  </div>
+  <button type="button" class="button-secondary" data-search-retry hidden>Retry search</button>
+  <div class="search-help">
+    <a class="text-link" data-library-search-command href={url('/files/?focus=search')}>Search Files ↗</a>
+    <span>Filter by file type or search file descriptions. Original file contents may not be indexed.</span>
+  </div>
+  <div id="global-search"></div>
+  {!inline && <p class="search-hint" id="search-hint">Search research, notes, projects, and tags. Press Esc to close.</p>}
+</div>

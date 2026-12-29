@@ -108,6 +108,14 @@ function translate(value: string, selected: Language): string {
   if (match) return `本科生 · ${match[1]}${match[2]}`;
   match = text.match(/^No results for (.+)$/);
   if (match) return `没有与 ${match[1]} 相关的结果`;
+  match = text.match(/^Type: ([^·]+)$/);
+  if (match) return `类型：${translate(match[1], selected)}`;
+  match = text.match(/^Related: ([^·]+)$/);
+  if (match) return `关联：${match[1]}`;
+  match = text.match(/^Description: (.+)$/);
+  if (match) return `说明：${translate(match[1], selected)}`;
+  match = text.match(/^(.+) \((\d+)\)$/);
+  if (match && Object.hasOwn(DICTIONARY, match[1])) return `${DICTIONARY[match[1]]}（${match[2]}）`;
   match = text.match(/^(Enlarge figure|Enlarged figure): (.+)$/);
   if (match) return `${match[1] === 'Enlarge figure' ? '放大图表' : '放大后的图表'}：${translate(match[2], selected)}`;
   match = text.match(/^Searching for (.+)\.\.\.$/);
@@ -138,7 +146,7 @@ function language(): Language {
 
 function shouldSkip(node: Node) {
   const parent = node.parentElement;
-  return Boolean(parent?.closest('script,style,code,kbd,textarea,[contenteditable],.katex,[data-i18n-skip]') || (parent?.closest('pre') && !parent?.closest('button, pre.mermaid svg')));
+  return Boolean(parent?.closest('script,style,code,kbd,textarea,[contenteditable],.katex,.pagefind-ui__result-link,[data-i18n-skip]') || (parent?.closest('pre') && !parent?.closest('button, pre.mermaid svg')));
 }
 
 function localizeText(node: Text, selected: Language) {

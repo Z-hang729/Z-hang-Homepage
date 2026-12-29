@@ -5,8 +5,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:f
 import { dirname, join, resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 
-export async function withChrome(run) {
-  const origin = new URL(process.env.QA_URL || 'http://127.0.0.1:4322');
+export async function withChrome(run, address = process.env.QA_URL || 'http://127.0.0.1:4322') {
+  const origin = new URL(address);
   assert.ok(['localhost', '127.0.0.1'].includes(origin.hostname), 'Run against a loopback preview');
   const base = (process.env.SITE_BASE_PATH || '/').replace(/\/$/, '');
   const url = route => new URL(base + route, origin).href;

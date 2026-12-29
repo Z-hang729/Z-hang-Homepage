@@ -1,5 +1,6 @@
 @import "./source-fonts.css";
 @import "./kai-font.css";
+@import "./site-search.css";
 
 :root {
   color-scheme: light;
@@ -334,8 +335,10 @@ dialog::backdrop { background: #020818ac; }
   .logo-symbol { width: 28px; height: 28px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  @view-transition { navigation: auto; }
-  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .14s; }
+  .button svg, .text-link svg { transition: transform .2s var(--ease); }
+  .button:hover svg, .text-link:hover svg { transform: translateX(2px); }
+  .search-dialog[open], #main-nav.open { animation: open-panel .16s var(--ease); }
+  @keyframes open-panel { from { transform: translateY(-4px); opacity: .8; } }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

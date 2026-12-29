@@ -1,3 +1,4 @@
+import { searchAssets } from './search-loader';
 import {installAcademicFigures} from './academic-reader.js';
 import { archiveScope, inArchiveScope, normalizeArchiveText, timelineOrder } from '../lib/archive';
 installAcademicFigures();
@@ -69,11 +70,6 @@ document.addEventListener("pointerdown", (event) => {
 window.addEventListener("resize", () => {
   if (window.innerWidth > 960) closeMenu();
 }, { passive: true });
-const dialog = document.querySelector("#search-dialog") as HTMLDialogElement;
-// Existing archive and library links own q. Elsewhere q still belongs to Pagefind.
-const siteQueryKey = document.querySelector("[data-owner-archive], [data-file-library]") ? "siteQ" : "q";
-let searchState: "idle" | "loading" | "ready" = "idle";
-let searchTrigger: HTMLButtonElement | null = null;
 const escapeSearchMeta = (value: unknown) => String(value ?? "").replace(/[&<>\"']/g, (char) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
 }[char] || char));
@@ -85,7 +81,8 @@ function decorateSearchResult(result: {meta?: Record<string, unknown>; excerpt?:
     meta.type && `Type: ${meta.type}`,
     (meta.updated || meta.date) && `Updated: ${meta.updated || meta.date}`,
     meta.related && `Related: ${meta.related}`,
-  ].filter(Boolean).map(escapeSearchMeta);
+  ].filter(Boolean).map(value => value === "Demo"
+    ? '<span class="search-demo">Demo</span>' : `<span>${escapeSearchMeta(value)}</span>`);
   if (details.length) result.excerpt = `<span class="global-search-meta">${details.join(" · ")}</span><br>${result.excerpt || ""}`;
   return result;
 }
@@ -100,111 +97,203 @@ function updateQuery(values: Record<string, string>, replace = false) {
   history[replace ? "replaceState" : "pushState"](history.state, "", next);
   return true;
 }
+// Stable English source labels let the shared i18n switch restore text in either order.
+const searchLabels = {
+  placeholder: "Search", clear_search: "Clear", load_more: "Load more results",
+  search_label: "Search this site", filters_label: "Filters",
+  zero_results: "No results for [SEARCH_TERM]", many_results: "[COUNT] results for [SEARCH_TERM]",
+  one_result: "[COUNT] result for [SEARCH_TERM]", total_zero_results: "No results",
+  total_one_result: "[COUNT] result", total_many_results: "[COUNT] results",
+  alt_search: "No results for [SEARCH_TERM]. Showing results for [DIFFERENT_TERM] instead",
+  search_suggestion: "No results for [SEARCH_TERM]. Try one of the following searches:",
+  searching: "Searching for [SEARCH_TERM]...", results_label: "Search results",
+  keyboard_navigate: "navigate", keyboard_select: "select", keyboard_clear: "clear",
+  keyboard_close: "close", keyboard_search: "search", error_search: "Search failed",
+  filter_selected_one: "[COUNT] selected", filter_selected_many: "[COUNT] selected",
+  input_hint: "Results will appear as you type", loading: "Loading",
+};
+const dialog = document.querySelector<HTMLDialogElement>("#search-dialog");
+const inlineSearch = document.querySelector<HTMLElement>(".search-page");
+const root = document.querySelector<HTMLElement>("[data-site-search]")!;
+const host = root.querySelector<HTMLElement>("#global-search")!;
+const retry = root.querySelector<HTMLButtonElement>("[data-search-retry]")!;
+const loading = root.querySelector<HTMLElement>("[data-search-loading]")!;
+const failure = root.querySelector<HTMLElement>("[data-search-failure]")!;
+const routes = document.querySelector<HTMLElement>("[data-search-routes]");
+const trigger = document.querySelector<HTMLButtonElement>("[data-search-open]");
+// Only archive and library pages own their local q. Other old shares still use q.
+const siteQueryKey = document.querySelector("[data-owner-archive], [data-file-library]") ? "siteQ" : "q";
+const sharedTerm = () => new URLSearchParams(location.search).get(siteQueryKey) || "";
+let state: "idle" | "loading" | "ready" | "failed" = "idle";
+let returnTarget: HTMLElement | null = null;
+let input: HTMLInputElement | null = null;
+let focusRequested = false;
+let restoring = false;
+
+function updateBrowse(value: string) {
+  if (routes) routes.hidden = state === "ready" && !!value.trim();
+}
+
 function restoreSearch() {
-  const input = dialog.querySelector<HTMLInputElement>(".pagefind-ui__search-input");
-  const value = new URLSearchParams(location.search).get(siteQueryKey) || "";
-  if (input && input.value !== value) {
-    input.value = value;
+  if (!input || state !== "ready") return;
+  const term = sharedTerm();
+  if (input.value !== term) {
+    restoring = true;
+    input.value = term;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    restoring = false;
+  }
+  updateBrowse(term);
+}
+
+function unavailable() {
+  const shouldFocus = focusRequested || host.contains(document.activeElement);
+  state = "failed";
+  host.hidden = loading.hidden = true;
+  host.removeAttribute("aria-busy");
+  retry.hidden = failure.hidden = false;
+  if (import.meta.env.DEV) root.querySelector("[data-search-dev]")?.removeAttribute("hidden");
+  // Clear the widget's pending debounce, preserving the URL and its checked filters.
+  if (input) {
+    input.value = "";
     input.dispatchEvent(new Event("input", { bubbles: true }));
   }
-  return input;
+  updateBrowse("");
+  if (shouldFocus && (inlineSearch || dialog?.open)) retry.focus();
+  focusRequested = false;
 }
-async function openSearch(event?: Event) {
-  searchTrigger = event?.currentTarget instanceof HTMLButtonElement
-    ? event.currentTarget
-    : document.querySelector<HTMLButtonElement>("[data-search-open]");
-  dialog?.showModal();
-  searchTrigger?.setAttribute("aria-expanded", "true");
-  if(dialog&&!dialog.querySelector('[data-library-search-command]')){
-    const command=document.createElement('a');
-    command.href=`${base.replace(/\/$/,'')}/files/?focus=search`;
-    command.textContent='Search Files ↗';
-    command.dataset.librarySearchCommand='';
-    command.style.cssText='display:inline-flex;margin:0 0 1rem;color:var(--accent);font-size:.9rem';
-    document.querySelector('#global-search')?.before(command);
+
+async function mountSearch() {
+  if (state === "loading") return;
+  state = "loading";
+  retry.hidden = failure.hidden = true;
+  loading.hidden = false;
+  host.setAttribute("aria-busy", "true");
+  if (import.meta.env.DEV) root.querySelector("[data-search-dev]")?.setAttribute("hidden", "");
+  try {
+    const { client, UI, bundlePath } = await searchAssets();
+    if (input) {
+      // Only the index failed. Reuse the mounted widget and its handlers.
+      client.restart();
+      void client.filters();
+    } else {
+      client.onFailure(unavailable);
+      const ui = new UI({
+        element: host,
+        bundlePath,
+        baseUrl: base,
+        showSubResults: true,
+        showImages: false,
+        debounceTimeoutMs: 180,
+        processResult: decorateSearchResult,
+        translations: searchLabels,
+      });
+      input = host.querySelector<HTMLInputElement>(".pagefind-ui__search-input");
+      if (!input) {
+        ui.destroy();
+        throw Error("Missing Pagefind input");
+      }
+      input.setAttribute("aria-label", "Search this site");
+      input.autocomplete = "off";
+    }
+    loading.hidden = true;
+    host.hidden = false;
+    host.removeAttribute("aria-busy");
+    state = "ready";
+    restoreSearch();
+    if (focusRequested && (inlineSearch || dialog?.open)) input.focus();
+    focusRequested = false;
+  } catch {
+    if (!input) host.replaceChildren();
+    unavailable();
   }
-  if (searchState === "ready") {
-    restoreSearch()?.focus();
+}
+
+function openSearch(event?: Event) {
+  closeMenu();
+  if (dialog && !dialog.open) {
+    returnTarget = event?.currentTarget instanceof HTMLElement ? event.currentTarget
+      : document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : trigger;
+    dialog.showModal();
+    trigger?.setAttribute("aria-expanded", "true");
+  }
+  if (state === "ready") {
+    restoreSearch();
+    input?.focus();
+    if (inlineSearch && input) {
+      const box = input.getBoundingClientRect();
+      if (box.top < (document.querySelector(".site-header")?.clientHeight || 0) || box.bottom > innerHeight) {
+        input.scrollIntoView({ block: "center" });
+      }
+    }
+  } else if (state === "failed") {
+    retry.focus();
+  } else {
+    focusRequested = true;
+    void mountSearch();
+  }
+}
+
+function writeSearch(value: string) {
+  updateQuery({ [siteQueryKey]: value.trim() }, true);
+  updateBrowse(value);
+}
+
+root.addEventListener("input", event => {
+  if (input && event.target === input && !restoring && state === "ready") writeSearch(input.value);
+});
+root.addEventListener("click", event => {
+  // Pagefind's Clear button does not dispatch an input event.
+  if (event.target instanceof Element && event.target.closest(".pagefind-ui__search-clear")) {
+    writeSearch("");
+    input?.focus();
+  }
+});
+root.addEventListener("keydown", event => {
+  if (event.isComposing) return;
+  if (event.key === "Escape" && (dialog?.open || event.target === input)) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (dialog) dialog.close();
+    else {
+      writeSearch("");
+      restoreSearch();
+    }
     return;
   }
-  if (searchState === "loading") return;
-  searchState = "loading";
-  try {
-    if (import.meta.env.DEV) {
-      document.querySelector("#search-hint")!.textContent =
-        "Full-text search uses the last production build. Run npm run build first, then npm run preview to include new content.";
-    }
-    const moduleUrl = `${base}pagefind/pagefind-ui.js`;
-    const style = document.createElement("link");
-    style.rel = "stylesheet";
-    style.href = `${base}pagefind/pagefind-ui.css`;
-    document.head.append(style);
-    await new Promise<void>((resolve, reject) => {
-      const s = document.createElement("script");
-      s.src = moduleUrl;
-      s.onload = () => resolve();
-      s.onerror = reject;
-      document.head.append(s);
-    });
-    const PF = (window as any).PagefindUI;
-    new PF({
-      element: "#global-search",
-      // Keep a stable source language so the shared switch can restore every
-      // label even when search is first opened while the page is Chinese.
-      translations: {
-        placeholder: "Search", clear_search: "Clear", load_more: "Load more results",
-        search_label: "Search this site", filters_label: "Filters",
-        zero_results: "No results for [SEARCH_TERM]", many_results: "[COUNT] results for [SEARCH_TERM]",
-        one_result: "[COUNT] result for [SEARCH_TERM]", total_zero_results: "No results",
-        total_one_result: "[COUNT] result", total_many_results: "[COUNT] results",
-        alt_search: "No results for [SEARCH_TERM]. Showing results for [DIFFERENT_TERM] instead",
-        search_suggestion: "No results for [SEARCH_TERM]. Try one of the following searches:",
-        searching: "Searching for [SEARCH_TERM]...", results_label: "Search results",
-        keyboard_navigate: "navigate", keyboard_select: "select", keyboard_clear: "clear",
-        keyboard_close: "close", keyboard_search: "search", error_search: "Search failed",
-        filter_selected_one: "[COUNT] selected", filter_selected_many: "[COUNT] selected",
-        input_hint: "Results will appear as you type", loading: "Loading",
-      },
-      showSubResults: true,
-      showImages: false,
-      processResult: decorateSearchResult,
-      baseUrl: base,
-      bundlePath: `${base}pagefind/`,
-    });
-    searchState = "ready";
-    const input = restoreSearch();
-    input?.addEventListener("input", () => updateQuery({ [siteQueryKey]: input.value.trim() }, true));
-    window.addEventListener("popstate", () => { if (dialog.open) restoreSearch(); });
-    if (dialog.open) input?.focus();
-  } catch {
-    searchState = "idle";
-    document.querySelector("#search-hint")!.textContent =
-      "The search index is not built yet. Run npm run build and npm run preview.";
-  }
-}
-document
-  .querySelectorAll("[data-search-open]")
-  .forEach((el) => el.addEventListener("click", openSearch));
-document
-  .querySelector("[data-search-close]")
-  ?.addEventListener("click", () => dialog.close());
-dialog?.addEventListener("click", (e) => {
-  if (e.target === dialog) dialog.close();
-  // Pagefind's own Clear button changes its internal value without an input event.
-  if (e.target instanceof Element && e.target.closest(".pagefind-ui__search-clear")) {
-    updateQuery({ [siteQueryKey]: "" }, true);
-  }
+  if (!["ArrowDown", "ArrowUp"].includes(event.key) || !(event.target instanceof HTMLElement)) return;
+  const links = [...host.querySelectorAll<HTMLAnchorElement>(".pagefind-ui__result-link")];
+  const index = links.findIndex(link => link === event.target);
+  if (!links.length || (index < 0 && event.target !== input)) return;
+  event.preventDefault();
+  const next = index + (event.key === "ArrowDown" ? 1 : -1);
+  (next < 0 ? input : links[Math.min(next, links.length - 1)])?.focus();
+}, true);
+retry.addEventListener("click", () => {
+  if (state !== "failed") return;
+  focusRequested = true;
+  void mountSearch();
 });
+document.querySelectorAll("[data-search-open]").forEach(el => el.addEventListener("click", openSearch));
+dialog?.querySelector("[data-search-close]")?.addEventListener("click", () => dialog.close());
+dialog?.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
 dialog?.addEventListener("close", () => {
-  searchTrigger?.setAttribute("aria-expanded", "false");
-  searchTrigger?.focus();
+  focusRequested = false;
+  trigger?.setAttribute("aria-expanded", "false");
+  returnTarget?.focus();
 });
-document.addEventListener("keydown", (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-    e.preventDefault();
+document.addEventListener("keydown", event => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+    event.preventDefault();
     openSearch();
   }
 });
+function syncLocation() {
+  if (inlineSearch || dialog?.open) restoreSearch();
+}
+window.addEventListener("popstate", syncLocation);
+window.addEventListener("pageshow", syncLocation);
+if (inlineSearch) void mountSearch();
 document.querySelectorAll<HTMLElement>("pre:not(.mermaid)").forEach((pre) => {
   const button = document.createElement("button");
   button.className = "copy-code";

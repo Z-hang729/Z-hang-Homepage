@@ -10,6 +10,7 @@ import { url } from '../lib/site';
 import { RESEARCH_LOG_LABELS, researchLogData, logPath, logAnchor, logRepositoryPath } from '../lib/research.mjs';
 interface Props {log:any;projectEntry:any;Content:any;headings?:any[];previous?:any;next?:any;}
 const {log,projectEntry,Content,headings=[],previous,next}=Astro.props,data=researchLogData(log);
+const example = data.demo || projectEntry.data.demo;
 const noindex = contentRouteState(`log:${data.id}`) !== 'public';
 const projectPath = `/research/${projectEntry.id}/`;
 const logType = RESEARCH_LOG_LABELS[data.kind as keyof typeof RESEARCH_LOG_LABELS];
@@ -22,7 +23,7 @@ const structuredData = !noindex && Astro.site ? {
   url: new URL(Astro.url.pathname, Astro.site).href,
   ...(data.date ? { datePublished: data.date } : {}),
   ...(log.data?.updated && data.updated ? { dateModified: data.updated } : {}),
-  ...(data.demo ? { genre: 'Demonstration' } : {}),
+  ...(example ? { genre: 'Demonstration' } : {}),
   isPartOf: {
     '@type': 'CreativeWork',
     name: projectEntry.data.title,
@@ -40,7 +41,9 @@ const toc=headings.filter(heading=>heading.depth===2||heading.depth===3);
 <BaseLayout title={data.title} preserveTitle description={description} noindex={noindex} structuredData={structuredData}>
  <article class="container research-log-page" data-owner-kind="research" data-owner-slug={projectEntry.id} data-owner-log-path={logRepositoryPath(log)} data-log-id={data.id} data-content-id={`log:${data.id}`}>
   <nav class="log-breadcrumb" aria-label="Breadcrumb"><a href={url('/research/')}>Research</a><span>/</span><a href={url(projectPath)} data-i18n-skip>{projectEntry.data.title}</a><span>/</span><span>Research log</span></nav>
-  <header class="log-header"><p class="eyebrow">RESEARCH NOTEBOOK</p><h1 data-i18n-skip>{data.title}</h1>{data.summary&&<p class="log-description">{data.summary}</p>}
+  <header class="log-header"><p class="eyebrow">RESEARCH NOTEBOOK</p>
+   {example && <span class="demo-label" data-pagefind-meta="catalog">Demo</span>}
+   <h1 data-i18n-skip>{data.title}</h1>{data.summary&&<p class="log-description">{data.summary}</p>}
    <p class="log-metadata"><time datetime={data.date}>{dateLabel(data.date)}</time><span>Updated <time datetime={data.updated}>{dateLabel(data.updated)}</time></span>{data.status&&<span>{data.status}</span>}<span>{logType}</span><span>{readingMinutes(log.body)} min read</span>{data.demo&&<span>Example content</span>}</p>
    {data.tags.length>0&&<p class="log-tags">{data.tags.map(tag=><span>{tag}</span>)}</p>}
   </header>
