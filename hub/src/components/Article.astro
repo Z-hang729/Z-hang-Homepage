@@ -26,7 +26,17 @@ const researchData = entry.collection === 'research' ? entry.data : undefined;
 const projectData = entry.collection === 'projects' ? entry.data : undefined;
 const title = documentTitle || data.title;
 const noindex = contentRouteState(Astro.url.pathname) !== 'public';
-const searchAliases = documentPath || noindex ? [] : entry.data.searchAliases;
+const publicAliases = documentPath || noindex ? [] : entry.data.searchAliases;
+// Pagefind segments zh-CN queries even when the index is English. Keep the
+// original aliases for unsplit queries and index their Chinese words too.
+const aliasTerms = new Set(publicAliases);
+if (publicAliases.length) {
+  const words = new Intl.Segmenter('zh-CN', { granularity: 'word' });
+  for (const { segment, isWordLike } of words.segment(publicAliases.join(' '))) {
+    if (isWordLike && /\p{Script=Han}/u.test(segment)) aliasTerms.add(segment);
+  }
+}
+const searchAliases = [...aliasTerms];
 const sectionName = { research: 'Research', notes: 'Notes', projects: 'Projects' }[entry.collection];
 const entries = await allEntries();
 const publicTags = new Set(entries.flatMap(item => item.data.tags.map(tagSlug)));
